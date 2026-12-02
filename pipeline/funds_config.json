@@ -1,0 +1,414 @@
+{
+"funds": [
+{
+"id": "CGDV",
+"issuer": "Capital Group"
+},
+{
+"id": "CGGR",
+"issuer": "Capital Group"
+},
+{
+"id": "CGUS",
+"issuer": "Capital Group"
+},
+{
+"id": "CGGO",
+"issuer": "Capital Group"
+},
+{
+"id": "CGXU",
+"issuer": "Capital Group"
+},
+{
+"id": "CGIE",
+"issuer": "Capital Group"
+},
+{
+"id": "CGMM",
+"issuer": "Capital Group"
+},
+{
+"id": "CGIC",
+"issuer": "Capital Group"
+},
+{
+"id": "CGNG",
+"issuer": "Capital Group"
+},
+{
+"id": "CGCV",
+"issuer": "Capital Group"
+},
+{
+"id": "CGGE",
+"issuer": "Capital Group"
+},
+{
+"id": "CGDG",
+"issuer": "Capital Group"
+},
+{
+"id": "CGBL",
+"issuer": "Capital Group"
+},
+{
+"id": "JCHI",
+"issuer": "JPMorgan",
+"cusip": "46654Q880"
+},
+{
+"id": "JADE",
+"issuer": "JPMorgan",
+"cusip": "46654Q690"
+},
+{
+"id": "JGRO",
+"issuer": "JPMorgan",
+"cusip": "46654Q609"
+},
+{
+"id": "JPSV",
+"issuer": "JPMorgan",
+"cusip": "46654Q708"
+},
+{
+"id": "JAVA",
+"issuer": "JPMorgan",
+"cusip": "46641Q167"
+},
+{
+"id": "JEMA",
+"issuer": "JPMorgan",
+"cusip": "46641Q266"
+},
+{
+"id": "JALL",
+"issuer": "JPMorgan",
+"cusip": "46654Q427"
+},
+{
+"id": "JDIV",
+"issuer": "JPMorgan",
+"cusip": "46654Q658"
+},
+{
+"id": "JOYT",
+"issuer": "JPMorgan",
+"cusip": "46654Q567"
+},
+{
+"id": "JPEF",
+"issuer": "JPMorgan",
+"cusip": "46654Q781"
+},
+{
+"id": "LCDS",
+"issuer": "JPMorgan",
+"cusip": "46654Q682"
+},
+{
+"id": "LGDS",
+"issuer": "JPMorgan",
+"cusip": "46654Q450"
+},
+{
+"id": "LVDS",
+"issuer": "JPMorgan",
+"cusip": "46654Q583"
+},
+{
+"id": "MCDS",
+"issuer": "JPMorgan",
+"cusip": "46654Q674"
+},
+{
+"id": "SCDS",
+"issuer": "JPMorgan",
+"cusip": "46654Q666"
+},
+{
+"id": "JGLO",
+"issuer": "JPMorgan",
+"cusip": "46654Q740"
+},
+{
+"id": "JDOC",
+"issuer": "JPMorgan",
+"cusip": "46654Q765"
+},
+{
+"id": "HELO",
+"issuer": "JPMorgan",
+"cusip": "46654Q724"
+},
+{
+"id": "JIDE",
+"issuer": "JPMorgan",
+"cusip": "46654Q534"
+},
+{
+"id": "JIG",
+"issuer": "JPMorgan",
+"cusip": "46641Q324"
+},
+{
+"id": "HOLA",
+"issuer": "JPMorgan",
+"cusip": "46654Q591"
+},
+{
+"id": "JIRE",
+"issuer": "JPMorgan",
+"cusip": "46641Q134"
+},
+{
+"id": "JIVE",
+"issuer": "JPMorgan",
+"cusip": "46654Q757"
+},
+{
+"id": "HEQQ",
+"issuer": "JPMorgan",
+"cusip": "46654Q625"
+},
+{
+"id": "JPRE",
+"issuer": "JPMorgan",
+"cusip": "46641Q126"
+},
+{
+"id": "JMEE",
+"issuer": "JPMorgan",
+"cusip": "46641Q118"
+},
+{
+"id": "JLVP",
+"issuer": "JPMorgan",
+"cusip": "46654Q443"
+},
+{
+"id": "JUSA",
+"issuer": "JPMorgan",
+"cusip": "46654Q617"
+},
+{
+"id": "JTEK",
+"issuer": "JPMorgan",
+"cusip": "46654Q732"
+},
+{
+"id": "BLCV",
+"issuer": "BlackRock",
+"path": "/us/products/331795/ishares-large-cap-value-active-etf"
+},
+{
+"id": "IDYN",
+"issuer": "BlackRock",
+"path": "/us/products/345128/ishares-international-equity-factor-rotation-active-etf"
+},
+{
+"id": "BLCR",
+"issuer": "BlackRock",
+"path": "/us/products/333889/ishares-large-cap-core-active-etf"
+},
+{
+"id": "DYNF",
+"issuer": "BlackRock",
+"path": "/us/products/307283/ishares-u-s-equity-factor-rotation-active-etf"
+},
+{
+"id": "BAI",
+"issuer": "BlackRock",
+"path": "/us/products/339081/ishares-a-i-innovation-and-tech-active-etf"
+},
+{
+"id": "TEK",
+"issuer": "BlackRock",
+"path": "/us/products/339083/ishares-technology-opportunities-active-etf"
+},
+{
+"id": "ENHI",
+"issuer": "BlackRock",
+"path": "/us/products/349384/ishares-enhanced-international-active-etf"
+},
+{
+"id": "BDYN",
+"issuer": "BlackRock",
+"path": "/us/products/345325/ishares-dynamic-equity-active-etf"
+},
+{
+"id": "BDVL",
+"issuer": "BlackRock",
+"path": "/us/products/345327/ishares-disciplined-volatility-equity-active-etf"
+},
+{
+"id": "ENHE",
+"issuer": "BlackRock",
+"path": "/us/products/353595/ishares-enhanced-emerging-markets-active-etf"
+},
+{
+"id": "BPAY",
+"issuer": "BlackRock",
+"path": "/us/products/329128/ishares-fintech-active-etf"
+},
+{
+"id": "IDEF",
+"issuer": "BlackRock",
+"path": "/us/products/343529/ishares-defense-industrials-and-tech-active-etf"
+},
+{
+"id": "BFLX",
+"issuer": "BlackRock",
+"path": "/us/products/350747/ishares-flexible-equity-active-etf"
+},
+{
+"id": "INRO",
+"issuer": "BlackRock",
+"path": "/us/products/336430/ishares-u-s-industry-rotation-active-etf"
+},
+{
+"id": "ENHU",
+"issuer": "BlackRock",
+"path": "/us/products/346694/ishares-enhanced-large-cap-core-active-etf"
+},
+{
+"id": "IETC",
+"issuer": "BlackRock",
+"path": "/us/products/292425/ishares-u-s-tech-independence-focused-etf"
+},
+{
+"id": "BMED",
+"issuer": "BlackRock",
+"path": "/us/products/316007/ishares-health-innovation-active-etf"
+},
+{
+"id": "BGRO",
+"issuer": "BlackRock",
+"path": "/us/products/337538/ishares-large-cap-growth-active-etf"
+},
+{
+"id": "ENHV",
+"issuer": "BlackRock",
+"path": "/us/products/355071/ishares-enhanced-large-cap-value-active-etf"
+},
+{
+"id": "LCTU",
+"issuer": "BlackRock",
+"path": "/us/products/318215/ishares-u-s-carbon-transition-readiness-aware-active-etf"
+},
+{
+"id": "THRO",
+"issuer": "BlackRock",
+"path": "/us/products/325384/ishares-u-s-thematic-rotation-active-etf"
+},
+{
+"id": "LCTD",
+"issuer": "BlackRock",
+"path": "/us/products/318216/ishares-world-ex-u-s-carbon-transition-readiness-aware-active-etf"
+},
+{
+"id": "RBTX",
+"issuer": "BlackRock",
+"path": "/us/products/354128/ishares-future-robotics-and-related-technologies-active-etf"
+},
+{
+"id": "BIDD",
+"issuer": "BlackRock",
+"path": "/us/products/338863/ishares-international-dividend-active-etf"
+},
+{
+"id": "BILT",
+"issuer": "BlackRock",
+"path": "/us/products/345073/ishares-infrastructure-active-etf"
+},
+{
+"id": "ARKK",
+"issuer": "ARK",
+"file": "ARK_INNOVATION_ETF_ARKK_HOLDINGS.csv",
+"name": "ARK ARKK"
+},
+{
+"id": "ARKW",
+"issuer": "ARK",
+"file": "ARK_NEXT_GENERATION_TECHNOLOGY_ETF_ARKW_HOLDINGS.csv",
+"name": "ARK ARKW"
+},
+{
+"id": "ARKG",
+"issuer": "ARK",
+"file": "ARK_GENOMIC_REVOLUTION_ETF_ARKG_HOLDINGS.csv",
+"name": "ARK ARKG"
+},
+{
+"id": "ARKQ",
+"issuer": "ARK",
+"file": "ARK_AUTONOMOUS_TECH._%26_ROBOTICS_ETF_ARKQ_HOLDINGS.csv",
+"name": "ARK ARKQ"
+},
+{
+"id": "ARKF",
+"issuer": "ARK",
+"file": "ARK_BLOCKCHAIN_%26_FINTECH_INNOVATION_ETF_ARKF_HOLDINGS.csv",
+"name": "ARK ARKF"
+},
+{
+"id": "ARKX",
+"issuer": "ARK",
+"file": "ARK_SPACE_%26_DEFENSE_INNOVATION_ETF_ARKX_HOLDINGS.csv",
+"name": "ARK ARKX"
+},
+{
+"id": "TSME",
+"issuer": "Thrivent",
+"name": "Thrivent Small-Mid Cap Equity ETF"
+},
+{
+"id": "TSCV",
+"issuer": "Thrivent",
+"name": "Thrivent Small Cap Value ETF"
+},
+{
+"id": "TILC",
+"issuer": "Thrivent",
+"name": "Thrivent International Large Cap ETF"
+},
+{
+"id": "BCHP",
+"issuer": "Principal",
+"name": "Principal Focused Blue Chip ETF"
+},
+{
+"id": "PY",
+"issuer": "Principal",
+"name": "Principal Value ETF"
+},
+{
+"id": "USMC",
+"issuer": "Principal",
+"name": "Principal U.S. Mega-Cap ETF"
+},
+{
+"id": "PSC",
+"issuer": "Principal",
+"name": "Principal U.S. Small-Cap ETF"
+},
+{
+"id": "BYRE",
+"issuer": "Principal",
+"name": "Principal Real Estate Active Opportunities ETF"
+},
+{
+"id": "GRNY",
+"issuer": "Fundstrat",
+"name": "Fundstrat Granny Shots US Large Cap ETF",
+"url": "https://grannyshots.com/fundstrat-granny-shots-us-large-cap-etf/grny-holdings/"
+},
+{
+"id": "GRNJ",
+"issuer": "Fundstrat",
+"name": "Fundstrat Granny Shots US Small & Mid Cap ETF",
+"url": "https://grannyshots.com/fundstrat-granny-shots-us-small-mid-cap-etf/grnj-holdings/"
+}
+]
+}
