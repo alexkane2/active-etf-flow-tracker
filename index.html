@@ -1,3 +1,4 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1"><style>:root{color-scheme:light}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -82,6 +83,9 @@ tr.d td{background:var(--panel);text-align:left;white-space:normal;padding:10px 
 #how{display:none;padding:12px 16px;border-bottom:1px solid var(--line);background:var(--panel);font-size:13px;max-height:45vh;overflow:auto}
 #how.on{display:block} #how p{max-width:68ch;margin:0 0 8px} #how b{color:var(--amber);font-weight:600}
 .link{background:none;border:0;color:var(--amber);padding:0;text-decoration:underline;font-size:12px}
+th.nosort{cursor:default}
+td.chg{font:600 12px var(--mono)} td.chg .tag{margin-left:0}
+tr.drop td{width:auto;text-align:left;white-space:normal;color:var(--muted);font-size:12px;padding:12px 10px}
 @media (max-width:520px){h1{font-size:17px} th,td{padding:6px 8px} td.name{max-width:130px} input[type=search]{width:130px}}
 @media (prefers-reduced-motion:no-preference){.score i::after{transition:width .2s}}
 </style>
@@ -94,18 +98,21 @@ tr.d td{background:var(--panel);text-align:left;white-space:normal;padding:10px 
   </div>
   <div class="row">
     <div class="seg" id="period" role="group" aria-label="Period"></div>
+    <div class="seg" id="rule" role="group" aria-label="Count buyers as"></div>
     <input type="search" id="q" placeholder="Ticker or name" aria-label="Search">
     <button class="link" id="howbtn" aria-expanded="false">How it works</button>
   </div>
   <div class="row" id="issuers" role="group" aria-label="Managers"></div>
   <div class="note" id="note"></div>
   <div class="tabs" id="tabs" role="group" aria-label="View"></div>
+  <p class="legend" id="t10"></p>
 </header>
 <section id="how">
   <p><b>Favor Score.</b> One number, 0 to 100, with 50 as neutral. It blends five things: how many funds chose to buy versus sell (35%), how big those bets were for each fund (25%), how big the buying is for the company's size (20%), total dollars bought or sold by choice (15%), and brand new positions versus full exits (5%). One fund acting alone counts for less than several agreeing.</p>
   <p><b>Choices versus inflows.</b> When investors add money to a fund, it buys a little of everything it owns. That is not a decision about any one stock. So for each fund and day the tracker measures how much the whole fund grew, and only counts buying or selling beyond that as the manager's choice.</p>
   <p><b>Net dollars by choice.</b> Change in shares between two nightly files, beyond what fund inflows or outflows explain, times the latest price, summed across funds. Stock splits are ignored. Flow-only buying and selling is not shown anywhere on this page.</p>
   <p><b>Source.</b> The full holdings files that transparent active ETFs post on their own sites every night (Capital Group, JPMorgan, BlackRock iShares, ARK, Principal, Thrivent, Fundstrat). Market cap comes from the Nasdaq stock screener and covers US-listed names only.</p>
+  <p><b>Top 10.</b> The ten highest Favor Scores over the 30D window, counting only stocks that at least 2 funds chose to buy. Pick "2+ managers" to require 2 different managers instead, so one firm buying in several of its own funds counts once. It always includes every manager. "Change" compares with the previous day's list, and "Days in top 10" counts the days in a row a stock has made it.</p>
   <p><b>Periods.</b> 1D, 5D and 30D count each fund's most recent trading days on file. History builds one day at a time from the first snapshot.</p>
 </section>
 <main>
@@ -113,9 +120,9 @@ tr.d td{background:var(--panel);text-align:left;white-space:normal;padding:10px 
 </main>
 <script>
 const $=s=>document.querySelector(s), el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e};
-const S={period:"1D",side:"all",view:"stocks",mode:"simple",q:"",iss:new Set(),sort:null,dir:-1,limit:200,group:null,open:null};
-try{const z=JSON.parse(localStorage.getItem("aeft")||"null");if(z){for(const k of["period","side","view","mode","sort","dir","group"])if(z[k]!==undefined)S[k]=z[k];S.iss=new Set(z.iss||[])}}catch(e){}
-const keep=()=>{try{localStorage.setItem("aeft",JSON.stringify({period:S.period,side:S.side,view:S.view,mode:S.mode,sort:S.sort,dir:S.dir,group:S.group,iss:[...S.iss]}))}catch(e){}};
+const S={period:"1D",side:"all",view:"top10",rule:"f",mode:"simple",q:"",iss:new Set(),sort:null,dir:-1,limit:200,group:null,open:null};
+try{const z=JSON.parse(localStorage.getItem("aeft")||"null");if(z){for(const k of["period","side","view","rule","mode","sort","dir","group"])if(z[k]!==undefined)S[k]=z[k];S.iss=new Set(z.iss||[])}}catch(e){}
+const keep=()=>{try{localStorage.setItem("aeft",JSON.stringify({period:S.period,side:S.side,view:S.view,rule:S.rule,mode:S.mode,sort:S.sort,dir:S.dir,group:S.group,iss:[...S.iss]}))}catch(e){}};
 
 let D=null;
 const usd=v=>{if(v==null)return"–";const a=Math.abs(v),s=v<0?"−":"";return s+"$"+(a>=1e12?(a/1e12).toFixed(2)+"T":a>=1e9?(a/1e9).toFixed(2)+"B":a>=1e6?(a/1e6).toFixed(1)+"M":a>=1e3?(a/1e3).toFixed(0)+"K":a.toFixed(0))};
@@ -178,8 +185,14 @@ function render(){
   seg("#period",[["1D","1D"],["5D","5D"],["30D","30D"]],"period");
   S.side="all";
   const simple=false;
-  if(S.view!=="stocks"&&S.view!=="sectors")S.view="stocks";
-  seg("#tabs",[["stocks","Stocks"],["sectors","Sectors"]],"view");
+  if(!["top10","stocks","sectors"].includes(S.view)||(S.view==="top10"&&!D.top10))S.view="stocks";
+  seg("#tabs",(D.top10?[["top10","Top 10"]]:[]).concat([["stocks","Stocks"],["sectors","Sectors"]]),"view");
+  const top=S.view==="top10";
+  $("#period").style.display=top?"none":"";
+  $("#issuers").style.display=top?"none":"";
+  $("#rule").style.display=top?"":"none";
+  if(top)seg("#rule",[["f","2+ funds buying"],["m","2+ managers buying"]],"rule");
+  $("#t10").className="legend"+(top?" on":"");
   const ib=$("#issuers");ib.textContent="";
   [...new Set(Object.values(D.funds).map(f=>f.issuer))].sort().forEach(n=>{const b=el("button","chip",n);b.setAttribute("aria-pressed",S.iss.has(n));b.onclick=()=>{S.iss.has(n)?S.iss.delete(n):S.iss.add(n);render()};ib.append(b)});
   if(S.group){const b=el("button","chip x",S.group[1]+"  ✕");b.title="Clear filter";b.onclick=()=>{S.group=null;render()};ib.append(b)}
@@ -189,6 +202,7 @@ function render(){
   const note=$("#note");const bad=(D.run&&D.run.bad)||[];
   note.className="note"+((!live||bad.length)?" on":"");
   note.textContent=(!live?"Baseline saved. Buying and selling appear after the next nightly holdings files post, since a trade is the change between two files. Until then this shows what the funds hold. ":"")+(bad.length?"Not updated in the last run: "+bad.map(b=>b.split(":")[0]).join(", ")+".":"");
+  if(top){renderTop10();keep();$("#more").hidden=true;return}
   let rows,cols,def;
   if(S.view==="stocks"){rows=c.rows;cols=simple?(live?COLS.simple:[...COLS.simple,{k:"hv",l:"Held by funds",cls:"n",fmt:(v,td)=>td.textContent=usd(v)}]):COLS.stocks;def=live?"sc":"hv";
     if(S.group)rows=rows.filter(r=>r[S.group[0]]===S.group[1]);
@@ -215,17 +229,50 @@ function render(){
     tr.onclick=()=>{if(S.view==="stocks"){S.open=S.open===id?null:id;render()}else if(S.view==="funds"){}else if(S.view==="managers"){S.iss=new Set([r.name]);S.view="funds";S.sort=null;render()}
       else{S.group=[{sectors:"sec",industries:"ind",countries:"c"}[S.view],r.name];S.view="stocks";S.sort=null;S.limit=200;render()}};
     tb.append(tr);
-    if(S.open===id&&S.view==="stocks"){const d=el("tr","d"),td=el("td");td.colSpan=cols.length+1;const box=el("div","fl");
+    if(S.open===id&&S.view==="stocks")tb.append(detailRow(r,cols.length+1,S.period));
+  });
+  if(!rows.length){const tr=el("tr"),td=el("td","l","Nothing matches these filters.");td.colSpan=cols.length+1;tr.append(td);tb.append(tr)}
+  keep();const more=$("#more");more.hidden=rows.length<=S.limit;more.onclick=()=>{S.limit+=200;render()};
+}
+function renderTop10(){
+  const T=D.top10,L=T[S.rule]||T.f,w30=new Map(D.win["30D"].rows.map(r=>[r.k,r])),n=T.days;
+  $("#t10").textContent="The 10 stocks with the highest Favor Score over "+(n>=30?"the last 30 trading days":"the "+n+" trading day"+(n===1?"":"s")+" on file so far (this grows to 30)")+
+    ", counting only stocks that "+(S.rule==="m"?"2 or more different managers":"2 or more funds")+" chose to buy. All managers included. Updates each night.";
+  const th=$("#t thead"),tb=$("#t tbody");th.textContent="";tb.textContent="";
+  const hr=el("tr");
+  [["#","n"],["Ticker","l"],["Name","l name"],["Favor score","l"],["Change","l"],["Days in top 10","n"],["Funds choosing to buy vs sell","l"],["Net dollars by choice","n"],["Sector","l"]]
+    .forEach(([l,c])=>hr.append(el("th",c+" nosort",l)));
+  th.append(hr);
+  L.rows.forEach(it=>{
+    const s=D.sec[it.k]||{},w=w30.get(it.k)||{f:[],b:0,s:0,nw:0,ex:0,net:0,sc:null,imp:null};
+    const r={...w,k:it.k,t:s.t||it.k,n:s.n||"",sec:s.s||"Unclassified",mc:s.m||0};
+    const tr=el("tr","r");tr.append(el("td","n",it.rank),el("td","l",r.t),el("td","l name",r.n));
+    let td=el("td","l");scoreCol.fmt(r.sc,td,r);tr.append(td);
+    td=el("td","l chg");
+    if(!T.prevDate)td.append(el("span","dim","–"));
+    else if(it.prev==null)td.append(el("span","tag pos","New"));
+    else{const d=it.prev-it.rank;td.textContent=d>0?"▲ "+d:d<0?"▼ "+(-d):"Same";td.classList.add(d>0?"pos":d<0?"neg":"dim")}
+    tr.append(td,el("td","n",it.streak+(it.streak===1?" day":" days")));
+    td=el("td","l");splitCol.fmt(null,td,r);tr.append(td);
+    td=el("td","n");plainNet.fmt(r.net,td,r);tr.append(td,el("td","l",r.sec));
+    const id="top10:"+it.k;tr.onclick=()=>{S.open=S.open===id?null:id;render()};
+    tb.append(tr);
+    if(S.open===id)tb.append(detailRow(r,9,"30D"));
+  });
+  if(!L.rows.length){const tr=el("tr"),td=el("td","l","Not enough buying yet to fill the list.");td.colSpan=9;tr.append(td);tb.append(tr)}
+  if(T.prevDate){const tr=el("tr","drop"),td=el("td");td.colSpan=9;
+    td.textContent=L.dropped.length?"Dropped out since "+fdate(T.prevDate)+": "+L.dropped.map(x=>(D.sec[x.k]?.t||x.k)+" (was #"+x.prev+")").join(", "):"Nothing dropped out since "+fdate(T.prevDate)+".";
+    tr.append(td);tb.append(tr)}
+}
+function detailRow(r,span,period){
+  {const d=el("tr","d"),td=el("td");td.colSpan=span;const box=el("div","fl");
       const fs=[...r.f].sort((a,b)=>b[3]-a[3]);
-      if(fs.length){const per={"1D":"the last trading day","5D":"the last 5 trading days","30D":"the last 30 trading days"}[S.period];
+      if(fs.length){const nd=D.win["30D"].days.length,per={"1D":"the last trading day","5D":"the last 5 trading days","30D":nd<30?"the "+nd+" trading days on file":"the last 30 trading days"}[period];
         td.append(el("p","why","Favor score "+Math.round(r.sc)+". Over "+per+", "+r.b+" fund"+(r.b===1?"":"s")+" chose to buy and "+r.s+" chose to sell"+(r.nw?" ("+r.nw+" brand new position"+(r.nw===1?"":"s")+")":"")+(r.ex?" ("+r.ex+" full exit"+(r.ex===1?"":"s")+")":"")+". Net, they "+(r.net>=0?"bought ":"sold ")+usd(Math.abs(r.net))+(r.imp!=null?", "+(Math.abs(r.imp)>=5?"large":Math.abs(r.imp)>=1?"moderate":"small")+" for a company this size":"")+"."))}
       if(!fs.length)box.append(el("div",null,"No trades by choice from these funds in this period."));
       fs.forEach(f=>{const row=el("div"),a=el("span");a.append(f[0]+" ");a.append(el("small",null,D.funds[f[0]]?.issuer||""));if(f[2]===1)a.append(el("span","tag pos","new"));if(f[2]===2)a.append(el("span","tag neg","exit"));
         row.append(a,el("span",sgn(f[3]),usd(f[3])));box.append(row)});
-      td.append(box);d.append(td);tb.append(d)}
-  });
-  if(!rows.length){const tr=el("tr"),td=el("td","l","Nothing matches these filters.");td.colSpan=cols.length+1;tr.append(td);tb.append(tr)}
-  keep();const more=$("#more");more.hidden=rows.length<=S.limit;more.onclick=()=>{S.limit+=200;render()};
+      td.append(box);d.append(td);return d}
 }
 $("#q").addEventListener("input",e=>{S.q=e.target.value.trim();S.limit=200;if(S.view!=="stocks")S.view="stocks";render();$("#q").focus()});
 $("#howbtn").onclick=e=>{const on=$("#how").classList.toggle("on");e.target.setAttribute("aria-expanded",on)};
@@ -234,3 +281,5 @@ fetch("data/agg.json").then(r=>{if(!r.ok)throw new Error(r.status);return r.json
 </script>
 </body>
 </html>
+
+</body></html>
