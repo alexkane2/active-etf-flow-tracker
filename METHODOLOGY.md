@@ -1,4 +1,4 @@
-# Methodology: Institutional Conviction Engine (ICS-1.0)
+# Methodology: Institutional Conviction Engine (ICS-1.1)
 
 This is a research and recommendation tool. It never connects to a broker and never places trades. Every score here
 is a hypothesis until the live track record on the Strategy Performance page says otherwise.
@@ -153,9 +153,10 @@ qualify, the rest is cash. Rules are never relaxed to fill the list.
 * **Buffered:** last week's holdings stay while they remain in the eligible top 20, the composite stays at 50 or more
   and the 5-day score stays at 40 or more.
 
-**Timing and immutability.** The list for rebalance Monday R uses only holdings files fetched before 8:00 AM Central
-on R (14:00 UTC), with signal date = the trading day before R. It is written once to `state/weekly/R.json` (normally
-by the Saturday morning run) and never rewritten. Weeks created after their cutoff are marked
+**Timing and immutability.** The owner buys on Tuesdays. The list for buy day R (Tuesday, or the next trading day if
+Tuesday is a holiday) uses only holdings files fetched before 8:00 AM Central on R (14:00 UTC), with signal date = the
+trading day before R (normally Monday). It is written once to `state/weekly/R.json` by the Tuesday morning run and
+never rewritten. Weeks created after their cutoff are marked
 `reconstructed: true` ("Rebuilt, not live") and do not count as live results.
 
 ## 10. Strategy performance (`ics/perf.py`)
@@ -164,7 +165,7 @@ $10,000 each in SPY; A (Favor Top 10 as recorded before R); B (ICS, no quality w
 strict); D (C, buffered); E1 discretionary teams only; E2 to E4 a single component (consensus, size, persistence); E5
 5-day score only.
 
-Portfolios are rebuilt at the close of each rebalance day, 0.10% cost per side on turnover, cash earns nothing. Price
+Portfolios are rebuilt at the close of each Tuesday buy day, 0.10% cost per side on turnover, cash earns nothing. Price
 returns for every strategy and SPY (no free dividend data source), which slightly understates both sides. Ratios
 (annualized return, volatility, Sharpe, Sortino) are shown only after 60 trading days.
 
@@ -211,6 +212,8 @@ python3 -m unittest discover -s tests     # tests only
 
 ## 14. Version history
 
+* **ICS-1.1 (Dec 8, 2026).** Buy day moved from Monday to Tuesday (signal = Monday's holdings). The two Monday lists
+  made earlier that day during setup were never live and were replaced. Daily preview of next week's list removed.
 * **ICS-1.0 (Dec 8, 2026).** First version: 96 ETFs, 31 teams, shares-outstanding inflow adjustment, validation,
   corporate actions, team consensus, ICS and composite, Manager Quality, Active Conviction 10 (strict and buffered),
   strategy engine with signal check, six-view dashboard. Favor Score kept as Strategy A.

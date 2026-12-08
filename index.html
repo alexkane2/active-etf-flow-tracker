@@ -99,7 +99,7 @@ svg text{font:11px var(--mono);fill:var(--muted)}
   <p><b>What it does.</b> Every night, active ETFs post exactly what they own. Comparing one night to the next shows what each manager chose to buy or sell. Money flowing into or out of a fund makes it buy or sell a little of everything, so that part is removed first (using the fund's share count where the issuer publishes it). Only the rest counts as a decision.</p>
   <p><b>Independent teams.</b> Several ETFs are often run by the same people. Those funds are grouped into one team so the same decision is not counted twice. The main question is how many separate teams are buying the same stock.</p>
   <p><b>Conviction Score (0 to 100, 50 is neutral).</b> 30% how many teams buy versus sell, 25% how big the trades are for each team's fund, 20% whether the buying repeats day after day, 15% whether they are adding to positions that were already big, 10% brand new positions versus full exits. The headline number blends the 5-day (50%), 10-day (30%) and 30-day (20%) scores. No activity means exactly 50.</p>
-  <p><b>Active Conviction 10.</b> Each Monday: the 10 highest-scoring stocks that are US-listed common stocks or ADRs, worth at least $2B, bought by at least 3 independent teams over 10 days, with net buying, good data, and enough trading volume. 10% each, at most 3 per sector. If fewer than 10 qualify, the rest stays in cash. The list is locked before Monday's open and never changed afterwards.</p>
+  <p><b>Active Conviction 10.</b> Each Tuesday: the 10 highest-scoring stocks that are US-listed common stocks or ADRs, worth at least $2B, bought by at least 3 independent teams over 10 days, with net buying, good data, and enough trading volume. 10% each, at most 3 per sector. If fewer than 10 qualify, the rest stays in cash. The list is locked before Tuesday's open, using holdings through Monday, and never changed afterwards.</p>
   <p><b>Manager quality.</b> Every team starts at 1.00x. Once a team has at least 20 scored trades, its weight moves up or down based on how the stocks it bought did afterwards versus the S&amp;P 500, plus its funds' long-run record and consistency.</p>
   <p><b>Important.</b> This is a research tool. It never places trades. The scores are an untested idea until the Strategy Performance page shows a real track record. Holdings data starts Nov 27, 2026, so longer windows are incomplete for now.</p>
   <p><a href="legacy.html">Open the original Favor Score page</a></p>
@@ -146,25 +146,20 @@ const mini=(head,rows)=>`<div class="mini-wrap"><table class="mini"><thead><tr>$
 
 /* ---------- 1. Active Conviction 10 ---------- */
 async function vAC10(){
-  const s=await get("summary");const [strip,wrap]=layout();const st=S.ac||(S.ac={which:"locked",mode:"strict"});
-  const off=s.official,pre=s.preview;if(!pre&&st.which=="preview")st.which="locked";if(!off&&pre)st.which="preview";
-  const isPre=st.which=="preview",rec=isPre?pre:off;
+  const s=await get("summary");const [strip,wrap]=layout();const st=S.ac||(S.ac={mode:"strict"});
+  const rec=s.official;
   const top=document.createElement("div");top.className="row";
-  const opts=[];if(off)opts.push(["locked","Locked: week of "+dt(off.R)]);if(pre)opts.push(["preview","Preview: week of "+dt(pre.R)]);
-  top.appendChild(seg(opts,st.which,v=>{st.which=v;save();vAC10()}));
   top.appendChild(seg([["strict","Strict Top 10"],["buffered","Buffered"]],st.mode,v=>{st.mode=v;save();vAC10()}));
   top.appendChild(seg([["hold","Holdings"],["near","Near misses"]],st.tab||"hold",v=>{st.tab=v;save();vAC10()}));
   strip.appendChild(top);
-  if(!rec){wrap.innerHTML=`<p class="empty">No recommendation yet. It needs at least two days of holdings files.</p>`;return}
-  const rows=(isPre?rec[st.mode]:(rec.ac10||{})[st.mode])||[];
-  const prevList=isPre?((off&&off.strategies&&off.strategies[st.mode=="strict"?"C":"D"])||[]):[];
-  const dropped=isPre?prevList.filter(k=>!rows.some(r=>r.k==k)):((rec.dropped||{})[st.mode]||[]);
+  if(!rec){wrap.innerHTML=`<p class="empty">No buy list yet. The first one locks Tuesday ${dt(s.next)} before the open.</p>`;return}
+  const rows=((rec.ac10||{})[st.mode])||[];
+  const dropped=(rec.dropped||{})[st.mode]||[];
   const p=document.createElement("p");p.className="msg";
-  p.innerHTML=isPre?`<b>Preview for Monday ${dt(rec.R)}.</b> Based on holdings through ${dtw(rec.signal_date)}. It updates every day and locks on Saturday morning, before Monday's open.`:
-    `<b>Locked list for the week of ${dt(rec.R)}.</b> Based on holdings through ${dtw(rec.signal_date)}, saved ${dtw(rec.created)}. ${rec.reconstructed?'<span class="tag" style="color:var(--amber)" title="This week was built after the fact from saved data, so it does not count as a live pick.">Rebuilt, not live</span>':'<span class="tag pos">Live</span>'}`;
+  p.innerHTML=`<b>Buy list for ${dtw(rec.R)}.</b> Based on holdings through ${dtw(rec.signal_date)}. Locked before the open and never changed. ${rec.reconstructed?'<span class="tag" style="color:var(--amber)" title="This list was built after the fact from saved data, so it does not count as a live pick.">Rebuilt, not live</span>':'<span class="tag pos">Live</span>'} <span class="dim">Next list: ${dtw(s.next)} before the open.</span>`;
   strip.appendChild(p);
   const n=rows.length;const info=document.createElement("p");info.className="msg dim";
-  info.innerHTML=`${n} stock${n==1?"":"s"} at 10% each${n<10?`, <b style="color:var(--text)">${(10-n)*10}% cash</b> (only ${rec.eligible} stocks met every rule)`:""}. ${st.mode=="buffered"?"Buffered: a holding stays until it drops out of the top 20, stops qualifying, or turns negative.":"Strict: always the current top 10."} Benchmark: SPY.`+(dropped.length?` Dropped${isPre?" vs. the locked list":" since last week"}: <b style="color:var(--text)">${dropped.join(", ")}</b>.`:"");
+  info.innerHTML=`${n} stock${n==1?"":"s"} at 10% each${n<10?`, <b style="color:var(--text)">${(10-n)*10}% cash</b> (only ${rec.eligible} stocks met every rule)`:""}. ${st.mode=="buffered"?"Buffered: a holding stays until it drops out of the top 20, stops qualifying, or turns negative.":"Strict: always the current top 10."} Benchmark: SPY.`+(dropped.length?` Dropped since last week: <b style="color:var(--text)">${dropped.join(", ")}</b>.`:"");
   strip.appendChild(info);
   if(rec.withheld){const w=document.createElement("p");w.className="note bad";w.textContent=rec.withheld;strip.appendChild(w)}
   const notes=(rec.notes||[]).filter(x=>!x.startsWith("Only "));if(notes.length){const w=document.createElement("p");w.className="msg dim";w.textContent="Note: "+notes.join("; ")+".";strip.appendChild(w)}
@@ -262,7 +257,7 @@ async function vPerf(){
   const p=await get("performance");const [strip,wrap]=layout();const st=S.pf||(S.pf={tab:"res"});
   const r=document.createElement("div");r.className="row";r.appendChild(seg([["res","Results"],["weeks","Weekly picks"],["ic","Signal check"]],st.tab,v=>{st.tab=v;save();vPerf()}));strip.appendChild(r);
   const days=Math.max(0,...Object.values(p.stats).map(x=>x.days||0));const live=p.meta.live_from;
-  strip.insertAdjacentHTML("beforeend",`<p class="msg">$10,000 in each strategy, rebuilt every Monday at the close, 0.10% trading cost each way, price returns only (dividends left out for SPY too). Picks come only from the saved weekly lists, never from later data. ${live?`Live tracking started ${dt(live)}; earlier weeks are marked rebuilt.`:"No live week yet: the first live list locks this Saturday. The week of Dec 7 was rebuilt from saved data and is shown for reference only."}</p>`);
+  strip.insertAdjacentHTML("beforeend",`<p class="msg">$10,000 in each strategy, rebuilt every Tuesday at the close, 0.10% trading cost each way, price returns only (dividends left out for SPY too). Picks come only from the saved weekly lists, never from later data. ${live?`Live tracking started ${dt(live)}; earlier weeks are marked rebuilt.`:"No live week yet: the first live list locks Tuesday Dec 15 before the open. The Dec 8 list was rebuilt from saved data and is shown for reference only."}</p>`);
   if(st.tab=="res"){
     if(days<1){wrap.innerHTML=`<p class="empty">No completed trading days to measure yet. Results appear after the first week of tracking. Ratios such as Sharpe need about 3 months.</p>`;return}
     const ser=p.series;const ids=Object.keys(p.labels).filter(k=>(ser[k]||[]).length>1);
@@ -281,7 +276,7 @@ async function vPerf(){
     table(wrap,[{k:"R",l:"Week of",c:"k",f:w=>dt(w.R)},{k:"st",l:"Status",c:"l",v:false,f:w=>w.withheld?'<span class="neg">Withheld</span>':w.reconstructed?'<span class="dim">Rebuilt</span>':'<span class="pos">Live</span>'},
       ...ids.filter(k=>k!="SPY").map(k=>({k:"s"+k,l:k,c:"l",v:false,f:w=>w.withheld?`<span class="dim">${esc(w.withheld)}</span>`:esc(((w.strategies||{})[k]||[]).join(" ")||"–")}))],[...p.weeks].reverse(),"t_weeks",{sort:"R"});
   }else{
-    strip.insertAdjacentHTML("beforeend",`<p class="msg dim">Does a higher score lead to better returns? Each Monday, every scored stock is ranked by each ingredient, then compared with how it did against SPY over the next 5 and 20 trading days. +1 would be perfect, 0 means no link. The first half of weeks is used to build, the second half to check. Needs many weeks before it means anything.</p>`);
+    strip.insertAdjacentHTML("beforeend",`<p class="msg dim">Does a higher score lead to better returns? Each Tuesday, every scored stock is ranked by each ingredient, then compared with how it did against SPY over the next 5 and 20 trading days. +1 would be perfect, 0 means no link. The first half of weeks is used to build, the second half to check. Needs many weeks before it means anything.</p>`);
     const nm={comp:"Overall score",cons:"Team agreement",size:"Trade size",pers:"Repeat buying",conv:"Adding to big positions",entry:"New positions vs exits",favor:"Favor (old)"};
     if(!p.ic.length){wrap.innerHTML=`<p class="empty">Not enough completed weeks yet. The first check is possible about 5 trading days after the first live week.</p>`;return}
     table(wrap,[{k:"comp",l:"Ingredient",c:"k",f:x=>nm[x.comp]||x.comp},{k:"h",l:"Horizon",c:"n",f:x=>x.h+"D"},{k:"weeks",l:"Weeks",c:"n"},{k:"mean",l:"Average link",c:"n",f:x=>`<span class="${cls(x.mean)}">${x.mean}</span>`},{k:"t",l:"Strength (t)",c:"n",f:x=>x.t??"–"},{k:"in",l:"Build half",c:"n",f:x=>x.in??"–"},{k:"out",l:"Check half",c:"n",f:x=>x.out??"–"}],p.ic,"t_ic",{sort:"mean"});

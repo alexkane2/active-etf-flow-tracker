@@ -76,19 +76,20 @@ def count_between(a, b):
     return n
 
 
-def week_start(s):
-    """First trading day of the calendar week containing s."""
+REBALANCE_WEEKDAY = 1          # Tuesday (Monday = 0); the owner buys on Tuesdays
+
+
+def rebalance_day(s):
+    """The buy day of the calendar week containing s: Tuesday, or the next trading day if Tuesday is a holiday."""
     d = _d(s)
-    mon = d - dt.timedelta(days=d.weekday())
-    m = mon.isoformat()
-    return m if is_trading(m) else next_td(m)
+    t = (d - dt.timedelta(days=d.weekday()) + dt.timedelta(days=REBALANCE_WEEKDAY)).isoformat()
+    return t if is_trading(t) else next_td(t)
 
 
 def rebalance_dates(first, last):
-    """First trading day of each week from the week of `first` through `last`."""
-    out, d = [], week_start(first)
+    """Buy day of each week from the week of `first` through `last`."""
+    out, d = [], rebalance_day(first)
     while d <= last:
         out.append(d)
-        nxt = (_d(d) - dt.timedelta(days=_d(d).weekday()) + dt.timedelta(days=7)).isoformat()
-        d = nxt if is_trading(nxt) else next_td(nxt)
+        d = rebalance_day((_d(d) + dt.timedelta(days=7 - _d(d).weekday())).isoformat())
     return out

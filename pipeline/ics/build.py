@@ -69,7 +69,7 @@ def legacy_favor(D):
 def make_week(D, R, cfg, teams, prev):
     """Build the recommendation for rebalance day R from data available before R's open. Never called twice for R."""
     E = cal.prev_td(R)
-    cutoff = R + "T14:00:00Z"                               # 8:00 AM Central on the rebalance morning
+    cutoff = R + "T14:00:00Z"                               # 8:00 AM Central on the buy (Tuesday) morning
     U = data.Universe(D, cfg, teams, cutoff=cutoff, max_date=E)
     created = now_iso()
     rec = {"R": R, "signal_date": E, "created": created, "cutoff": cutoff, "method": METHOD_VERSION,
@@ -269,33 +269,12 @@ def build(D, out):
                                    "bot": [k for v, k in sorted(a["top"])[:3] if v < 0]} for s, a in agg.items()],
                                  key=lambda x: -x["net"])
 
-    # ---- weekly recommendations, preview and performance ---------------------------------------------------------
+    # ---- weekly recommendations and performance ---------------------------------------------------------
     wdir = D + "/weekly"
     weekly = [load(os.path.join(wdir, x), {}) for x in sorted(os.listdir(wdir))] if os.path.isdir(wdir) else []
     official = [w for w in weekly if w.get("ac10")]
-    next_R = [r for r in cal.rebalance_dates(cal.next_td(E), cal.add(E, 10)) if r > E][0]
-    have_next = any(w["R"] == next_R for w in weekly)
-    preview = None
-    if not have_next:
-        ctx = portfolio.rank_universe(U, by, E, qmap)
-        prev = official[-1] if official else {}
-        picks, notes = portfolio.select(U, ctx["elig"])
-        pb, notes_b = portfolio.select(U, ctx["elig"], prev=prev.get("strategies", {}).get("D"), buffered=True, info=ctx["info"])
-        w10 = ctx["W"][10]
-        prank = {r["k"]: r["rank"] for r in prev.get("ranking", [])}
-
-        def prow(k, prev_list):
-            r = w10[k]
-            return {"k": k, "n": portfolio.name(U, k), "sector": portfolio.sector(U, k), "alloc": 0.10,
-                    "rank": ctx["elig"].index(k) + 1, "prev_rank": prank.get(k), "comp": ctx["info"][k]["comp"],
-                    "tb": r["tb"], "ts": r["ts"], "fb": r["fb"], "fs": r["fs"], "co": r["co"], "cb": r["cb"], "cs": r["cs"],
-                    "net": r["net"], "conv": r["c"]["conv"], "cl": r["cl"], "status": "Retained" if k in (prev_list or []) else "New",
-                    "why": portfolio.explain(U, k, r, ctx["info"][k]["comp"], qmap)}
-        preview = {"R": next_R, "signal_date": E, "eligible": len(ctx["elig"]),
-                   "strict": [prow(k, prev.get("strategies", {}).get("C")) for k in picks],
-                   "buffered": [prow(k, prev.get("strategies", {}).get("D")) for k in pb], "notes": notes,
-                   "near_misses": [{"k": k, "comp": ctx["info"][k]["comp"], "why": ctx["reasons"][k][0]}
-                                   for k in sorted(ctx["info"], key=lambda k: -ctx["info"][k]["comp"]) if k not in ctx["elig"]][:10]}
+    after = max([E] + [w["R"] for w in weekly])
+    next_R = [r for r in cal.rebalance_dates(cal.next_td(after), cal.add(after, 10)) if r > after][0]
     mdir = D + "/market"
     last_px = max([U.dates[-1]] + [x[:10] for x in os.listdir(mdir)] if os.path.isdir(mdir) else [U.dates[-1]])
     last_day = min(last_px, max(bench.get("SPY", {"0": 0})))
@@ -369,7 +348,7 @@ def build(D, out):
                                   "runs": health.get("runs", [])[-30:]})
     save(out + "/summary.json", {"meta": meta, "official": official[-1] if official else None,
                                  "previous": official[-2]["R"] if len(official) > 1 else None,
-                                 "preview": preview, "weeks": [w["R"] for w in official]})
+                                 "next": next_R, "weeks": [w["R"] for w in official]})
     print("ics build: as of %s, coverage %d%% (%d/%d funds), %d stocks scored, %d eligible, weeks %s" % (
         E, round(cov * 100), nf, na, len(rows), sum(r["elig"] for r in rows), [w["R"] for w in weekly]))
 

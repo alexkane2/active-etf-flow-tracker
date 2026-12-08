@@ -268,7 +268,7 @@ class PointInTimeTests(unittest.TestCase):
             st.put(d, "X", dict(filler(), AAA=(1000 + DAYS.index(d), 100000)))
         U = st.universe()
         os.makedirs(st.D + "/weekly")
-        R = "2026-12-07"
+        R = "2026-12-08"                                                               # a Tuesday buy day
         frozen = {"R": R, "strategies": {"C": ["ORIGINAL"]}, "note": "written earlier"}
         json.dump(frozen, open("%s/weekly/%s.json" % (st.D, R), "w"))
         made = build.ensure_weeks(st.D, st.cfg, st.teams, U)
@@ -285,6 +285,13 @@ class PointInTimeTests(unittest.TestCase):
         self.assertEqual(rec["signal_date"], "2026-12-04")
         self.assertTrue(all(d <= "2026-12-04" for d in U.dates))
         st.close()
+
+
+class CalendarTests(unittest.TestCase):
+    def test_buy_day_is_tuesday_or_next_trading_day(self):
+        self.assertEqual(cal.rebalance_dates("2026-12-07", "2026-12-20"), ["2026-12-08", "2026-12-15"])
+        self.assertEqual(cal.rebalance_day("2026-12-24"), "2026-12-22")
+        self.assertEqual(cal.rebalance_day("2028-07-06"), "2028-07-05")              # Tue Jul 4 2028 closed: Wednesday
 
 
 class PortfolioTests(unittest.TestCase):

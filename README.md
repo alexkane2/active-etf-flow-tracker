@@ -3,7 +3,7 @@
 Finds the stocks that the most independent, successful active ETF managers are choosing to buy, using the full
 holdings files the funds post every night. Research tool only: it never places trades.
 
-The main output is the **Active Conviction 10**, a 10-stock equal-weight list locked every week before Monday's open.
+The main output is the **Active Conviction 10**, a 10-stock equal-weight list locked every week before Tuesday's open.
 Full method, formulas, sources and limitations: [METHODOLOGY.md](METHODOLOGY.md).
 
 ## Files
