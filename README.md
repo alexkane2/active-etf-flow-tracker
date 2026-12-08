@@ -3,7 +3,8 @@
 Finds the stocks that the most independent, successful active ETF managers are choosing to buy, using the full
 holdings files the funds post every night. Research tool only: it never places trades.
 
-The main output is the **Active Conviction 10**, a 10-stock equal-weight list locked every week before Tuesday's open.
+The main output is the **Active Conviction 10**, a 10-stock equal-weight list that updates daily. A tracked strategy
+buys the Tuesday list every week at 9:00 AM Central and is compared with SPY.
 Full method, formulas, sources and limitations: [METHODOLOGY.md](METHODOLOGY.md).
 
 ## Files
@@ -22,6 +23,8 @@ Full method, formulas, sources and limitations: [METHODOLOGY.md](METHODOLOGY.md)
 ```
 python3 pipeline/run_daily.py
 ```
+
+`python3 pipeline/rebalance.py` (Tuesdays, 9:00 AM Central) records the strategy's trade prices.
 
 Fetches every fund's file, refreshes fund price history once a week, rebuilds everything and runs the tests. A failed
 test stops the run so a broken build is never published. Vercel publishes the site on every push; only the pages and

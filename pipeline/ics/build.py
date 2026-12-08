@@ -7,24 +7,13 @@ the dashboard data files into <out_dir> (data/ics/).
 """
 import datetime as dt
 import json
+from zoneinfo import ZoneInfo
 import os
 import sys
 
 from . import METHOD_VERSION, cal, data, perf, portfolio, quality, score
 
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-STRATEGIES = [
-    ("SPY", "Benchmark: SPY buy and hold"),
-    ("A", "Strategy A: original Favor Score Top 10"),
-    ("B", "Strategy B: ICS, no manager-quality weighting"),
-    ("C", "Strategy C: ICS with manager-quality weighting"),
-    ("D", "Strategy D: ICS with quality weighting, buffered"),
-    ("E1", "Test: discretionary teams only"),
-    ("E2", "Test: consensus component only"),
-    ("E3", "Test: trade-size component only"),
-    ("E4", "Test: persistence component only"),
-    ("E5", "Test: 5-day score only"),
-]
 
 
 def load(p, default):
@@ -66,10 +55,16 @@ def legacy_favor(D):
 
 
 # ---- weekly recommendations (immutable) ---------------------------------------------------------------------------
+def buy_time_utc(R):
+    """9:00 AM Central on buy day R, as an ISO UTC time."""
+    t = dt.datetime.fromisoformat(R + "T09:00:00").replace(tzinfo=ZoneInfo("America/Chicago"))
+    return t.astimezone(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
 def make_week(D, R, cfg, teams, prev):
     """Build the recommendation for rebalance day R from data available before R's open. Never called twice for R."""
     E = cal.prev_td(R)
-    cutoff = R + "T14:00:00Z"                               # 8:00 AM Central on the buy (Tuesday) morning
+    cutoff = buy_time_utc(R)                                 # 9:00 AM Central on the buy (Tuesday) morning
     U = data.Universe(D, cfg, teams, cutoff=cutoff, max_date=E)
     created = now_iso()
     rec = {"R": R, "signal_date": E, "created": created, "cutoff": cutoff, "method": METHOD_VERSION,
@@ -278,15 +273,34 @@ def build(D, out):
     mdir = D + "/market"
     last_px = max([U.dates[-1]] + [x[:10] for x in os.listdir(mdir)] if os.path.isdir(mdir) else [U.dates[-1]])
     last_day = min(last_px, max(bench.get("SPY", {"0": 0})))
+    fdir = D + "/fills"
+    fills = {x[:10]: load(os.path.join(fdir, x), {}) for x in os.listdir(fdir)} if os.path.isdir(fdir) else {}
+    live = [w for w in weekly if not w.get("reconstructed") and not w.get("withheld") and w.get("strategies")]
+    first = next((i for i, w in enumerate(live) if w["strategies"].get("C")), None)
+    trade_weeks = live[first:] if first is not None else []
     sims, stats = {}, {}
-    trade_weeks = [w for w in weekly if w.get("strategies")]
-    spy = perf.simulate(U, bench, trade_weeks, "SPY", last_day) if trade_weeks else None
-    for sid, label in STRATEGIES:
-        sim = perf.simulate(U, bench, trade_weeks, sid, last_day) if trade_weeks else None
+    spy = perf.simulate(U, bench, trade_weeks, "SPY", last_day, fills) if trade_weeks else None
+    for sid in ("C", "SPY"):
+        sim = perf.simulate(U, bench, trade_weeks, sid, last_day, fills) if trade_weeks else None
         sims[sid] = sim
-        stats[sid] = perf.stats(sim, spy, U, bench) if sim and spy else {}
-    ic = perf.ic_table(U, bench, weekly)
+        stats[sid] = perf.stats(sim, spy, U, bench) if sim and spy and len(sim["values"]) else {}
     live_from = next((w["R"] for w in weekly if not w.get("reconstructed")), None)
+
+    # ---- today's list ------------------------------------------------------------------------------------------------
+    ctx = portfolio.rank_universe(U, by, E, qmap)
+    picks, _ = portfolio.select(U, ctx["elig"])
+    ddir = D + "/daily"
+    os.makedirs(ddir, exist_ok=True)
+    prev_day = sorted(x[:10] for x in os.listdir(ddir) if x[:10] < E)
+    prev_picks = load("%s/%s.json" % (ddir, prev_day[-1]), {}).get("picks", []) if prev_day else []
+    save("%s/%s.json" % (ddir, E), {"date": E, "method": METHOD_VERSION, "built": now_iso(), "picks": picks,
+                                    "ranking": [[k, ctx["info"][k]["comp"]] for k in ctx["elig"][:50]]})
+    w10 = ctx["W"][10]
+    today = {"date": E, "eligible": len(ctx["elig"]), "rows": [
+        {"k": k, "n": portfolio.name(U, k), "sector": portfolio.sector(U, k), "comp": ctx["info"][k]["comp"],
+         "new": bool(prev_day) and k not in prev_picks, "tb": w10[k]["tb"], "ts": w10[k]["ts"], "fb": w10[k]["fb"],
+         "fs": w10[k]["fs"], "cb": w10[k]["cb"], "net": w10[k]["net"], "conv": w10[k]["c"]["conv"], "cl": w10[k]["cl"]}
+        for k in picks]}
 
     # ---- managers ----------------------------------------------------------------------------------------------------
     managers = []
@@ -338,15 +352,15 @@ def build(D, out):
     save(out + "/detail.json", detail)
     save(out + "/managers.json", {"meta": meta, "rows": managers})
     save(out + "/sectors.json", {"meta": meta, "windows": sectors})
-    perf_out = {"meta": meta, "labels": dict(STRATEGIES), "stats": stats, "ic": ic,
+    perf_out = {"meta": meta, "labels": {"C": "Active Conviction 10", "SPY": "S&P 500 (SPY)"}, "stats": stats,
                 "series": {sid: (s["values"] if s else []) for sid, s in sims.items()},
                 "logs": {sid: (s["log"] if s else []) for sid, s in sims.items()},
-                "weeks": [{"R": w["R"], "signal_date": w.get("signal_date"), "reconstructed": w.get("reconstructed"),
-                           "withheld": w.get("withheld"), "strategies": w.get("strategies", {})} for w in weekly]}
+                "weeks": [{"R": w["R"], "picks": w["strategies"].get("C", []),
+                           "at": (fills.get(w["R"]) or {}).get("local") or "close"} for w in trade_weeks]}
     save(out + "/performance.json", perf_out)
     save(out + "/universe.json", {"meta": meta, "funds": funds_out, "coverage": covhist,
                                   "runs": health.get("runs", [])[-30:]})
-    save(out + "/summary.json", {"meta": meta, "official": official[-1] if official else None,
+    save(out + "/summary.json", {"meta": meta, "today": today, "official": official[-1] if official else None,
                                  "previous": official[-2]["R"] if len(official) > 1 else None,
                                  "next": next_R, "weeks": [w["R"] for w in official]})
     print("ics build: as of %s, coverage %d%% (%d/%d funds), %d stocks scored, %d eligible, weeks %s" % (

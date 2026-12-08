@@ -1,4 +1,4 @@
-# Methodology: Institutional Conviction Engine (ICS-1.1)
+# Methodology: Institutional Conviction Engine (ICS-1.2)
 
 This is a research and recommendation tool. It never connects to a broker and never places trades. Every score here
 is a hypothesis until the live track record on the Strategy Performance page says otherwise.
@@ -153,27 +153,29 @@ qualify, the rest is cash. Rules are never relaxed to fill the list.
 * **Buffered:** last week's holdings stay while they remain in the eligible top 20, the composite stays at 50 or more
   and the 5-day score stays at 40 or more.
 
-**Timing and immutability.** The owner buys on Tuesdays. The list for buy day R (Tuesday, or the next trading day if
-Tuesday is a holiday) uses only holdings files fetched before 8:00 AM Central on R (14:00 UTC), with signal date = the
+**Daily list.** The Active Conviction 10 tab shows the list recomputed every day from the latest holdings
+(`state/daily/D.json`).
+
+**Weekly strategy list.** The owner buys on Tuesdays. The list for buy day R (Tuesday, or the next trading day if
+Tuesday is a holiday) uses only holdings files fetched before 9:00 AM Central on R, with signal date = the
 trading day before R (normally Monday). It is written once to `state/weekly/R.json` by the Tuesday morning run and
 never rewritten. Weeks created after their cutoff are marked
 `reconstructed: true` ("Rebuilt, not live") and do not count as live results.
 
 ## 10. Strategy performance (`ics/perf.py`)
 
-$10,000 each in SPY; A (Favor Top 10 as recorded before R); B (ICS, no quality weights, strict); C (ICS with quality,
-strict); D (C, buffered); E1 discretionary teams only; E2 to E4 a single component (consensus, size, persistence); E5
-5-day score only.
+Two lines only: the Active Conviction 10 (strict top 10, manager-quality weighted) against the S&P 500 (SPY), each
+starting with $10,000.
 
-Portfolios are rebuilt at the close of each Tuesday buy day, 0.10% cost per side on turnover, cash earns nothing. Price
-returns for every strategy and SPY (no free dividend data source), which slightly understates both sides. Ratios
-(annualized return, volatility, Sharpe, Sortino) are shown only after 60 trading days.
+* The strategy rebalances once a week, on Tuesday at 9:00 AM Central, to that Tuesday's locked list. A scheduled task
+  takes one snapshot of live Nasdaq prices at 9:00 AM for every stock bought or sold and SPY
+  (`pipeline/rebalance.py`, saved once to `state/fills/R.json`). If a price is missing, the close of R is used.
+* Each day is then valued at the close. 0.10% cost per side on turnover; cash earns nothing; price returns only.
+* Tracking starts with the first live list (Dec 15, 2026). Lists made after their buy time are never counted.
+* Ratios such as annualized return and Sharpe appear only after 60 trading days.
 
-**Signal check:** each week, the Spearman rank correlation between each component (and the Favor Score) and the
-following 5 and 20 trading day return versus SPY. First half of weeks = in-sample, second half = out-of-sample.
-
-**Bias controls:** picks come only from the saved weekly files; the universe at each date is the set of funds that had
-files then (no survivorship filter); no future prices or holdings are used; nothing in the past is ever recomputed.
+The other test strategies from ICS-1.0 (old Favor Top 10, single-component and buffered versions) are no longer shown.
+Their picks are still saved inside each weekly file.
 
 ## 11. Outputs
 
@@ -183,11 +185,13 @@ files then (no survivorship filter); no future prices or holdings are used; noth
 | `data/ics/rankings.json`, `detail.json` | All scored stocks, team breakdown |
 | `data/ics/managers.json` | Team quality, forward results, fund records |
 | `data/ics/sectors.json` | Sector rotation |
-| `data/ics/performance.json` | Strategy values, stats, weekly picks, signal check |
+| `data/ics/performance.json` | Active Conviction 10 vs SPY values and stats |
 | `data/ics/universe.json` | Fund status, coverage, run log |
 | `data/agg.json` | Original Favor Score output (unchanged, used by other tools) |
 | `state/scores/D.json` | Daily score history |
-| `state/weekly/R.json` | Immutable weekly recommendations |
+| `state/weekly/R.json` | Immutable weekly (Tuesday) lists |
+| `state/daily/D.json` | Each day's top 10 |
+| `state/fills/R.json` | 9:00 AM Tuesday trade prices |
 
 ## 12. Known limitations
 
@@ -212,6 +216,9 @@ python3 -m unittest discover -s tests     # tests only
 
 ## 14. Version history
 
+* **ICS-1.2 (Dec 8, 2026).** The Active Conviction 10 tab shows a list that updates daily. The strategy buys the
+  Tuesday list at 9:00 AM Central prices. Performance shows only the Active Conviction 10 against SPY, from the
+  first live week.
 * **ICS-1.1 (Dec 8, 2026).** Buy day moved from Monday to Tuesday (signal = Monday's holdings). The two Monday lists
   made earlier that day during setup were never live and were replaced. Daily preview of next week's list removed.
 * **ICS-1.0 (Dec 8, 2026).** First version: 96 ETFs, 31 teams, shares-outstanding inflow adjustment, validation,

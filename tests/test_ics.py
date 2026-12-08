@@ -12,7 +12,7 @@ import tempfile
 import unittest
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "pipeline"))
-from ics import build, cal, data, portfolio, score  # noqa: E402
+from ics import build, cal, data, perf, portfolio, score  # noqa: E402
 
 DAYS = ["2026-12-01", "2026-12-02", "2026-12-03", "2026-12-04", "2026-12-07"]
 
@@ -285,6 +285,25 @@ class PointInTimeTests(unittest.TestCase):
         self.assertEqual(rec["signal_date"], "2026-12-04")
         self.assertTrue(all(d <= "2026-12-04" for d in U.dates))
         st.close()
+
+
+class StrategyTests(unittest.TestCase):
+    def test_buys_at_the_9am_price_and_is_valued_at_the_close(self):
+        class FakeU:
+            def price(self, k, d, back=5):
+                return {"2026-12-08": 110.0, "2026-12-09": 121.0}.get(d)
+        bench = {"SPY": {"2026-12-08": 500.0, "2026-12-09": 500.0}}
+        weeks = [{"R": "2026-12-08", "strategies": {"C": ["AAA"] * 0 + ["T%d" % i for i in range(10)], "SPY": ["SPY"]}}]
+        fills = {"2026-12-08": {"prices": dict({"T%d" % i: 100.0 for i in range(10)}, SPY=500.0), "local": "9:00 AM CT"}}
+        sim = perf.simulate(FakeU(), bench, weeks, "C", "2026-12-09", fills)
+        self.assertEqual(sim["log"][0]["at"], "9:00 AM CT")
+        # $10,000 less 0.1% cost bought at $100, worth $110 at the close and $121 the next day
+        self.assertAlmostEqual(sim["values"][0][1], 9990 * 1.10, places=1)
+        self.assertAlmostEqual(sim["values"][1][1], 9990 * 1.21, places=1)
+
+    def test_buy_time_is_9am_central_all_year(self):
+        self.assertEqual(build.buy_time_utc("2026-12-08"), "2026-12-08T15:00:00Z")      # standard time
+        self.assertEqual(build.buy_time_utc("2027-07-06"), "2027-07-06T14:00:00Z")      # daylight saving time
 
 
 class CalendarTests(unittest.TestCase):

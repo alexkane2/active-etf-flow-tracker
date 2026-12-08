@@ -15,9 +15,14 @@ COST = 0.001
 START = 10000.0
 
 
-def simulate(U, bench, weeks, sid, last_day):
-    """weeks: list of weekly records (dicts with R and strategies). Returns daily values and trade log."""
+def simulate(U, bench, weeks, sid, last_day, fills=None):
+    """weeks: list of weekly records (dicts with R and strategies). Returns daily values and trade log.
+
+    fills: {R: {"prices": {ticker: price}}}: prices captured at 9:00 AM Central on buy day R. Trades on R use them;
+    without them (or for a missing ticker) the close of R is used. Each day is then valued at its close.
+    """
     reb = {w["R"]: w for w in weeks}
+    fills = fills or {}
     if not weeks:
         return None
     first = weeks[0]["R"]
@@ -42,18 +47,24 @@ def simulate(U, bench, weeks, sid, last_day):
             w = reb[d]
             picks = w["strategies"].get(sid)
             if picks is not None:
-                val = cash + sum(n * (px(k, d) or 0) for k, n in sh.items())
-                cur = {k: n * (px(k, d) or 0) / val for k, n in sh.items()} if val else {}
-                good = [k for k in picks if px(k, d)]
+                fp = (fills.get(d) or {}).get("prices", {})
+
+                def tp(k):
+                    return fp.get(k) or px(k, d)
+                val = cash + sum(n * (tp(k) or 0) for k, n in sh.items())
+                cur = {k: n * (tp(k) or 0) / val for k, n in sh.items()} if val else {}
+                good = [k for k in picks if tp(k)]
                 tgt = {k: 1.0 / (len(picks) if sid == "SPY" else 10) for k in good}
                 turn = sum(abs(tgt.get(k, 0) - cur.get(k, 0)) for k in set(tgt) | set(cur)) / 2
                 c = COST * turn * 2 * val
                 costs += c
                 val -= c
-                sh = {k: tgt[k] * val / px(k, d) for k in good}
-                cash = val - sum(n * px(k, d) for k, n in sh.items())
+                sh = {k: tgt[k] * val / tp(k) for k in good}
+                cash = val - sum(n * tp(k) for k, n in sh.items())
                 log.append({"R": d, "picks": good, "missing": [k for k in picks if k not in good], "turnover": round(turn, 3),
-                            "cost": round(c, 2), "recon": w.get("reconstructed", False)})
+                            "cost": round(c, 2), "recon": w.get("reconstructed", False),
+                            "at": (fills.get(d) or {}).get("local") or "close",
+                            "prices": {k: round(tp(k), 4) for k in good}})
                 prev_w = tgt
         v = cash + sum(n * (px(k, d) or 0) for k, n in sh.items())
         vals.append([d, round(v, 2)])
@@ -63,12 +74,12 @@ def simulate(U, bench, weeks, sid, last_day):
 def stats(sim, spy, U, bench):
     if not sim or len(sim["values"]) < 2:
         return {}
-    v = [x[1] for x in sim["values"]]
+    v = [START] + [x[1] for x in sim["values"]]           # from the $10,000 put in at 9:00 AM on the first buy day
     s = {d: x for d, x in spy["values"]}
     rets = [b / a - 1 for a, b in zip(v, v[1:])]
     n = len(rets)
     tot = v[-1] / v[0] - 1
-    spy_tot = spy["values"][-1][1] / spy["values"][0][1] - 1
+    spy_tot = spy["values"][-1][1] / START - 1
     peak, mdd = v[0], 0.0
     for x in v:
         peak = max(peak, x)
