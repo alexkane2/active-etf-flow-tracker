@@ -147,11 +147,7 @@ const mini=(head,rows)=>`<div class="mini-wrap"><table class="mini"><thead><tr>$
 /* ---------- 1. Active Conviction 10 ---------- */
 async function vAC10(){
   const s=await get("summary");const [strip,wrap]=layout();const st=S.ac||(S.ac={mode:"strict"});
-  const rec=s.official;
-  const top=document.createElement("div");top.className="row";
-  top.appendChild(seg([["strict","Strict Top 10"],["buffered","Buffered"]],st.mode,v=>{st.mode=v;save();vAC10()}));
-  top.appendChild(seg([["hold","Holdings"],["near","Near misses"]],st.tab||"hold",v=>{st.tab=v;save();vAC10()}));
-  strip.appendChild(top);
+  const rec=s.official;st.mode="strict";st.tab="hold";
   if(!rec){wrap.innerHTML=`<p class="empty">No buy list yet. The first one locks Tuesday ${dt(s.next)} before the open.</p>`;return}
   const rows=((rec.ac10||{})[st.mode])||[];
   const dropped=(rec.dropped||{})[st.mode]||[];
@@ -159,12 +155,10 @@ async function vAC10(){
   p.innerHTML=`<b>Buy list for ${dtw(rec.R)}.</b> Based on holdings through ${dtw(rec.signal_date)}. Locked before the open and never changed. ${rec.reconstructed?'<span class="tag" style="color:var(--amber)" title="This list was built after the fact from saved data, so it does not count as a live pick.">Rebuilt, not live</span>':'<span class="tag pos">Live</span>'} <span class="dim">Next list: ${dtw(s.next)} before the open.</span>`;
   strip.appendChild(p);
   const n=rows.length;const info=document.createElement("p");info.className="msg dim";
-  info.innerHTML=`${n} stock${n==1?"":"s"} at 10% each${n<10?`, <b style="color:var(--text)">${(10-n)*10}% cash</b> (only ${rec.eligible} stocks met every rule)`:""}. ${st.mode=="buffered"?"Buffered: a holding stays until it drops out of the top 20, stops qualifying, or turns negative.":"Strict: always the current top 10."} Benchmark: SPY.`+(dropped.length?` Dropped since last week: <b style="color:var(--text)">${dropped.join(", ")}</b>.`:"");
+  info.innerHTML=`${n} stock${n==1?"":"s"} at 10% each${n<10?`, <b style="color:var(--text)">${(10-n)*10}% cash</b> (only ${rec.eligible} stocks met every rule)`:""}. Benchmark: SPY.`+(dropped.length?` Dropped since last week: <b style="color:var(--text)">${dropped.join(", ")}</b>.`:"");
   strip.appendChild(info);
   if(rec.withheld){const w=document.createElement("p");w.className="note bad";w.textContent=rec.withheld;strip.appendChild(w)}
   const notes=(rec.notes||[]).filter(x=>!x.startsWith("Only "));if(notes.length){const w=document.createElement("p");w.className="msg dim";w.textContent="Note: "+notes.join("; ")+".";strip.appendChild(w)}
-  if((st.tab||"hold")=="near"){
-    table(wrap,[{k:"k",l:"Ticker",c:"k"},{k:"comp",l:"Score",c:"n",f:r=>scoreBar(r.comp)},{k:"why",l:"Why it was left out",c:"l",v:false,f:r=>esc((r.why||[]).join("; "))}],rec.near_misses||[],"t_near",{sort:"comp"});return}
   const cols=[{k:"i",l:"#",c:"n",v:r=>rows.indexOf(r),f:r=>rows.indexOf(r)+1},
     {k:"k",l:"Ticker",c:"k"},{k:"n",l:"Company",c:"l name"},{k:"sector",l:"Sector",c:"l"},
     {k:"comp",l:"Score",c:"n",t:"Composite Conviction Score, 0 to 100, 50 neutral",f:r=>scoreBar(r.comp)},
