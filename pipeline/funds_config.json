@@ -374,31 +374,6 @@
 "name": "Thrivent International Large Cap ETF"
 },
 {
-"id": "BCHP",
-"issuer": "Principal",
-"name": "Principal Focused Blue Chip ETF"
-},
-{
-"id": "PY",
-"issuer": "Principal",
-"name": "Principal Value ETF"
-},
-{
-"id": "USMC",
-"issuer": "Principal",
-"name": "Principal U.S. Mega-Cap ETF"
-},
-{
-"id": "PSC",
-"issuer": "Principal",
-"name": "Principal U.S. Small-Cap ETF"
-},
-{
-"id": "BYRE",
-"issuer": "Principal",
-"name": "Principal Real Estate Active Opportunities ETF"
-},
-{
 "id": "GRNY",
 "issuer": "Fundstrat",
 "name": "Fundstrat Granny Shots US Large Cap ETF",

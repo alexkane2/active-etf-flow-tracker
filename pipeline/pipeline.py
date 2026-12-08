@@ -169,20 +169,6 @@ def f_thrivent(f):
     return asof, f["name"], out
 
 
-def f_principal(f):
-    rows = rows_xlsx(get("https://api.assetmgmt.principalam.com/public/files?key=%s.xlsx" % f["id"]))[0]
-    asof = pdate(re.search(r"As of:\s*(\S+)", str(rows[0][0])).group(1))
-    hi = next(i for i, r in enumerate(rows) if r and r[0] == "% of Net Assets")
-    H = {h: j for j, h in enumerate(rows[hi])}
-    out = []
-    for r in rows[hi + 1:]:
-        if not r or r[H["Security Type"]] != "Equity" or not r[H["Ticker"]]:
-            continue
-        isin = str(r[H["ISIN"]] or "")
-        out.append(dict(t=r[H["Ticker"]], n=clean_name(r[H["Description"]]), sh=num(r[H["Par Value/Quantity/Notional"]]), mv=num(r[H["Market Value"]]), c=ISO2.get(isin[:2], ""), s="", i=""))
-    return asof, f["name"], out
-
-
 def f_fundstrat(f):
     html = get(f["url"]).decode("utf-8", "replace")
     asof = pdate(re.search(r"Holdings as of ([A-Za-z]+ \d+, \d{4})", html).group(1))
@@ -210,7 +196,7 @@ def f_baron(f):
 
 
 ADAPTERS = {"Capital Group": f_capital, "JPMorgan": f_jpm, "BlackRock": f_ishares, "ARK": f_ark,
-            "Thrivent": f_thrivent, "Principal": f_principal, "Fundstrat": f_fundstrat,
+            "Thrivent": f_thrivent, "Fundstrat": f_fundstrat,
             "Baron": f_baron}
 
 
