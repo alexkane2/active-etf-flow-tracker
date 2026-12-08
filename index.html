@@ -91,19 +91,10 @@ svg text{font:11px var(--mono);fill:var(--muted)}
 <header>
   <div class="top">
     <h1>Active ETF Flow Tracker</h1>
-    <div class="asof"><span id="asof">Loading…</span> <button class="link" id="howbtn" aria-expanded="false">How it works</button></div>
+    <div class="asof"><span id="asof">Loading…</span></div>
   </div>
   <nav id="nav" aria-label="Views"></nav>
 </header>
-<section id="how">
-  <p><b>What it does.</b> Every night, active ETFs post exactly what they own. Comparing one night to the next shows what each manager chose to buy or sell. Money flowing into or out of a fund makes it buy or sell a little of everything, so that part is removed first (using the fund's share count where the issuer publishes it). Only the rest counts as a decision.</p>
-  <p><b>Independent teams.</b> Several ETFs are often run by the same people. Those funds are grouped into one team so the same decision is not counted twice. The main question is how many separate teams are buying the same stock.</p>
-  <p><b>Conviction Score (0 to 100, 50 is neutral).</b> 30% how many teams buy versus sell, 25% how big the trades are for each team's fund, 20% whether the buying repeats day after day, 15% whether they are adding to positions that were already big, 10% brand new positions versus full exits. The headline number blends the 5-day (50%), 10-day (30%) and 30-day (20%) scores. No activity means exactly 50.</p>
-  <p><b>Active Conviction 10.</b> Each Tuesday: the 10 highest-scoring stocks that are US-listed common stocks or ADRs, worth at least $2B, bought by at least 3 independent teams over 10 days, with net buying, good data, and enough trading volume. 10% each, at most 3 per sector. If fewer than 10 qualify, the rest stays in cash. The list is locked before Tuesday's open, using holdings through Monday, and never changed afterwards.</p>
-  <p><b>Manager quality.</b> Every team starts at 1.00x. Once a team has at least 20 scored trades, its weight moves up or down based on how the stocks it bought did afterwards versus the S&amp;P 500, plus its funds' long-run record and consistency.</p>
-  <p><b>Important.</b> This is a research tool. It never places trades. The scores are an untested idea until the Strategy Performance page shows a real track record. Holdings data starts Nov 27, 2026, so longer windows are incomplete for now.</p>
-  <p><a href="legacy.html">Open the original Favor Score page</a></p>
-</section>
 <main id="main"></main>
 <script>
 "use strict";
@@ -148,17 +139,11 @@ const mini=(head,rows)=>`<div class="mini-wrap"><table class="mini"><thead><tr>$
 async function vAC10(){
   const s=await get("summary");const [strip,wrap]=layout();const st=S.ac||(S.ac={mode:"strict"});
   const rec=s.official;st.mode="strict";st.tab="hold";
-  if(!rec){wrap.innerHTML=`<p class="empty">No buy list yet. The first one locks Tuesday ${dt(s.next)} before the open.</p>`;return}
+  if(!rec){wrap.innerHTML=`<p class="empty">No list yet.</p>`;return}
   const rows=((rec.ac10||{})[st.mode])||[];
-  const dropped=(rec.dropped||{})[st.mode]||[];
-  const p=document.createElement("p");p.className="msg";
-  p.innerHTML=`<b>Buy list for ${dtw(rec.R)}.</b> Based on holdings through ${dtw(rec.signal_date)}. Locked before the open and never changed. ${rec.reconstructed?'<span class="tag" style="color:var(--amber)" title="This list was built after the fact from saved data, so it does not count as a live pick.">Rebuilt, not live</span>':'<span class="tag pos">Live</span>'} <span class="dim">Next list: ${dtw(s.next)} before the open.</span>`;
-  strip.appendChild(p);
-  const n=rows.length;const info=document.createElement("p");info.className="msg dim";
-  info.innerHTML=`${n} stock${n==1?"":"s"} at 10% each${n<10?`, <b style="color:var(--text)">${(10-n)*10}% cash</b> (only ${rec.eligible} stocks met every rule)`:""}. Benchmark: SPY.`+(dropped.length?` Dropped since last week: <b style="color:var(--text)">${dropped.join(", ")}</b>.`:"");
-  strip.appendChild(info);
-  if(rec.withheld){const w=document.createElement("p");w.className="note bad";w.textContent=rec.withheld;strip.appendChild(w)}
-  const notes=(rec.notes||[]).filter(x=>!x.startsWith("Only "));if(notes.length){const w=document.createElement("p");w.className="msg dim";w.textContent="Note: "+notes.join("; ")+".";strip.appendChild(w)}
+    const n=rows.length;
+  strip.insertAdjacentHTML("beforeend",`<div class="row"><b>${dtw(rec.R)}</b>${rec.reconstructed?'<span class="tag" style="color:var(--amber)">Rebuilt</span>':'<span class="tag pos">Live</span>'}${n<10?`<span class="dim">${(10-n)*10}% cash</span>`:""}</div>`);
+  if(rec.withheld)strip.insertAdjacentHTML("beforeend",`<p class="note bad">${esc(rec.withheld)}</p>`);
   const cols=[{k:"i",l:"#",c:"n",v:r=>rows.indexOf(r),f:r=>rows.indexOf(r)+1},
     {k:"k",l:"Ticker",c:"k"},{k:"n",l:"Company",c:"l name"},{k:"sector",l:"Sector",c:"l"},
     {k:"comp",l:"Score",c:"n",t:"Composite Conviction Score, 0 to 100, 50 neutral",f:r=>scoreBar(r.comp)},
@@ -179,11 +164,8 @@ async function vRank(){
   r1.innerHTML=`<input type="search" id="rq" placeholder="Ticker or name" aria-label="Search" value="${esc(st.q||"")}">`;
   const sel=document.createElement("select");sel.setAttribute("aria-label","Sector");const secs=[...new Set(R.rows.map(r=>r.sec))].sort();
   sel.innerHTML=`<option value="">All sectors</option>`+secs.map(s=>`<option${s==st.sec?" selected":""}>${esc(s)}</option>`).join("");r1.appendChild(sel);
-  const el=document.createElement("button");el.className="chip";el.setAttribute("aria-pressed",!!st.el);el.textContent="Eligible for the portfolio only";r1.appendChild(el);
+  const el=document.createElement("button");el.className="chip";el.setAttribute("aria-pressed",!!st.el);el.textContent="Eligible only";r1.appendChild(el);
   strip.appendChild(r1);
-  const lg=document.createElement("p");lg.className="msg dim";
-  lg.innerHTML=`Score blends the 5, 10 and 30 day scores. Trend compares with 5 trading days ago. Columns marked <span class="inc">*</span> cover more days than the ${hd} days of history collected so far. Click a row to see which teams traded. "Favor (old)" is the original score, kept for comparison.`;
-  strip.appendChild(lg);
   const W=["1","5","10","20","30","60"];
   const cols=[{k:"rank",l:"#",c:"n",v:r=>r.rank},{k:"k",l:"Ticker",c:"k"},{k:"n",l:"Company",c:"l name"},{k:"sec",l:"Sector",c:"l"},
     {k:"mc",l:"Size",c:"l",f:r=>`<span title="${usd(r.mc)}">${cap(r.mc)}</span>`},
@@ -201,16 +183,14 @@ async function vRank(){
   draw();
 }
 function teamDetail(r,teams){
-  let h=`<p class="msg"><b>${esc(r.k)}</b> ${esc(r.n)}. ${esc(r.pat)}.</p>`;
-  if(!teams||!teams.length)return h+`<p class="msg dim">No team traded it in the last 10 trading days.</p>`;
-  return h+mini([["Team","l"],["Company","l"],["Style","l"],["Action","l"],["% of team assets",""],["Dollars",""],["ETFs (dollars)","l"]],teams.map(t=>`<tr><td class="l">${esc(t.team)}</td><td class="l dim">${esc(t.co)}</td><td class="l dim">${esc(t.style)}</td><td class="l ${t.sign>0?"pos":t.sign<0?"neg":"dim"}">${t.new?"New position":t.exit?"Sold out":t.sign>0?"Bought":t.sign<0?"Sold":"Small change"}</td><td class="n">${pct(t.pct,2,1)}</td><td class="n ${cls(t.usd)}">${usd(t.usd,1)}</td><td class="l dim">${Object.entries(t.funds).map(([f,v])=>f+" "+usd(v,1)).join(", ")}</td></tr>`))+`<p class="msg dim">Last 10 trading days. Teams weighted ${teams.some(t=>t.q!=1)?"by manager quality":"equally (all at 1.00x until track records build)"}.</p>`;
+  if(!teams||!teams.length)return`<span class="dim">No team trades in 10 days.</span>`;
+  return mini([["Team","l"],["Company","l"],["Style","l"],["Action","l"],["% of team assets",""],["Dollars",""],["ETFs (dollars)","l"]],teams.map(t=>`<tr><td class="l">${esc(t.team)}</td><td class="l dim">${esc(t.co)}</td><td class="l dim">${esc(t.style)}</td><td class="l ${t.sign>0?"pos":t.sign<0?"neg":"dim"}">${t.new?"New position":t.exit?"Sold out":t.sign>0?"Bought":t.sign<0?"Sold":"Small change"}</td><td class="n">${pct(t.pct,2,1)}</td><td class="n ${cls(t.usd)}">${usd(t.usd,1)}</td><td class="l dim">${Object.entries(t.funds).map(([f,v])=>f+" "+usd(v,1)).join(", ")}</td></tr>`));
 }
 
 /* ---------- 3. Manager Leaderboard ---------- */
 async function vMgr(){
   const m=await get("managers");const [strip,wrap]=layout();
-  const scored=m.rows.filter(r=>r.quality.n>=20).length;
-  strip.innerHTML=`<p class="msg"><b>${m.rows.length} independent teams</b> at ${new Set(m.rows.map(r=>r.co)).size} companies. ${scored?scored+" have enough history to be weighted.":"No team has 20 scored trades yet, so every team counts the same (1.00x)."} Forward results show how stocks did after each team bought, versus SPY. They fill in as trades age (20 trading days for the main measure).</p><p class="msg dim">Click a team for its funds' long-run record and recent trades. "Assumed" grouping means the funds share a manager lineup we could not fully verify, so they are counted as one team to be safe.</p>`;
+  strip.remove();
   const h=r=>r.buy&&r.buy["20"];const sl=r=>r.sell&&r.sell["20"];
   const perfAvg=(r,f)=>{const v=Object.values(r.perf||{}).map(p=>p[f]).filter(x=>x!=null);return v.length?v.reduce((a,b)=>a+b,0)/v.length:null};
   const cols=[{k:"name",l:"Team",c:"k"},{k:"co",l:"Company",c:"l"},{k:"style",l:"Style",c:"l"},{k:"basis",l:"Grouping",c:"l",f:r=>r.basis=="documented"?"Verified":"Assumed"},
@@ -226,7 +206,7 @@ async function vMgr(){
 }
 function mgrDetail(r){
   const H=["5","10","20","30","60","90"];
-  let h=`<p class="msg"><b>${esc(r.name)}</b> (${esc(r.co)}). ${esc(r.note||"")} Quality ${r.quality.q.toFixed(2)} from history ${r.quality.H.toFixed(2)}, consistency ${r.quality.C.toFixed(2)}, predictive ${r.quality.P.toFixed(2)} (each on a -1 to +1 scale).</p>`;
+  let h="";
   h+=mini([["ETF","l"],["Benchmark","l"],["Since","l"],["1Y",""],["vs bench",""],["3Y/yr",""],["vs bench",""],["5Y/yr",""],["vs bench",""],["Sharpe",""],["Worst drop",""]],r.funds.map(f=>{const p=r.perf[f];if(!p)return`<tr><td class="l">${f}</td><td class="l dim" colspan="10">No price history</td></tr>`;
     return`<tr><td class="l">${f}</td><td class="l dim">${p.bench}</td><td class="l dim">${dt(p.since)} ${(p.since||"").slice(0,4)}</td><td class="n">${pct(p.r1)}</td><td class="n ${cls(p.x1)}">${pct(p.x1,1,1)}</td><td class="n">${pct(p.r3)}</td><td class="n ${cls(p.x3)}">${pct(p.x3,1,1)}</td><td class="n">${pct(p.r5)}</td><td class="n ${cls(p.x5)}">${pct(p.x5,1,1)}</td><td class="n">${p.sharpe??"–"}</td><td class="n neg">${pct(p.maxdd,0)}</td></tr>`}));
   h+=mini([["After buying","l"],...H.map(x=>[x+"D",""])],["buy","sell"].map(sd=>`<tr><td class="l">${sd=="buy"?"Buys: avg vs SPY (count)":"Sells: avg vs SPY (count)"}</td>${H.map(x=>{const v=(r[sd]||{})[x];return`<td class="n">${v?`<span class="${cls(v.mean)}">${pct(v.mean,1,1)}</span> <span class="dim">(${v.n})</span>`:"–"}</td>`}).join("")}</tr>`));
@@ -238,7 +218,6 @@ function mgrDetail(r){
 async function vSector(){
   const s=await get("sectors");const [strip,wrap]=layout();const st=S.sec||(S.sec={w:"10"});
   const r=document.createElement("div");r.className="row";r.appendChild(seg([["5","5 days"],["10","10 days"],["30","30 days"]],st.w,v=>{st.w=v;save();vSector()}));strip.appendChild(r);
-  strip.insertAdjacentHTML("beforeend",`<p class="msg dim">Net dollars that managers chose to put into each sector (inflow-driven buying removed). Teams count once per sector even if they own several funds.</p>`);
   const rows=s.windows[st.w]||[];const mx=Math.max(1,...rows.map(x=>Math.abs(x.net)));
   table(wrap,[{k:"sector",l:"Sector",c:"k"},{k:"net",l:"Net bought",c:"n",f:x=>`<span class="${cls(x.net)}">${usd(x.net,1)}</span> <span class="bar" style="width:${Math.round(80*Math.abs(x.net)/mx)}px;background:${x.net>=0?"var(--buy)":"var(--sell)"}"></span>`},
     {k:"tb",l:"Teams buy / sell",c:"n",f:x=>bs(x.tb,x.ts)},{k:"bought",l:"Stocks bought / sold",c:"n",f:x=>bs(x.bought,x.sold)},
@@ -246,33 +225,31 @@ async function vSector(){
 }
 
 /* ---------- 5. Strategy Performance ---------- */
+const NAME={SPY:"SPY",A:"Old Favor Top 10",B:"Score, no quality",C:"Main list",D:"Main list, buffered",E1:"Discretionary only",E2:"Consensus only",E3:"Trade size only",E4:"Persistence only",E5:"5-day only"};
 const COL={SPY:"#8d97a5",A:"#6aa9ef",B:"#b48cf2",C:"#f2a33a",D:"#3fbf7f",E1:"#56c7c2",E2:"#d97bb6",E3:"#c9c35a",E4:"#7f8ff2",E5:"#ef6a5b"};
 async function vPerf(){
   const p=await get("performance");const [strip,wrap]=layout();const st=S.pf||(S.pf={tab:"res"});
   const r=document.createElement("div");r.className="row";r.appendChild(seg([["res","Results"],["weeks","Weekly picks"],["ic","Signal check"]],st.tab,v=>{st.tab=v;save();vPerf()}));strip.appendChild(r);
-  const days=Math.max(0,...Object.values(p.stats).map(x=>x.days||0));const live=p.meta.live_from;
-  strip.insertAdjacentHTML("beforeend",`<p class="msg">$10,000 in each strategy, rebuilt every Tuesday at the close, 0.10% trading cost each way, price returns only (dividends left out for SPY too). Picks come only from the saved weekly lists, never from later data. ${live?`Live tracking started ${dt(live)}; earlier weeks are marked rebuilt.`:"No live week yet: the first live list locks Tuesday Dec 15 before the open. The Dec 8 list was rebuilt from saved data and is shown for reference only."}</p>`);
+  const days=Math.max(0,...Object.values(p.stats).map(x=>x.days||0));
   if(st.tab=="res"){
-    if(days<1){wrap.innerHTML=`<p class="empty">No completed trading days to measure yet. Results appear after the first week of tracking. Ratios such as Sharpe need about 3 months.</p>`;return}
+    if(days<1){wrap.innerHTML=`<p class="empty">No results yet.</p>`;return}
     const ser=p.series;const ids=Object.keys(p.labels).filter(k=>(ser[k]||[]).length>1);
     if(ids.length){const all=ids.flatMap(k=>ser[k].map(x=>x[1]));const lo=Math.min(...all),hi=Math.max(...all);const n=Math.max(...ids.map(k=>ser[k].length));const W=640,Hh=150;
       const y=v=>Hh-8-(v-lo)/((hi-lo)||1)*(Hh-20);const x=i=>40+i*(W-50)/Math.max(1,n-1);
-      strip.insertAdjacentHTML("beforeend",`<svg viewBox="0 0 ${W} ${Hh}" style="width:100%;max-width:${W}px;height:auto" role="img" aria-label="Growth of $10,000"><text x="0" y="${y(hi)+4}">${usd(hi)}</text><text x="0" y="${y(lo)+4}">${usd(lo)}</text>${ids.map(k=>`<polyline fill="none" stroke="${COL[k]||"#ccc"}" stroke-width="${k=="C"||k=="SPY"?2:1.2}" points="${ser[k].map((v,i)=>x(i)+","+y(v[1])).join(" ")}"/>`).join("")}</svg><div class="legend">${ids.map(k=>`<span style="--c:${COL[k]}">${k}</span>`).join("")}</div>`)}
-    const rows=Object.entries(p.labels).map(([k,l])=>Object.assign({k,l},p.stats[k]||{}));
-    table(wrap,[{k:"k",l:"",c:"k"},{k:"l",l:"Strategy",c:"l"},{k:"value",l:"Value of $10K",c:"n",f:x=>x.value?"$"+x.value.toLocaleString(undefined,{maximumFractionDigits:0}):"–"},
+      strip.insertAdjacentHTML("beforeend",`<svg viewBox="0 0 ${W} ${Hh}" style="width:100%;max-width:${W}px;height:auto" role="img" aria-label="Growth of $10,000"><text x="0" y="${y(hi)+4}">${usd(hi)}</text><text x="0" y="${y(lo)+4}">${usd(lo)}</text>${ids.map(k=>`<polyline fill="none" stroke="${COL[k]||"#ccc"}" stroke-width="${k=="C"||k=="SPY"?2:1.2}" points="${ser[k].map((v,i)=>x(i)+","+y(v[1])).join(" ")}"/>`).join("")}</svg><div class="legend">${ids.map(k=>`<span style="--c:${COL[k]}">${NAME[k]||k}</span>`).join("")}</div>`)}
+    const rows=Object.keys(p.labels).map(k=>Object.assign({k,l:NAME[k]||k},p.stats[k]||{}));
+    table(wrap,[{k:"l",l:"Strategy",c:"k"},{k:"value",l:"Value of $10K",c:"n",f:x=>x.value?"$"+x.value.toLocaleString(undefined,{maximumFractionDigits:0}):"–"},
       {k:"total",l:"Return",c:"n",f:x=>`<span class="${cls(x.total)}">${pct(x.total,2,1)}</span>`},{k:"excess",l:"vs SPY",c:"n",f:x=>x.k=="SPY"?"–":`<span class="${cls(x.excess)}">${pct(x.excess,2,1)}</span>`},
       {k:"ann",l:"Per year",c:"n",f:x=>pct(x.ann)},{k:"vol",l:"Volatility",c:"n",f:x=>pct(x.vol)},{k:"sharpe",l:"Sharpe",c:"n",f:x=>x.sharpe??"–"},{k:"sortino",l:"Sortino",c:"n",f:x=>x.sortino??"–"},
       {k:"maxdd",l:"Worst drop",c:"n",f:x=>`<span class="neg">${pct(x.maxdd,1)}</span>`},{k:"weeks_beat",l:"Weeks beat / lagged SPY",c:"n",f:x=>x.k=="SPY"?"–":bs(x.weeks_beat,x.weeks_lag)},
       {k:"pick_hit",l:"Picks that beat SPY",c:"n",f:x=>x.k=="SPY"?"–":pct(x.pick_hit,0)},{k:"turnover",l:"Weekly turnover",c:"n",f:x=>pct(x.turnover,0)},{k:"costs",l:"Costs paid",c:"n",f:x=>x.costs==null?"–":usd(x.costs)},{k:"days",l:"Days",c:"n"}],rows,"t_perf",{sort:"total"});
   }else if(st.tab=="weeks"){
     const ids=Object.keys(p.labels);
-    strip.insertAdjacentHTML("beforeend",`<p class="msg dim">${ids.map(k=>`<b style="color:${COL[k]}">${k}</b> ${esc(p.labels[k].replace(/^[^:]*: /,""))}`).join(" · ")}</p>`);
     table(wrap,[{k:"R",l:"Week of",c:"k",f:w=>dt(w.R)},{k:"st",l:"Status",c:"l",v:false,f:w=>w.withheld?'<span class="neg">Withheld</span>':w.reconstructed?'<span class="dim">Rebuilt</span>':'<span class="pos">Live</span>'},
-      ...ids.filter(k=>k!="SPY").map(k=>({k:"s"+k,l:k,c:"l",v:false,f:w=>w.withheld?`<span class="dim">${esc(w.withheld)}</span>`:esc(((w.strategies||{})[k]||[]).join(" ")||"–")}))],[...p.weeks].reverse(),"t_weeks",{sort:"R"});
+      ...ids.filter(k=>k!="SPY").map(k=>({k:"s"+k,l:NAME[k]||k,c:"l",v:false,f:w=>w.withheld?"–":esc(((w.strategies||{})[k]||[]).join(" ")||"–")}))],[...p.weeks].reverse(),"t_weeks",{sort:"R"});
   }else{
-    strip.insertAdjacentHTML("beforeend",`<p class="msg dim">Does a higher score lead to better returns? Each Tuesday, every scored stock is ranked by each ingredient, then compared with how it did against SPY over the next 5 and 20 trading days. +1 would be perfect, 0 means no link. The first half of weeks is used to build, the second half to check. Needs many weeks before it means anything.</p>`);
     const nm={comp:"Overall score",cons:"Team agreement",size:"Trade size",pers:"Repeat buying",conv:"Adding to big positions",entry:"New positions vs exits",favor:"Favor (old)"};
-    if(!p.ic.length){wrap.innerHTML=`<p class="empty">Not enough completed weeks yet. The first check is possible about 5 trading days after the first live week.</p>`;return}
+    if(!p.ic.length){wrap.innerHTML=`<p class="empty">No results yet.</p>`;return}
     table(wrap,[{k:"comp",l:"Ingredient",c:"k",f:x=>nm[x.comp]||x.comp},{k:"h",l:"Horizon",c:"n",f:x=>x.h+"D"},{k:"weeks",l:"Weeks",c:"n"},{k:"mean",l:"Average link",c:"n",f:x=>`<span class="${cls(x.mean)}">${x.mean}</span>`},{k:"t",l:"Strength (t)",c:"n",f:x=>x.t??"–"},{k:"in",l:"Build half",c:"n",f:x=>x.in??"–"},{k:"out",l:"Check half",c:"n",f:x=>x.out??"–"}],p.ic,"t_ic",{sort:"mean"});
   }
 }
@@ -281,10 +258,9 @@ async function vPerf(){
 const RENDER={ac10:vAC10,rank:vRank,mgr:vMgr,sector:vSector,perf:vPerf};
 function nav(){$("#nav").innerHTML=VIEWS.map(([k,l],i)=>`<button data-v="${k}"${k==cur()?' aria-current="page"':""}><i>${i+1}</i>${l}</button>`).join("");$("#nav").querySelectorAll("button").forEach(b=>b.onclick=()=>{location.hash=b.dataset.v})}
 const cur=()=>{const h=location.hash.slice(1);return RENDER[h]?h:(RENDER[S.view]?S.view:"ac10")};
-async function go(){const v=cur();S.view=v;save();nav();try{await RENDER[v]()}catch(e){$("#main").innerHTML=`<p class="empty">Could not load this view (${esc(e.message)}). Try reloading.</p>`}}
+async function go(){const v=cur();S.view=v;save();nav();try{await RENDER[v]()}catch(e){$("#main").innerHTML=`<p class="empty">Could not load.</p>`}}
 window.addEventListener("hashchange",go);
-$("#howbtn").onclick=()=>{const o=$("#how").classList.toggle("on");$("#howbtn").setAttribute("aria-expanded",o)};
-get("summary").then(s=>{const m=s.meta;$("#asof").innerHTML=`Holdings through <b>${dtw(m.asof)}</b> · <b class="${m.coverage<.85?"warn":""}">${m.fresh} of ${m.active}</b> ETFs updated (${Math.round(m.coverage*100)}%) · ${m.method}`}).catch(()=>{$("#asof").textContent="Data unavailable"});
+get("summary").then(s=>{const m=s.meta;$("#asof").innerHTML=`<b>${dtw(m.asof)}</b> · <b class="${m.coverage<.85?"warn":""}">${m.fresh}/${m.active}</b> ETFs`}).catch(()=>{$("#asof").textContent=""});
 go();
 </script>
 </body>
