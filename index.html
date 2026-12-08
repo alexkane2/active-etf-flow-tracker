@@ -98,7 +98,6 @@ tr.drop td{width:auto;text-align:left;white-space:normal;color:var(--muted);font
   </div>
   <div class="row">
     <div class="seg" id="period" role="group" aria-label="Period"></div>
-    <div class="seg" id="rule" role="group" aria-label="Count buyers as"></div>
     <input type="search" id="q" placeholder="Ticker or name" aria-label="Search">
     <button class="link" id="howbtn" aria-expanded="false">How it works</button>
   </div>
@@ -112,7 +111,7 @@ tr.drop td{width:auto;text-align:left;white-space:normal;color:var(--muted);font
   <p><b>Choices versus inflows.</b> When investors add money to a fund, it buys a little of everything it owns. That is not a decision about any one stock. So for each fund and day the tracker measures how much the whole fund grew, and only counts buying or selling beyond that as the manager's choice.</p>
   <p><b>Net dollars by choice.</b> Change in shares between two nightly files, beyond what fund inflows or outflows explain, times the latest price, summed across funds. Stock splits are ignored. Flow-only buying and selling is not shown anywhere on this page.</p>
   <p><b>Source.</b> The full holdings files that transparent active ETFs post on their own sites every night (Capital Group, JPMorgan, BlackRock iShares, ARK, Principal, Thrivent, Fundstrat). Market cap comes from the Nasdaq stock screener and covers US-listed names only.</p>
-  <p><b>Top 10.</b> The ten highest Favor Scores over the 30D window, counting only stocks that at least 2 funds chose to buy. Pick "2+ managers" to require 2 different managers instead, so one firm buying in several of its own funds counts once. It always includes every manager. "Change" compares with the previous day's list, and "Days in top 10" counts the days in a row a stock has made it.</p>
+  <p><b>Top 10.</b> The ten highest Favor Scores over the 30D window, counting only stocks that at least 2 funds chose to buy. It always includes every manager. "Change" compares with the previous day's list, and "Days in top 10" counts the days in a row a stock has made it.</p>
   <p><b>Periods.</b> 1D, 5D and 30D count each fund's most recent trading days on file. History builds one day at a time from the first snapshot.</p>
 </section>
 <main>
@@ -190,8 +189,7 @@ function render(){
   const top=S.view==="top10";
   $("#period").style.display=top?"none":"";
   $("#issuers").style.display=top?"none":"";
-  $("#rule").style.display=top?"":"none";
-  if(top)seg("#rule",[["f","2+ funds buying"],["m","2+ managers buying"]],"rule");
+  S.rule="f";
   $("#t10").className="legend"+(top?" on":"");
   const ib=$("#issuers");ib.textContent="";
   [...new Set(Object.values(D.funds).map(f=>f.issuer))].sort().forEach(n=>{const b=el("button","chip",n);b.setAttribute("aria-pressed",S.iss.has(n));b.onclick=()=>{S.iss.has(n)?S.iss.delete(n):S.iss.add(n);render()};ib.append(b)});
