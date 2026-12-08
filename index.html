@@ -174,7 +174,7 @@ async function vAC10(){
     {k:"net",l:"Net bought, 10D",c:"n",f:r=>`<span class="${cls(r.net)}">${usd(r.net,1)}</span>`},
     {k:"conv",l:"Conviction",c:"n",t:"How big the position already was in the buying funds (100 = among their largest holdings)",f:r=>r.conv==null?"–":Math.round(r.conv*100)},
     {k:"cl",l:"Data confidence",c:"l",f:r=>confTag(r.cl)}];
-  table(wrap,cols,rows,"t_ac10",{sort:"i",dir:1,sub:r=>esc(r.why)});
+  table(wrap,cols,rows,"t_ac10",{sort:"i",dir:1});
 }
 
 /* ---------- 2. Stock Rankings ---------- */
