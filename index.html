@@ -142,7 +142,7 @@ async function vAC10(){
   if(!rec){wrap.innerHTML=`<p class="empty">No list yet.</p>`;return}
   const rows=((rec.ac10||{})[st.mode])||[];
     const n=rows.length;
-  strip.insertAdjacentHTML("beforeend",`<div class="row"><b>${dtw(rec.R)}</b>${rec.reconstructed?'<span class="tag" style="color:var(--amber)">Rebuilt</span>':'<span class="tag pos">Live</span>'}${n<10?`<span class="dim">${(10-n)*10}% cash</span>`:""}</div>`);
+  strip.insertAdjacentHTML("beforeend",`<div class="row"><b>${dtw(rec.R)}</b>${n<10?`<span class="dim">${(10-n)*10}% cash</span>`:""}</div>`);
   if(rec.withheld)strip.insertAdjacentHTML("beforeend",`<p class="note bad">${esc(rec.withheld)}</p>`);
   const cols=[{k:"i",l:"#",c:"n",v:r=>rows.indexOf(r),f:r=>rows.indexOf(r)+1},
     {k:"k",l:"Ticker",c:"k"},{k:"n",l:"Company",c:"l name"},{k:"sector",l:"Sector",c:"l"},
