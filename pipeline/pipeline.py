@@ -194,8 +194,24 @@ def f_fundstrat(f):
     return asof, f["name"], out
 
 
+def f_baron(f):
+    page = get(f["url"]).decode("utf-8", "replace")
+    m = re.search(r"/api/product/media/csv/%s-HOLDINGS-\d{8}-\d+\.csv" % f["id"], page)
+    txt = get("https://www.baroncapitalgroup.com" + m.group(0)).decode("utf-8-sig", "replace")
+    lines = txt.splitlines()
+    hi = next(i for i, l in enumerate(lines) if l.startswith("Holding,"))
+    asof = pdate(re.search(r'"?as of date"?,\s*"?(\d{4}-\d{2}-\d{2})', txt).group(1))
+    out = []
+    for r in csv.DictReader(lines[hi:]):
+        if not r.get("Ticker") or not r.get("ISIN") or not r.get("Quantity"):
+            continue
+        out.append(dict(t=r["Ticker"], n=clean_name(r["Holding"]), sh=num(r["Quantity"]), mv=num(r["Market Value ($)"]), c=ISO2.get(r["ISIN"][:2], ""), s="", i=""))
+    return asof, f["name"], out
+
+
 ADAPTERS = {"Capital Group": f_capital, "JPMorgan": f_jpm, "BlackRock": f_ishares, "ARK": f_ark,
-            "Thrivent": f_thrivent, "Principal": f_principal, "Fundstrat": f_fundstrat}
+            "Thrivent": f_thrivent, "Principal": f_principal, "Fundstrat": f_fundstrat,
+            "Baron": f_baron}
 
 
 def load(p, default):
