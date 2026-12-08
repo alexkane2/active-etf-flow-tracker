@@ -4,7 +4,9 @@
   python3 pipeline.py fetch  <data_dir>   # pull today's holdings files, save snapshot(s)
   python3 pipeline.py build  <data_dir>   # diff snapshots -> <data_dir>/agg.json for the page
 
-Snapshots: <data_dir>/snap/YYYY-MM-DD.json  {"date":..,"funds":{FUND:[[key,shares,mv],...]}}
+Snapshots: <data_dir>/snap/YYYY-MM-DD.json  {"date":..,"funds":{FUND:[[key,shares,mv],...]},"meta":{FUND:{...}}}
+           Keyed by the date printed on the issuer's file. "meta" holds shares outstanding, NAV, total net assets,
+           the fetch time and the file's date convention (see METHODOLOGY.md). Snapshots are kept forever.
 Security master: <data_dir>/sec.json        {key:{t,n,s,i,c,m}}
 Fund master: <data_dir>/funds.json          {FUND:{issuer,name}}
 """
@@ -14,7 +16,8 @@ warnings.simplefilter("ignore")
 UA = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120 Safari/537.36"
 HERE = os.path.dirname(os.path.abspath(__file__))
 CFG = json.load(open(os.path.join(HERE, "funds_config.json")))
-KEEP_DAYS = 32
+KEEP_DAYS = None           # keep every snapshot: history is needed for backtests and forward returns
+LEGACY_DAYS = 45          # the legacy Favor build only needs the last 30 trading days
 
 ISO2 = {"US": "United States", "JP": "Japan", "GB": "United Kingdom", "FR": "France", "DE": "Germany", "CH": "Switzerland",
         "NL": "Netherlands", "CA": "Canada", "TW": "Taiwan", "KR": "South Korea", "CN": "China", "HK": "Hong Kong",
@@ -124,6 +127,14 @@ def f_jpm(f):
             continue
         out.append(dict(t=r[0], n=re.sub(r"\s+(COMMON( STOCK)?|ADR|REIT).*$", "", str(r[H["Security Description"]])), sh=num(r[H["Shares/Par"]]),
                         mv=num(r[H["Market Value (USD)"]]), c=country(r[H["Country"]]), s=str(r[H["Sector"]] or ""), i=str(r[H["Industry"]] or "")))
+    try:                                           # shares outstanding, NAV and net assets (same data the fund page shows)
+        pd_ = json.loads(get("https://am.jpmorgan.com/FundsMarketingHandler/product-data?cusip=%s&country=us&role=adv&language=en" % f["cusip"]))["fundData"]
+        sc = pd_["shareClass"]
+        if (sc.get("nav") or {}).get("navEffectiveDate") == asof and sc.get("sharesOutstanding"):
+            f["_meta"] = {"so": float(sc["sharesOutstanding"]), "nav": (sc.get("nav") or {}).get("marketValueNavPrice"),
+                          "tna": (pd_.get("aum") or {}).get("netAsset")}
+    except Exception:
+        pass
     return asof, name, out
 
 
@@ -132,6 +143,9 @@ def f_ishares(f):
     lines = txt.splitlines()
     name = lines[0].strip().strip('"')
     asof = pdate(next(csv.reader([lines[1]]))[1])
+    for l in lines[:12]:
+        if l.startswith("Shares Outstanding"):
+            f["_meta"] = {"so": num(next(csv.reader([l]))[1])}
     hi = next(i for i, l in enumerate(lines) if l.startswith("Ticker,"))
     out = []
     for r in csv.DictReader(lines[hi:]):
@@ -187,17 +201,71 @@ def f_baron(f):
     lines = txt.splitlines()
     hi = next(i for i, l in enumerate(lines) if l.startswith("Holding,"))
     asof = pdate(re.search(r'"?as of date"?,\s*"?(\d{4}-\d{2}-\d{2})', txt).group(1))
-    out = []
+    out, tna = [], 0.0
     for r in csv.DictReader(lines[hi:]):
+        tna += num(r.get("Market Value ($)"))
         if not r.get("Ticker") or not r.get("ISIN") or not r.get("Quantity"):
             continue
         out.append(dict(t=r["Ticker"], n=clean_name(r["Holding"]), sh=num(r["Quantity"]), mv=num(r["Market Value ($)"]), c=ISO2.get(r["ISIN"][:2], ""), s="", i=""))
+    m2 = re.search(r"/api/product/media/csv/%s-PRICES-\d{8}-\d+\.csv" % f["id"], page)
+    if m2 and tna > 0:                            # shares outstanding = total net assets / NAV on the same date
+        try:
+            for r in csv.reader(get("https://www.baroncapitalgroup.com" + m2.group(0)).decode("utf-8-sig", "replace").splitlines()[2:]):
+                if r and r[0] == asof and num(r[1]) > 0:
+                    f["_meta"] = {"so": round(tna / num(r[1])), "nav": num(r[1]), "tna": round(tna)}
+                    break
+        except Exception:
+            pass
     return asof, f["name"], out
+
+
+def f_gotham(f):
+    txt = get("https://www.gothametfs.com/%s/DownloadHoldings" % f["id"].lower()).decode("utf-8-sig", "replace")
+    out, asof = [], None
+    for r in csv.DictReader(io.StringIO(txt)):
+        if not r.get("Ticker") or not r.get("Shares Held") or not re.match(r"\d+/\d+/\d+", r.get("As Of Date") or ""):
+            continue
+        asof = pdate(r["As Of Date"])
+        out.append(dict(t=r["Ticker"], n=r["Name"], sh=num(r["Shares Held"]), mv=num(r["Market Value"]), c="United States", s="", i=""))
+    return asof, f["name"], out
+
+
+AV_SECTOR = {"INFORMATION TECHNOLOGY": "Information Technology", "HEALTH CARE": "Health Care", "FINANCIALS": "Financials",
+             "CONSUMER DISCRETIONARY": "Consumer Discretionary", "CONSUMER STAPLES": "Consumer Staples", "INDUSTRIALS": "Industrials",
+             "ENERGY": "Energy", "UTILITIES": "Utilities", "REAL ESTATE": "Real Estate", "MATERIALS": "Materials",
+             "COMMUNICATION SERVICES": "Communication Services"}
+
+
+def f_avantis(f):
+    """Avantis fund pages embed the full daily holdings list (etfHoldings) and shares outstanding."""
+    s = get("https://www.avantisinvestors.com/avantis-investments/en-us/%s/" % f["slug"]).decode("utf-8", "replace")
+    if 'a.ticker="%s"' % f["id"] not in s:
+        raise RuntimeError("page does not belong to " + f["id"])
+    asof = pdate(re.search(r'etfHoldingsAsOfDate:"([^"]+)"', s).group(1))
+    i = s.index("etfHoldings:[")
+    blk = s[i:s.index("}]", i) + 2]
+
+    def fld(o, k):
+        m = re.search(k + r':"([^"]*)"', o)
+        return m.group(1) if m else ""
+    out = []
+    for o in re.findall(r"\{([^{}]*)\}", blk):
+        typ = fld(o, "securityType")
+        if typ != "COMMON STOCK" and "ADR" not in typ:
+            continue
+        isin = fld(o, "isin")
+        out.append(dict(t=fld(o, "ticker"), n=clean_name(fld(o, "name")), sh=num(fld(o, "shareQuantity")), mv=num(fld(o, "baseMarketValue")),
+                        c=ISO2.get(isin[:2], "") if isin else "United States", s=AV_SECTOR.get(fld(o, "sector"), ""), i=""))
+    so = re.search(r'sharesOutstanding="([^"]+)"', s)
+    if so:
+        f["_meta"] = {"so": num(so.group(1))}
+    name = re.search(r'a\.productName="([^"]+)"', s)
+    return asof, (name.group(1) if name else f["id"]), out
 
 
 ADAPTERS = {"Capital Group": f_capital, "JPMorgan": f_jpm, "BlackRock": f_ishares, "ARK": f_ark,
             "Thrivent": f_thrivent, "Fundstrat": f_fundstrat,
-            "Baron": f_baron}
+            "Baron": f_baron, "Gotham": f_gotham, "Avantis": f_avantis}
 
 
 def load(p, default):
@@ -209,19 +277,67 @@ def save(p, o):
     json.dump(o, open(p, "w"), separators=(",", ":"))
 
 
+BENCH = ["SPY", "QQQ", "IWF", "IWD", "IWM", "IWN", "IWO", "IWR", "EFA", "EEM", "ACWI", "VNQ", "ITA", "MCHI",
+         "XLK", "XLV", "XLF", "XLY", "XLP", "XLE", "XLI", "XLB", "XLU", "XLRE", "XLC"]
+
+
+def et_now():
+    try:
+        from zoneinfo import ZoneInfo
+        return datetime.datetime.now(ZoneInfo("America/New_York"))
+    except Exception:                                  # no time zone data: US Eastern standard/daylight by month
+        u = datetime.datetime.utcnow()
+        return u - datetime.timedelta(hours=4 if 3 < u.month < 11 else 5)
+
+
+def session_date():
+    """The last completed US market session at fetch time, or None while the market is open."""
+    sys.path.insert(0, HERE)
+    from ics import cal
+    n = et_now()
+    d = n.date().isoformat()
+    mins = n.hour * 60 + n.minute
+    if cal.is_trading(d) and mins >= 16 * 60 + 30:
+        return d
+    if cal.is_trading(d) and mins >= 9 * 60 + 30:
+        return None
+    return cal.prev_td(d)
+
+
+def nasdaq_history(sym, days):
+    frm = (datetime.date.today() - datetime.timedelta(days=days)).isoformat()
+    url = "https://api.nasdaq.com/api/quote/%s/historical?assetclass=etf&fromdate=%s&todate=%s&limit=9999" % (
+        sym, frm, datetime.date.today().isoformat())
+    rows = json.loads(get(url))["data"]["tradesTable"]["rows"]
+    return {pdate(r["date"]): num(r["close"]) for r in rows if num(r["close"]) > 0}
+
+
+def same_holdings(a, b):
+    return len(a) == len(b) and all(x == y for x, y in zip(sorted(map(tuple, a)), sorted(map(tuple, b))))
+
+
+def last_entry(D, fid):
+    """Most recent saved snapshot rows for a fund: (date, rows) or (None, None)."""
+    for name in sorted(os.listdir(D + "/snap"), reverse=True)[:15]:
+        s = load("%s/snap/%s" % (D, name), {})
+        if fid in s.get("funds", {}):
+            return name[:10], s["funds"][fid]
+    return None, None
+
+
 def fetch(D):
     sec = load(D + "/sec.json", {})
     funds = load(D + "/funds.json", {})
-    snaps, ok, bad = {}, 0, []
-    for f in CFG["funds"]:
-        try:
-            asof, name, rows = ADAPTERS[f["issuer"]](f)
-        except Exception as e:
-            bad.append("%s: %s" % (f["id"], str(e)[:70]))
-            continue
+    health = load(D + "/health.json", {"funds": {}, "runs": []})
+    os.makedirs(D + "/snap", exist_ok=True)
+    snaps, ok, bad, flags = {}, 0, [], []
+    now = datetime.datetime.utcnow().replace(microsecond=0).isoformat() + "Z"
+
+    def one(f):
+        f.pop("_meta", None)
+        asof, name, rows = ADAPTERS[f["issuer"]](f)
         if (datetime.date.today() - datetime.date.fromisoformat(asof)).days > 10:
-            bad.append("%s: file is stale (as of %s)" % (f["id"], asof))
-            continue
+            raise RuntimeError("file is stale (as of %s)" % asof)
         agg = {}
         for r in rows:
             if r["s"] == "Communication": r["s"] = "Communication Services"
@@ -235,20 +351,77 @@ def fetch(D):
             if r["s"] and not m["s"]: m["s"] = r["s"]
             if r["i"] and not m["i"]: m["i"] = r["i"]
         if len(agg) < 5:
-            bad.append("%s: only %d equity rows" % (f["id"], len(agg)))
-            continue
+            raise RuntimeError("only %d equity rows" % len(agg))
+        out = [[k, round(v[0], 2), round(v[1])] for k, v in agg.items()]
+        # validation against the fund's previous saved file
+        pd_, prev = last_entry(D, f["id"])
+        if prev and pd_ and pd_ < asof and same_holdings(prev, out):
+            raise RuntimeError("duplicate of the %s file (stale)" % pd_)
+        if prev and len(prev) >= 10 and len(out) < 0.5 * len(prev):
+            raise RuntimeError("incomplete file: %d holdings vs %d before" % (len(out), len(prev)))
+        meta = dict(f.pop("_meta", None) or {}, fetched=now, conv=f.get("conv", "close"), rows=len(out))
         funds[f["id"]] = {"issuer": f["issuer"], "name": name}
-        snaps.setdefault(asof, {})[f["id"]] = [[k, round(v[0], 2), round(v[1])] for k, v in agg.items()]
-        ok += 1
+        snaps.setdefault(asof, {})[f["id"]] = (out, meta)
+        return asof
+
+    failed = []
+    for f in CFG["funds"]:
+        try:
+            one(f); ok += 1
+        except Exception as e:
+            failed.append((f, str(e)[:90]))
+    retry, failed = failed, []
+    for f, err in retry:                               # one more try for anything that failed (network blips)
+        if "stale" in err or "incomplete" in err or "duplicate" in err:
+            failed.append((f, err)); continue
+        time.sleep(3)
+        try:
+            one(f); ok += 1
+        except Exception as e:
+            failed.append((f, str(e)[:90]))
+    for f, err in failed:
+        bad.append("%s: %s" % (f["id"], err))
     for d, fs in snaps.items():
         p = "%s/snap/%s.json" % (D, d)
         cur = load(p, {"date": d, "funds": {}})
-        cur["funds"].update(fs)
+        cur.setdefault("meta", {})
+        for fid, (rows, meta) in fs.items():
+            if fid in cur["funds"]:
+                # the first version seen of a file is kept, with its original fetch time (point-in-time record)
+                old = cur["meta"].get(fid, {})
+                meta = dict(meta, rows=len(cur["funds"][fid]))
+                if old.get("fetched"):
+                    meta["fetched"] = old["fetched"]
+                else:
+                    meta.pop("fetched", None)
+                if not same_holdings(cur["funds"][fid], rows):
+                    meta["revised_later"] = now
+                cur["meta"][fid] = dict(old, **{k: v for k, v in meta.items() if k not in old or k == "revised_later"})
+                continue
+            cur["funds"][fid] = rows
+            cur["meta"][fid] = meta
         save(p, cur)
-    # market cap, sector, industry for US-listed names
+    # source health
+    hf = health.setdefault("funds", {})
+    for d, fs in snaps.items():
+        for fid in fs:
+            h = hf.setdefault(fid, {})
+            h.update(last_ok=now, last_file=max(d, h.get("last_file", "")), fails=0, last_error="")
+    for f, err in failed:
+        h = hf.setdefault(f["id"], {})
+        h.update(fails=h.get("fails", 0) + 1, last_error=err, last_fail=now)
+    # market data: cap, sector, industry for US-listed names; closing price and volume when the market is closed
     try:
         nd = json.loads(get("https://api.nasdaq.com/api/screener/stocks?tableonly=true&limit=25&download=true"))["data"]["rows"]
-        save(D + "/us.json", {r["symbol"].strip().upper().replace("^", "/"): [round(num(r.get("marketCap"))), country(r.get("country"))] for r in nd})
+        us = {}
+        for r in nd:
+            nm = r.get("name") or ""
+            kind = "x" if re.search(r"\b(Warrants?|Rights?|Units?)\b", nm) else "p" if re.search(r"Preferred|Depositary Shares? [Rr]epresenting|Notes due|Debentures", nm) else "c"
+            us[r["symbol"].strip().upper().replace("^", "/")] = [round(num(r.get("marketCap"))), country(r.get("country")), kind,
+                                                                 NQ_SECTOR.get((r.get("sector") or "").strip(), ""), clean_name(nm)]
+        save(D + "/us.json", us)
+        sess = session_date()
+        mk = {}
         for r in nd:
             k = r["symbol"].strip().upper().replace("^", "/")
             m = sec.get(k)
@@ -257,16 +430,73 @@ def fetch(D):
             m["m"] = round(num(r.get("marketCap")))
             if not m["s"] and r.get("sector"): m["s"] = NASDAQ_SECTOR.get(r["sector"], r["sector"])
             if not m["i"] and r.get("industry"): m["i"] = r["industry"].split(":")[0][:40]
+            if sess:
+                mk[k] = [num(r.get("lastsale")), round(num(r.get("volume")))]
+        if sess and mk:
+            save("%s/market/%s.json" % (D, sess), mk)
     except Exception as e:
-        bad.append("nasdaq market caps: " + str(e)[:60])
+        bad.append("nasdaq market data: " + str(e)[:60])
+    # benchmark ETF closes (SPY, sectors, styles): last ~4 months each run, merged into one file
+    bench = load(D + "/bench.json", {})
+    for s in BENCH:
+        try:
+            bench.setdefault(s, {}).update(nasdaq_history(s, 130))
+        except Exception as e:
+            bad.append("benchmark %s: %s" % (s, str(e)[:40]))
+    save(D + "/bench.json", bench)
     save(D + "/sec.json", sec); save(D + "/funds.json", funds)
-    names = sorted(os.listdir(D + "/snap"))
-    for old in names[:-KEEP_DAYS]:
-        os.remove(D + "/snap/" + old)
-    print("fetched %d funds, %d failed; snapshot dates %s" % (ok, len(bad), sorted(snaps)))
+    cfg_ids = [f["id"] for f in CFG["funds"]]
+    run = {"ran": now, "ok": ok, "total": len(cfg_ids), "failed": [b.split(":")[0] for b in bad if b.split(":")[0] in cfg_ids],
+           "dates": sorted(snaps)}
+    health["runs"] = (health.get("runs", []) + [run])[-250:]
+    save(D + "/health.json", health)
+    print("fetched %d of %d funds, %d failed; snapshot dates %s" % (ok, len(cfg_ids), len(failed), sorted(snaps)))
     for b in bad: print("  FAIL", b)
     keep = load(D + "/last_run.json", {}).get("top10", [])          # day-by-day Top 10 history, carried forward
-    json.dump({"ok": ok, "bad": bad, "ran": datetime.datetime.utcnow().isoformat() + "Z", "top10": keep}, open(D + "/last_run.json", "w"))
+    json.dump({"ok": ok, "bad": bad, "ran": now, "top10": keep}, open(D + "/last_run.json", "w"))
+
+
+NQ_SECTOR = {"Technology": "Information Technology", "Finance": "Financials", "Health Care": "Health Care",
+             "Consumer Discretionary": "Consumer Discretionary", "Consumer Staples": "Consumer Staples", "Industrials": "Industrials",
+             "Energy": "Energy", "Basic Materials": "Materials", "Utilities": "Utilities", "Real Estate": "Real Estate",
+             "Telecommunications": "Communication Services"}
+
+
+def clean_name(nm):
+    """'Agnico Eagle Mines Limited Common Stock' -> 'Agnico Eagle Mines Limited'."""
+    nm = re.sub(r"\s+(Class [A-Z] )?(Common Stock|Ordinary Shares|American Depositary Shares?|Sponsored ADR|ADS|ADR)\b.*$", "", nm, flags=re.I)
+    return nm.strip()[:60]
+
+
+def fundperf(D, force=False):
+    """Weekly: each fund's daily closes (up to 10 years) against a style benchmark -> state/fundperf.json."""
+    sys.path.insert(0, HERE)
+    from ics import quality
+    cur = load(D + "/fundperf.json", {})
+    stamp = cur.get("_updated", "")
+    if not force and stamp and (datetime.date.today() - datetime.date.fromisoformat(stamp)).days < 6:
+        print("fund history is fresh (%s)" % stamp)
+        return
+    names = load(D + "/funds.json", {})
+    cache, out, bad = {}, {"_updated": datetime.date.today().isoformat()}, []
+
+    def hist(s):
+        if s not in cache:
+            cache[s] = nasdaq_history(s, 3700)
+        return cache[s]
+    for f in CFG["funds"]:
+        nm = (names.get(f["id"]) or {}).get("name") or f.get("name") or f["id"]
+        b = quality.fund_benchmark(nm)
+        try:
+            st = quality.perf_stats(hist(f["id"]), hist(b))
+            if st:
+                st["bench"] = b
+                out[f["id"]] = st
+        except Exception as e:
+            bad.append("%s: %s" % (f["id"], str(e)[:50]))
+        time.sleep(0.3)
+    save(D + "/fundperf.json", out)
+    print("fund history: %d funds, %d failed %s" % (len(out) - 1, len(bad), bad[:5]))
 
 
 def spct(vals):
@@ -355,11 +585,15 @@ def top_lists(rows, funds):
 def build(D):
     sec = load(D + "/sec.json", {}); funds = load(D + "/funds.json", {})
     last = load(D + "/last_run.json", {})
-    dates = sorted(x[:-5] for x in os.listdir(D + "/snap"))
+    # Legacy Favor Score (v1, frozen): runs on its original fund universe so its record stays comparable over time.
+    legacy = {f["id"] for f in CFG["funds"] if f.get("legacy")}
+    dates = sorted(x[:-5] for x in os.listdir(D + "/snap") if x.endswith(".json"))[-LEGACY_DAYS:]
     series = {}                                   # fund -> [(date, {key:(sh,mv)})]
     for d in dates:
         for fid, rows in json.load(open("%s/snap/%s.json" % (D, d)))["funds"].items():
-            series.setdefault(fid, []).append((d, {r[0]: (r[1], r[2]) for r in rows}))
+            if fid in legacy:
+                series.setdefault(fid, []).append((d, {r[0]: (r[1], r[2]) for r in rows}))
+    funds = {k: v for k, v in funds.items() if k in legacy}
     aum = {fid: sum(m for s, m in ser[-1][1].values()) for fid, ser in series.items()}   # whole fund, incl. foreign
     us = load(D + "/us.json", None) or {k: [v.get("m", 0), ""] for k, v in sec.items() if "|" not in k and v.get("m")}
 
@@ -437,4 +671,4 @@ def build(D):
 
 
 if __name__ == "__main__":
-    {"fetch": fetch, "build": build}[sys.argv[1]](sys.argv[2].rstrip("/"))
+    {"fetch": fetch, "build": build, "fundperf": fundperf}[sys.argv[1]](sys.argv[2].rstrip("/"))

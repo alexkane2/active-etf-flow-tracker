@@ -1,0 +1,216 @@
+# Methodology: Institutional Conviction Engine (ICS-1.0)
+
+This is a research and recommendation tool. It never connects to a broker and never places trades. Every score here
+is a hypothesis until the live track record on the Strategy Performance page says otherwise.
+
+## 1. Audit of the earlier version (Favor Score)
+
+| Area | Before | Now |
+|---|---|---|
+| Inflow adjustment | Median share change of kept holdings for every fund | Fund shares outstanding where the issuer publishes it (70 of 96 funds), median as a checked fallback |
+| Dates | Raw file date | Effective market-close date per issuer convention (ARK, Fundstrat, Thrivent and Gotham label files with the next morning's date) |
+| Bad files | Used as-is | Stale, duplicate, truncated and missing files are detected and never read as sales |
+| Corporate actions | Not handled | Splits, cash takeovers, ticker changes and mergers are detected and excluded |
+| Counting | Each ETF counted separately | ETFs run by the same team are one vote |
+| Score weights | Judgment only, no neutral guarantee | Documented formula, exactly 50 with no activity, separate confidence rating |
+| Portfolio | Top 10 by score, no rules | Eligibility rules, sector cap, cash when short, locked weekly record |
+| Testing | None | Point-in-time strategy simulation, walk-forward signal check, 19 automated tests |
+
+The Favor Score and its history are kept unchanged (`pipeline/pipeline.py build`, `data/agg.json`, `legacy.html`) and
+run every day as Strategy A.
+
+## 2. Data sources
+
+| Data | Source | Notes |
+|---|---|---|
+| Daily holdings | Each issuer's public holdings file (iShares CSV, JPMorgan XLSX, Capital Group, ARK CSV, Thrivent, Fundstrat, Baron CSV, Gotham CSV, Avantis page data) | Read once per weekday night |
+| ETF shares outstanding, NAV, net assets | iShares file header, JPMorgan product data, Baron price file, Avantis page data | Used for the inflow adjustment |
+| Market cap, listing type, sector, name, close, volume | Nasdaq stock screener | US-listed names only |
+| Benchmarks and fund histories | Nasdaq historical prices | SPY, QQQ, style and sector ETFs; up to 10 years per fund |
+
+No private site connections, logins or paid feeds are used. No API keys are needed, so none are stored anywhere.
+
+## 3. ETF universe
+
+96 ETFs, 31 independent teams, 9 companies (`pipeline/funds_config.json`, `pipeline/teams.json`).
+
+Included only if the fund is an actively managed equity ETF that posts full holdings with share counts every day in a
+file that can be read automatically. Excluded by design: leveraged, inverse, covered-call and option income,
+passive index, fund-of-funds and bond ETFs.
+
+Each team is labelled discretionary, quant or factor. Quant and factor teams (BlackRock Systematic, JPMorgan Research
+Enhanced Index and Disciplined, Fundstrat, Gotham, Avantis) are included but can be filtered out (Strategy E1 uses
+discretionary teams only).
+
+Funds researched but not added:
+
+| Funds | Reason |
+|---|---|
+| Fidelity active equity ETFs | No daily holdings file |
+| T. Rowe Price active ETFs | Holdings only through a private site API |
+| Humilis HIS, HISV, HISD, HISM | Holdings table loads through a private site request |
+| Alger ATFV | Discloses holdings monthly with a 60-day lag |
+| Alpha Architect QVAL, ROE, ITAN | Holdings table loads through a private site request |
+| Harbor WINN | Daily file has weights only, no share counts |
+| ALPS RFDA | Download needs a browser script |
+| Dimensional | Holdings only through an API |
+| AB HIDV | Monthly holdings |
+| Principal BCHP, PY, USMC, PSC, BYRE | Site blocks automated downloads (removed at the owner's request) |
+| Brandes, Davis, SEI, PGIM, GMO, Eagle | No daily holdings file found |
+
+## 4. Data reliability
+
+* **Effective date.** "close" issuers: file date = market close it describes. "sod" issuers: previous trading day.
+* **Validation** (`pipeline.py fetch`, `ics/data.py`). A file is rejected if its date is more than 10 days old, it has
+  fewer than 5 rows, it is identical to the previous file, or it has under half the previous file's rows (unless
+  shares outstanding also fell by 40% or more). Other failures get one retry. Every outcome goes to `state/health.json`.
+* **Missing files are never sales.** A fund with no new file simply has no trades that day. Files more than 10
+  trading days apart are not compared at all.
+* **Coverage.** Share of active funds (a file in the last 20 trading days) whose file for the date arrived. Shown on
+  every page. Below 70% the weekly list is withheld and last week's holdings carry over.
+* **Trading calendar.** NYSE holidays 2025 to 2028 (`ics/cal.py`).
+* **Snapshots** are kept forever (`state/snap/`). Each file records when it was fetched, which is what makes
+  point-in-time rebuilding possible. Older snapshots without a fetch time are assumed read at 11:00 UTC the next
+  trading day.
+
+## 5. Discretionary trade detection (`ics/data.py`)
+
+For each fund and each pair of consecutive files:
+
+1. **Fund flow factor g.** With shares outstanding: `g = SO_today / SO_yesterday`. If the median holding moved in a
+   tight band (interquartile range under 0.3%, at least 10 holdings) and disagrees with SO by more than 0.5%, the
+   files are on different dates, so the median is used instead. Without SO: the median share ratio of holdings kept in
+   both files (ratios outside 0.7 to 1.3 ignored).
+2. **Splits.** If the price per share changed by a factor outside 0.7 to 1.4 and matches a standard split ratio
+   within 6%, the previous share count is adjusted.
+3. **Discretionary shares** = today's shares − g × yesterday's split-adjusted shares.
+4. **Noise.** Ignored if within 0.2% of the expected count (minimum 2 shares) or under 0.5 basis points of fund assets.
+5. **Dollars** = discretionary shares × today's price. **Size** = dollars ÷ fund net assets.
+6. **New position / exit** only if the position is at least 0.10% of the fund; smaller ones count as adds or trims.
+7. **Corporate actions.** Exits by at least 3 funds and 80% of holders on one day (or 2 funds and 60% for names no
+   longer listed) are takeovers or delistings. An exit paired with a new position in the same funds on the same day
+   is a ticker change or merger. Both are set to zero.
+8. **Confidence per fund-day:** 1.0 with shares outstanding, 0.6 for a clean median, 0.35 for a noisy median, 0.25
+   when there are too few holdings; times 0.8 for a 2 to 3 day gap and 0.6 for longer gaps.
+
+Everything on the dashboard is an **estimate** of discretionary trading from public holdings, not a confirmed trade.
+
+## 6. Teams and consensus
+
+Hierarchy: company > investment team > strategy > ETF. Trades are summed per team first. A team counts as buying a
+stock if its net discretionary dollars are at least 0.001% of the team's assets, selling if at most −0.001%.
+Where shared management could not be fully verified, funds are grouped conservatively (marked "Assumed").
+
+## 7. Institutional Conviction Score (`ics/score.py`)
+
+For each stock and window of N trading days (1, 5, 10, 20, 30, 60), with team quality weight q (1.00 for all teams
+until they earn a track record):
+
+| Component | Weight | Formula (each between −1 and +1) |
+|---|---|---|
+| Consensus | 30% | (Σq buying − Σq selling) ÷ (Σq buying + Σq selling + 2) |
+| Trade size | 25% | tanh(Σ q × team size, each capped at ±1% ÷ 0.5%) |
+| Persistence | 20% | (buy days − sell days) ÷ (buy days + sell days + 3) over max(N, 10) days, times (1 + 0.25 × acceleration) |
+| Conviction | 15% | average pre-trade size percentile of the position in the trading funds, signed by direction |
+| Entries / exits | 10% | (team new positions − team full exits) ÷ (active teams + 1) |
+
+`ICS = clamp(50 + 50 × Σ weight × component, 0, 100)`. No activity gives exactly 50.
+
+**Composite** = 50% × 5-day + 30% × 10-day + 20% × 30-day. **Trend** compares with the score 5 trading days earlier
+(Rising at +5 or more, Falling at −5 or less). **Confidence** = dollar-weighted fund-day confidence × min(1, coverage ÷
+0.85): High at 0.75, Medium at 0.5, otherwise Low. Windows longer than the history collected are marked incomplete.
+
+The size scale (0.5%) was set once from the distribution of 10-day team trade sizes (median 0.008%, 90th percentile
+0.18%, 99th percentile 0.74%) so a single team cannot max out the score. It has not been tuned on returns.
+
+Net dollars and market-cap impact are shown as secondary information only.
+
+## 8. Manager Quality (`ics/quality.py`)
+
+`Q = 0.30 × H + 0.20 × C + 0.50 × P`, each between −1 and +1.
+
+* **H, history:** asset-weighted annualized excess return of the team's funds over a style benchmark (SPY, IWF, IWD,
+  IWM, EFA, EEM, ACWI or a sector ETF) over up to 10 years, `tanh(excess ÷ 3%)`, shrunk by years ÷ (years + 2).
+* **C, consistency:** share of rolling 63-day periods that beat the benchmark, scaled to −1..+1 and shrunk the same way.
+* **P, predictive success:** each meaningful team buy (at least 0.02% of team assets, repeat buys within 20 trading
+  days merged into one episode) is measured from the next trading day's close over 5, 10, 20, 30, 60 and 90 days
+  against SPY and a sector ETF. P uses the 20-day result: `tanh(t-stat × n ÷ (n + 50) ÷ 2)`. Only periods that have
+  fully finished are used, so nothing looks ahead.
+
+Multiplier: Exceptional (Q ≥ 0.5) 1.5x, Above average (≥ 0.2) 1.25x, Average 1.0x, Below average (< −0.2) 0.75x, Poor
+(< −0.5) 0.5x. **Every team stays at 1.00x until it has 20 completed buy observations.**
+
+## 9. Active Conviction 10 (`ics/portfolio.py`, `ics/build.py`)
+
+**Eligibility** (all required): US-listed common stock or ADR; market cap at least $2B; at least 3 independent teams
+buying over 10 trading days; positive net discretionary buying; data confidence not Low; average daily dollar volume
+at least $20M (noted as unverified until the volume history exists).
+
+**Rules:** the 10 highest composite scores, 10% each, at most 3 per sector (30%), benchmark SPY. If fewer than 10
+qualify, the rest is cash. Rules are never relaxed to fill the list.
+
+* **Strict:** always the current top 10.
+* **Buffered:** last week's holdings stay while they remain in the eligible top 20, the composite stays at 50 or more
+  and the 5-day score stays at 40 or more.
+
+**Timing and immutability.** The list for rebalance Monday R uses only holdings files fetched before 8:00 AM Central
+on R (14:00 UTC), with signal date = the trading day before R. It is written once to `state/weekly/R.json` (normally
+by the Saturday morning run) and never rewritten. Weeks created after their cutoff are marked
+`reconstructed: true` ("Rebuilt, not live") and do not count as live results.
+
+## 10. Strategy performance (`ics/perf.py`)
+
+$10,000 each in SPY; A (Favor Top 10 as recorded before R); B (ICS, no quality weights, strict); C (ICS with quality,
+strict); D (C, buffered); E1 discretionary teams only; E2 to E4 a single component (consensus, size, persistence); E5
+5-day score only.
+
+Portfolios are rebuilt at the close of each rebalance day, 0.10% cost per side on turnover, cash earns nothing. Price
+returns for every strategy and SPY (no free dividend data source), which slightly understates both sides. Ratios
+(annualized return, volatility, Sharpe, Sortino) are shown only after 60 trading days.
+
+**Signal check:** each week, the Spearman rank correlation between each component (and the Favor Score) and the
+following 5 and 20 trading day return versus SPY. First half of weeks = in-sample, second half = out-of-sample.
+
+**Bias controls:** picks come only from the saved weekly files; the universe at each date is the set of funds that had
+files then (no survivorship filter); no future prices or holdings are used; nothing in the past is ever recomputed.
+
+## 11. Outputs
+
+| File | Contents |
+|---|---|
+| `data/ics/summary.json` | Locked weekly list, next week's preview |
+| `data/ics/rankings.json`, `detail.json` | All scored stocks, team breakdown |
+| `data/ics/managers.json` | Team quality, forward results, fund records |
+| `data/ics/sectors.json` | Sector rotation |
+| `data/ics/performance.json` | Strategy values, stats, weekly picks, signal check |
+| `data/ics/universe.json` | Fund status, coverage, run log |
+| `data/agg.json` | Original Favor Score output (unchanged, used by other tools) |
+| `state/scores/D.json` | Daily score history |
+| `state/weekly/R.json` | Immutable weekly recommendations |
+
+## 12. Known limitations
+
+* History starts Nov 27, 2026. 20, 30 and 60 day windows, manager quality and every performance number need weeks to
+  months before they mean anything.
+* Capital Group, ARK, Thrivent, Fundstrat and Gotham do not publish shares outstanding, so their inflow adjustment is
+  estimated from the median.
+* Trading volume history starts Dec 8, 2026, so the $20M liquidity rule is noted but cannot exclude anything for the
+  first few weeks.
+* Funds post holdings after trades settle into their books; some trades show up a day late.
+* Price returns only. No dividends for stocks or SPY.
+* Weights and thresholds come from the specification and reasoning, not from fitting past returns. They should only
+  change after enough out-of-sample weeks, and any change gets a new method version.
+
+## 13. Running it
+
+```
+python3 pipeline/run_daily.py             # fetch, fund history (weekly), legacy build, ICS build, tests
+python3 pipeline/run_daily.py --no-fetch  # rebuild from saved files only
+python3 -m unittest discover -s tests     # tests only
+```
+
+## 14. Version history
+
+* **ICS-1.0 (Dec 8, 2026).** First version: 96 ETFs, 31 teams, shares-outstanding inflow adjustment, validation,
+  corporate actions, team consensus, ICS and composite, Manager Quality, Active Conviction 10 (strict and buffered),
+  strategy engine with signal check, six-view dashboard. Favor Score kept as Strategy A.

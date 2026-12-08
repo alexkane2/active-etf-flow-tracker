@@ -1,0 +1,302 @@
+"""Automated checks for the Institutional Conviction engine. Run from the repo root:
+
+    python3 -m unittest discover -s tests -q
+
+Each test builds a tiny, made-up holdings store in a temporary folder, so it never depends on live data.
+"""
+import json
+import os
+import shutil
+import sys
+import tempfile
+import unittest
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "pipeline"))
+from ics import build, cal, data, portfolio, score  # noqa: E402
+
+DAYS = ["2026-12-01", "2026-12-02", "2026-12-03", "2026-12-04", "2026-12-07"]
+
+
+def filler(n=30, px=50.0, sh=10000):
+    """n plain holdings that never change (gives the median method something to work with)."""
+    return {"F%02d" % i: (sh, sh * px) for i in range(n)}
+
+
+class Store:
+    """Writes snapshot files in the same format as the live pipeline."""
+
+    def __init__(self, funds, teams, us=None):
+        self.D = tempfile.mkdtemp(prefix="ics_test_")
+        os.makedirs(self.D + "/snap")
+        self.cfg = {"funds": [{"id": f, "issuer": "Test", "conv": "close"} for f in funds]}
+        self.teams = {"teams": [{"id": t, "company": c, "name": t, "style": "discretionary", "basis": "documented",
+                                 "funds": fl} for t, (c, fl) in teams.items()]}
+        names = set(us or []) | {"F%02d" % i for i in range(40)} | {"AAA", "BBB", "CCC", "NEW", "OLD", "SPLT", "GONE"}
+        self.us = {k: [50e9, "United States", "c", "Industrials"] for k in names}
+        json.dump(self.us, open(self.D + "/us.json", "w"))
+        self.snaps = {}
+
+    def put(self, day, fund, pos, meta=None, fetched=None):
+        s = self.snaps.setdefault(day, {"date": day, "funds": {}, "meta": {}})
+        s["funds"][fund] = [[k, sh, mv] for k, (sh, mv) in pos.items()]
+        m = dict(meta or {})
+        m["fetched"] = fetched or (cal.next_td(day) + "T02:00:00Z")
+        m["conv"] = "close"
+        s["meta"][fund] = m
+
+    def universe(self, **kw):
+        for day, s in self.snaps.items():
+            json.dump(s, open("%s/snap/%s.json" % (self.D, day), "w"))
+        return data.Universe(self.D, self.cfg, self.teams, **kw)
+
+    def close(self):
+        shutil.rmtree(self.D, ignore_errors=True)
+
+
+def moves_for(by, fund, k, day=None):
+    return [m for d, lst in by.items() for m in lst if m["f"] == fund and m["k"] == k and (day is None or d == day)]
+
+
+class FlowTests(unittest.TestCase):
+    def test_shares_outstanding_flow_is_not_a_trade(self):
+        st = Store(["X"], {"t1": ("Co1", ["X"])})
+        base = filler()
+        st.put(DAYS[0], "X", dict(base, AAA=(1000, 100000)), {"so": 1000000})
+        grown = {k: (sh * 1.1, mv * 1.1) for k, (sh, mv) in base.items()}
+        st.put(DAYS[1], "X", dict(grown, AAA=(1100, 110000)), {"so": 1100000})        # 10% inflow, AAA scaled 10%
+        by, pairs = data.build_moves(st.universe())
+        self.assertEqual(pairs[("X", DAYS[1])]["method"], "shares outstanding")
+        self.assertAlmostEqual(pairs[("X", DAYS[1])]["g"], 1.1)
+        self.assertEqual(moves_for(by, "X", "AAA"), [])
+        st.close()
+
+    def test_shares_outstanding_detects_real_purchase(self):
+        st = Store(["X"], {"t1": ("Co1", ["X"])})
+        base = filler()
+        st.put(DAYS[0], "X", dict(base, AAA=(1000, 100000)), {"so": 1000000})
+        grown = {k: (sh * 1.1, mv * 1.1) for k, (sh, mv) in base.items()}
+        st.put(DAYS[1], "X", dict(grown, AAA=(1300, 130000)), {"so": 1100000})        # expected 1100, held 1300
+        by, _ = data.build_moves(st.universe())
+        m = moves_for(by, "X", "AAA")
+        self.assertEqual(len(m), 1)
+        self.assertAlmostEqual(m[0]["usd"], 200 * 100, places=0)                      # 200 extra shares at $100
+        self.assertEqual(m[0]["kind"], "add")
+        st.close()
+
+    def test_median_method_without_shares_outstanding(self):
+        st = Store(["X"], {"t1": ("Co1", ["X"])})
+        base = filler(30)
+        st.put(DAYS[0], "X", dict(base, AAA=(1000, 100000)))
+        grown = {k: (sh * 1.05, mv * 1.05) for k, (sh, mv) in base.items()}
+        st.put(DAYS[1], "X", dict(grown, AAA=(1050, 105000)))                         # everything up 5%: pure flow
+        by, pairs = data.build_moves(st.universe())
+        self.assertTrue(pairs[("X", DAYS[1])]["method"].startswith("median"))
+        self.assertEqual([m for lst in by.values() for m in lst], [])
+        st.close()
+
+
+class SplitTests(unittest.TestCase):
+    def test_stock_split_is_not_a_purchase(self):
+        st = Store(["X"], {"t1": ("Co1", ["X"])})
+        base = filler()
+        st.put(DAYS[0], "X", dict(base, SPLT=(1000, 200000)))                          # $200 a share
+        st.put(DAYS[1], "X", dict(base, SPLT=(2000, 201000)))                          # 2-for-1, ~$100.50
+        by, _ = data.build_moves(st.universe())
+        self.assertEqual(moves_for(by, "X", "SPLT"), [])
+        self.assertEqual(data.split_factor(1000, 200000, 2000, 201000), 2)
+        st.close()
+
+
+class MissingDataTests(unittest.TestCase):
+    def test_missing_file_is_not_a_liquidation(self):
+        st = Store(["X", "Y"], {"t1": ("Co1", ["X"]), "t2": ("Co2", ["Y"])})
+        pos = dict(filler(), AAA=(1000, 100000))
+        for d in DAYS:
+            st.put(d, "Y", pos)
+        st.put(DAYS[0], "X", pos)
+        st.put(DAYS[1], "X", pos)                                                     # X has no files for 3 days
+        U = st.universe()
+        by, _ = data.build_moves(U)
+        self.assertEqual([m for lst in by.values() for m in lst if m["kind"] == "exit"], [])
+        self.assertLess(U.coverage(DAYS[-1])[0], 1.0)                                  # the gap shows up as lower coverage
+        st.close()
+
+    def test_duplicate_file_is_flagged_and_skipped(self):
+        st = Store(["X"], {"t1": ("Co1", ["X"])})
+        pos = dict(filler(), AAA=(1000, 100000))
+        st.put(DAYS[0], "X", pos)
+        st.put(DAYS[1], "X", pos)
+        U = st.universe()
+        self.assertEqual(len(U.series["X"]), 1)
+        self.assertIn("duplicate", U.flags["X"][0][1])
+        st.close()
+
+    def test_truncated_file_is_flagged_and_skipped(self):
+        st = Store(["X"], {"t1": ("Co1", ["X"])})
+        st.put(DAYS[0], "X", filler(30))
+        st.put(DAYS[1], "X", filler(5))
+        U = st.universe()
+        self.assertEqual(len(U.series["X"]), 1)
+        self.assertIn("incomplete", U.flags["X"][0][1])
+        st.close()
+
+
+class EntryExitTests(unittest.TestCase):
+    def test_new_position(self):
+        st = Store(["X"], {"t1": ("Co1", ["X"])})
+        base = filler()
+        st.put(DAYS[0], "X", base)
+        st.put(DAYS[1], "X", dict(base, NEW=(1000, 50000)))                            # 50K of a ~1.55M fund: material
+        st.put(DAYS[2], "X", dict(base, NEW=(1000, 50000), AAA=(1, 50)))               # 50 dollars: immaterial
+        by, _ = data.build_moves(st.universe())
+        self.assertEqual(moves_for(by, "X", "NEW")[0]["kind"], "new")
+        self.assertEqual(moves_for(by, "X", "AAA"), [])                                # below the noise threshold
+        st.close()
+
+    def test_single_fund_exit(self):
+        st = Store(["X"], {"t1": ("Co1", ["X"])})
+        base = filler()
+        st.put(DAYS[0], "X", dict(base, OLD=(1000, 50000)))
+        st.put(DAYS[1], "X", base)
+        by, _ = data.build_moves(st.universe())
+        m = moves_for(by, "X", "OLD")[0]
+        self.assertEqual(m["kind"], "exit")
+        self.assertLess(m["usd"], 0)
+        self.assertFalse(m["ca"])
+        st.close()
+
+    def test_takeover_exit_across_funds_is_a_corporate_action(self):
+        funds = ["X", "Y", "Z"]
+        st = Store(funds, {f: ("Co" + f, [f]) for f in funds})
+        base = filler()
+        for f in funds:
+            st.put(DAYS[0], f, dict(base, GONE=(1000, 50000)))
+            st.put(DAYS[1], f, base)                                                   # every holder exits the same day
+        by, _ = data.build_moves(st.universe())
+        for f in funds:
+            m = moves_for(by, f, "GONE")[0]
+            self.assertTrue(m["ca"])
+            self.assertEqual(m["usd"], 0)
+        st.close()
+
+
+class TeamTests(unittest.TestCase):
+    def _store(self, teams):
+        funds = sorted({f for c, fl in teams.values() for f in fl})
+        st = Store(funds, teams)
+        base = filler()
+        for f in funds:
+            st.put(DAYS[0], f, dict(base, AAA=(1000, 100000)))
+            st.put(DAYS[1], f, dict(base, AAA=(1300, 130000)))
+        return st
+
+    def test_two_funds_one_team_count_once(self):
+        st = self._store({"t1": ("Co1", ["X", "Y"])})
+        U = st.universe()
+        by, _ = data.build_moves(U)
+        r = score.window_scores(U, by, DAYS[1], 5)["AAA"]
+        self.assertEqual((r["tb"], r["fb"], r["cb"]), (1, 2, 1))
+        st.close()
+
+    def test_two_teams_count_twice(self):
+        st = self._store({"t1": ("Co1", ["X"]), "t2": ("Co2", ["Y"])})
+        U = st.universe()
+        by, _ = data.build_moves(U)
+        r = score.window_scores(U, by, DAYS[1], 5)["AAA"]
+        self.assertEqual((r["tb"], r["fb"], r["cb"]), (2, 2, 2))
+        self.assertGreater(r["c"]["cons"], score.window_scores(*self._one(), DAYS[1], 5)["AAA"]["c"]["cons"])
+        st.close()
+
+    def _one(self):
+        st = self._store({"t1": ("Co1", ["X", "Y"])})
+        U = st.universe()
+        return U, data.build_moves(U)[0]
+
+
+class ScoreTests(unittest.TestCase):
+    def test_no_activity_is_neutral(self):
+        self.assertEqual(score.composite({5: {}, 10: {}, 30: {}}, "AAA"), 50.0)
+
+    def test_scores_stay_between_0_and_100(self):
+        teams = {"t%d" % i: ("Co%d" % i, ["X%d" % i]) for i in range(8)}
+        funds = sorted(f for c, fl in teams.values() for f in fl)
+        st = Store(funds, teams)
+        base = filler()
+        for f in funds:
+            st.put(DAYS[0], f, base)
+            for i, d in enumerate(DAYS[1:], 1):
+                st.put(d, f, dict(base, NEW=(1000 * i, 300000 * i)))                  # huge, repeated buying
+        U = st.universe()
+        by, _ = data.build_moves(U)
+        r = score.window_scores(U, by, DAYS[-1], 5)["NEW"]
+        self.assertLessEqual(r["ics"], 100)
+        self.assertGreater(r["ics"], 80)
+        weights = sum(score.WEIGHTS.values())
+        self.assertAlmostEqual(weights, 1.0)
+        st.close()
+
+    def test_balanced_buying_and_selling_is_near_neutral(self):
+        st = Store(["X", "Y"], {"t1": ("Co1", ["X"]), "t2": ("Co2", ["Y"])})
+        base = filler()
+        st.put(DAYS[0], "X", dict(base, AAA=(1000, 100000)))
+        st.put(DAYS[1], "X", dict(base, AAA=(1200, 120000)))
+        st.put(DAYS[0], "Y", dict(base, AAA=(1200, 120000)))
+        st.put(DAYS[1], "Y", dict(base, AAA=(1000, 100000)))
+        U = st.universe()
+        by, _ = data.build_moves(U)
+        r = score.window_scores(U, by, DAYS[1], 5)["AAA"]
+        self.assertAlmostEqual(r["c"]["cons"], 0.0)
+        self.assertAlmostEqual(r["c"]["size"], 0.0, places=3)
+        self.assertLess(abs(r["ics"] - 50), 5)
+        st.close()
+
+
+class PointInTimeTests(unittest.TestCase):
+    def test_cutoff_hides_files_fetched_later(self):
+        st = Store(["X"], {"t1": ("Co1", ["X"])})
+        base = filler()
+        st.put(DAYS[0], "X", base, fetched="2026-12-02T02:00:00Z")
+        st.put(DAYS[1], "X", dict(base, AAA=(1000, 100000)), fetched="2026-12-03T20:00:00Z")   # arrived late
+        U = st.universe(cutoff="2026-12-03T14:00:00Z")
+        self.assertEqual(U.dates, [DAYS[0]])
+        self.assertEqual(st.universe().dates, DAYS[:2])
+        st.close()
+
+    def test_weekly_recommendation_is_never_rewritten(self):
+        st = Store(["X"], {"t1": ("Co1", ["X"])})
+        for d in DAYS:
+            st.put(d, "X", dict(filler(), AAA=(1000 + DAYS.index(d), 100000)))
+        U = st.universe()
+        os.makedirs(st.D + "/weekly")
+        R = "2026-12-07"
+        frozen = {"R": R, "strategies": {"C": ["ORIGINAL"]}, "note": "written earlier"}
+        json.dump(frozen, open("%s/weekly/%s.json" % (st.D, R), "w"))
+        made = build.ensure_weeks(st.D, st.cfg, st.teams, U)
+        self.assertNotIn(R, made)
+        self.assertEqual(json.load(open("%s/weekly/%s.json" % (st.D, R))), frozen)
+        st.close()
+
+    def test_weekly_uses_only_data_before_the_rebalance(self):
+        st = Store(["X"], {"t1": ("Co1", ["X"])})
+        for d in DAYS:
+            st.put(d, "X", dict(filler(), AAA=(1000 + 10 * DAYS.index(d), 100000)))
+        st.universe()                                                                  # writes the files
+        rec, U = build.make_week(st.D, "2026-12-07", st.cfg, st.teams, None)
+        self.assertEqual(rec["signal_date"], "2026-12-04")
+        self.assertTrue(all(d <= "2026-12-04" for d in U.dates))
+        st.close()
+
+
+class PortfolioTests(unittest.TestCase):
+    def test_sector_cap_and_cash(self):
+        class FakeU:
+            sec = {}
+            us = {"T%d" % i: [1e10, "United States", "c", "Energy" if i < 5 else "Utilities"] for i in range(7)}
+        picks, notes = portfolio.select(FakeU, ["T%d" % i for i in range(7)])
+        self.assertEqual(sum(1 for k in picks if FakeU.us[k][3] == "Energy"), portfolio.SECTOR_MAX)
+        self.assertEqual(len(picks), 5)
+        self.assertTrue(any("cash" in n for n in notes))
+
+
+if __name__ == "__main__":
+    unittest.main()

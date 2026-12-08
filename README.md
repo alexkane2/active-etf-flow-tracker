@@ -1,19 +1,28 @@
 # Active ETF Flow Tracker
 
-Shows which US-listed stocks active ETF managers are choosing to buy and sell, based on the full holdings files the funds post every night.
+Finds the stocks that the most independent, successful active ETF managers are choosing to buy, using the full
+holdings files the funds post every night. Research tool only: it never places trades.
 
-- `index.html`: the page. It reads `data/agg.json`.
-- `data/agg.json`: the numbers the page shows. Rebuilt every morning.
-- `pipeline/`: the daily update code and the list of funds tracked.
-- `state/`: saved daily holdings, used to work out each day's trades.
+The main output is the **Active Conviction 10**, a 10-stock equal-weight list locked every week before Monday's open.
+Full method, formulas, sources and limitations: [METHODOLOGY.md](METHODOLOGY.md).
+
+## Files
+
+- `index.html`: the dashboard (Active Conviction 10, Stock Rankings, Manager Leaderboard, Sector Rotation, Strategy
+  Performance, ETF Universe). Reads `data/ics/`.
+- `legacy.html` and `data/agg.json`: the original Favor Score view and data, kept unchanged.
+- `pipeline/pipeline.py`: reads the holdings files and builds the Favor Score.
+- `pipeline/ics/`: the conviction engine (trade detection, scores, manager quality, weekly portfolio, performance).
+- `pipeline/funds_config.json`, `pipeline/teams.json`: the funds tracked and how they group into teams.
+- `state/`: saved holdings snapshots, run health, daily scores and the locked weekly lists.
+- `tests/`: automated checks.
 
 ## Daily update
 
 ```
-python3 pipeline/pipeline.py fetch <data_dir>
-python3 pipeline/pipeline.py build <data_dir>
+python3 pipeline/run_daily.py
 ```
 
-`<data_dir>` holds `sec.json`, `funds.json`, `last_run.json` and `snap/` (the contents of `state/`). The build writes `<data_dir>/agg.json`, which is copied to `data/agg.json`.
-
-Vercel publishes the site on every push. Only `index.html` and `data/` are served.
+Fetches every fund's file, refreshes fund price history once a week, rebuilds everything and runs the tests. A failed
+test stops the run so a broken build is never published. Vercel publishes the site on every push; only the pages and
+`data/` are served.

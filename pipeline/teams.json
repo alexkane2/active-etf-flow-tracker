@@ -1,0 +1,411 @@
+{
+ "_about": "Company > investment team > strategy (fund name) > ETF. 'basis' says whether the grouping is documented by the manager or a conservative assumption from fund names and families. See METHODOLOGY.md.",
+ "teams": [
+  {
+   "id": "cg-us",
+   "company": "Capital Group",
+   "name": "Capital Group U.S. equity",
+   "style": "discretionary",
+   "basis": "assumed",
+   "note": "Capital Group splits each fund among several portfolio managers who also run sleeves of sibling funds. The U.S. funds are treated as one team.",
+   "funds": [
+    "CGDV",
+    "CGUS",
+    "CGGR",
+    "CGCV",
+    "CGBL",
+    "CGMM"
+   ]
+  },
+  {
+   "id": "cg-global",
+   "company": "Capital Group",
+   "name": "Capital Group global equity",
+   "style": "discretionary",
+   "basis": "assumed",
+   "note": "Global funds grouped together for the same reason.",
+   "funds": [
+    "CGGO",
+    "CGGE",
+    "CGDG"
+   ]
+  },
+  {
+   "id": "cg-intl",
+   "company": "Capital Group",
+   "name": "Capital Group international equity",
+   "style": "discretionary",
+   "basis": "assumed",
+   "note": "International and emerging funds grouped together.",
+   "funds": [
+    "CGXU",
+    "CGIE",
+    "CGIC",
+    "CGNG"
+   ]
+  },
+  {
+   "id": "jpm-rei",
+   "company": "JPMorgan",
+   "name": "JPMorgan Research Enhanced Index",
+   "style": "quant",
+   "basis": "assumed",
+   "note": "Research Enhanced Index funds and the hedged-equity overlays built on them share one research-driven, risk-controlled process.",
+   "funds": [
+    "JUSA",
+    "JIRE",
+    "JALL",
+    "HELO",
+    "HEQQ",
+    "HOLA",
+    "JOYT"
+   ]
+  },
+  {
+   "id": "jpm-ds",
+   "company": "JPMorgan",
+   "name": "JPMorgan Fundamental Data Science",
+   "style": "quant",
+   "basis": "assumed",
+   "note": "All five Fundamental Data Science funds run one systematic process.",
+   "funds": [
+    "LCDS",
+    "LGDS",
+    "LVDS",
+    "MCDS",
+    "SCDS"
+   ]
+  },
+  {
+   "id": "jpm-smid-enh",
+   "company": "JPMorgan",
+   "name": "JPMorgan Small & Mid Cap Enhanced",
+   "style": "quant",
+   "basis": "assumed",
+   "note": "Structured small/mid cap process.",
+   "funds": [
+    "JMEE"
+   ]
+  },
+  {
+   "id": "jpm-value",
+   "company": "JPMorgan",
+   "name": "JPMorgan U.S. Value",
+   "style": "discretionary",
+   "basis": "assumed",
+   "note": "Large cap value funds grouped.",
+   "funds": [
+    "JAVA",
+    "JLVP"
+   ]
+  },
+  {
+   "id": "jpm-growth",
+   "company": "JPMorgan",
+   "name": "JPMorgan U.S. Growth",
+   "style": "discretionary",
+   "basis": "assumed",
+   "note": "Growth and tech-leaders funds grouped.",
+   "funds": [
+    "JGRO",
+    "JTEK"
+   ]
+  },
+  {
+   "id": "jpm-sv",
+   "company": "JPMorgan",
+   "name": "JPMorgan Small Cap Value",
+   "style": "discretionary",
+   "basis": "assumed",
+   "note": "",
+   "funds": [
+    "JPSV"
+   ]
+  },
+  {
+   "id": "jpm-focus",
+   "company": "JPMorgan",
+   "name": "JPMorgan Equity Focus",
+   "style": "discretionary",
+   "basis": "assumed",
+   "note": "",
+   "funds": [
+    "JPEF"
+   ]
+  },
+  {
+   "id": "jpm-div",
+   "company": "JPMorgan",
+   "name": "JPMorgan Dividend Leaders",
+   "style": "discretionary",
+   "basis": "assumed",
+   "note": "",
+   "funds": [
+    "JDIV"
+   ]
+  },
+  {
+   "id": "jpm-health",
+   "company": "JPMorgan",
+   "name": "JPMorgan Healthcare Leaders",
+   "style": "discretionary",
+   "basis": "assumed",
+   "note": "",
+   "funds": [
+    "JDOC"
+   ]
+  },
+  {
+   "id": "jpm-realty",
+   "company": "JPMorgan",
+   "name": "JPMorgan Realty Income",
+   "style": "discretionary",
+   "basis": "assumed",
+   "note": "",
+   "funds": [
+    "JPRE"
+   ]
+  },
+  {
+   "id": "jpm-global",
+   "company": "JPMorgan",
+   "name": "JPMorgan Global Select",
+   "style": "discretionary",
+   "basis": "assumed",
+   "note": "",
+   "funds": [
+    "JGLO"
+   ]
+  },
+  {
+   "id": "jpm-intl",
+   "company": "JPMorgan",
+   "name": "JPMorgan International Equity",
+   "style": "discretionary",
+   "basis": "assumed",
+   "note": "International value, growth and dynamic funds grouped.",
+   "funds": [
+    "JIVE",
+    "JIG",
+    "JIDE"
+   ]
+  },
+  {
+   "id": "jpm-em",
+   "company": "JPMorgan",
+   "name": "JPMorgan Emerging Markets",
+   "style": "discretionary",
+   "basis": "assumed",
+   "note": "Emerging markets and China funds grouped.",
+   "funds": [
+    "JADE",
+    "JEMA",
+    "JCHI"
+   ]
+  },
+  {
+   "id": "blk-sae",
+   "company": "BlackRock",
+   "name": "BlackRock Systematic",
+   "style": "quant",
+   "basis": "assumed",
+   "note": "Factor rotation, enhanced, industry/thematic rotation, carbon transition and disciplined volatility funds share BlackRock's systematic equity platform.",
+   "funds": [
+    "DYNF",
+    "IDYN",
+    "ENHU",
+    "ENHV",
+    "ENHI",
+    "ENHE",
+    "INRO",
+    "THRO",
+    "LCTU",
+    "LCTD",
+    "BDVL",
+    "BDYN",
+    "IETC"
+   ]
+  },
+  {
+   "id": "blk-fund-us",
+   "company": "BlackRock",
+   "name": "BlackRock Fundamental U.S. Equity",
+   "style": "discretionary",
+   "basis": "assumed",
+   "note": "Large cap core, growth, value and flexible equity funds grouped.",
+   "funds": [
+    "BLCR",
+    "BGRO",
+    "BLCV",
+    "BFLX"
+   ]
+  },
+  {
+   "id": "blk-tech",
+   "company": "BlackRock",
+   "name": "BlackRock Technology",
+   "style": "discretionary",
+   "basis": "assumed",
+   "note": "Technology, AI and robotics funds grouped.",
+   "funds": [
+    "BAI",
+    "TEK",
+    "RBTX"
+   ]
+  },
+  {
+   "id": "blk-health",
+   "company": "BlackRock",
+   "name": "BlackRock Health Sciences",
+   "style": "discretionary",
+   "basis": "assumed",
+   "note": "",
+   "funds": [
+    "BMED"
+   ]
+  },
+  {
+   "id": "blk-fintech",
+   "company": "BlackRock",
+   "name": "BlackRock FinTech",
+   "style": "discretionary",
+   "basis": "assumed",
+   "note": "",
+   "funds": [
+    "BPAY"
+   ]
+  },
+  {
+   "id": "blk-infra",
+   "company": "BlackRock",
+   "name": "BlackRock Infrastructure",
+   "style": "discretionary",
+   "basis": "assumed",
+   "note": "",
+   "funds": [
+    "BILT"
+   ]
+  },
+  {
+   "id": "blk-intl-div",
+   "company": "BlackRock",
+   "name": "BlackRock International Dividend",
+   "style": "discretionary",
+   "basis": "assumed",
+   "note": "",
+   "funds": [
+    "BIDD"
+   ]
+  },
+  {
+   "id": "blk-defense",
+   "company": "BlackRock",
+   "name": "BlackRock Defense Industrials",
+   "style": "discretionary",
+   "basis": "assumed",
+   "note": "",
+   "funds": [
+    "IDEF"
+   ]
+  },
+  {
+   "id": "ark",
+   "company": "ARK",
+   "name": "ARK Invest",
+   "style": "discretionary",
+   "basis": "documented",
+   "note": "All ARK ETFs are run by one research team under Cathie Wood.",
+   "funds": [
+    "ARKK",
+    "ARKW",
+    "ARKG",
+    "ARKQ",
+    "ARKF",
+    "ARKX"
+   ]
+  },
+  {
+   "id": "thrivent-us",
+   "company": "Thrivent",
+   "name": "Thrivent U.S. small/mid",
+   "style": "discretionary",
+   "basis": "assumed",
+   "note": "",
+   "funds": [
+    "TSME",
+    "TSCV"
+   ]
+  },
+  {
+   "id": "thrivent-intl",
+   "company": "Thrivent",
+   "name": "Thrivent International",
+   "style": "discretionary",
+   "basis": "assumed",
+   "note": "",
+   "funds": [
+    "TILC"
+   ]
+  },
+  {
+   "id": "fundstrat",
+   "company": "Fundstrat",
+   "name": "Fundstrat Granny Shots",
+   "style": "quant",
+   "basis": "assumed",
+   "note": "Rules-based thematic screens.",
+   "funds": [
+    "GRNY",
+    "GRNJ"
+   ]
+  },
+  {
+   "id": "baron",
+   "company": "Baron",
+   "name": "Baron Capital",
+   "style": "discretionary",
+   "basis": "assumed",
+   "note": "Baron funds share one research team; grouped conservatively until portfolio-manager overlap is verified.",
+   "funds": [
+    "RONB",
+    "BCEM",
+    "BCFN",
+    "BCGD",
+    "BROL",
+    "BCSM",
+    "BCTK"
+   ]
+  },
+  {
+   "id": "gotham",
+   "company": "Gotham",
+   "name": "Gotham Asset Management",
+   "style": "quant",
+   "basis": "documented",
+   "note": "Both funds reweight by Gotham's valuation model.",
+   "funds": [
+    "GSPY",
+    "GVLU"
+   ]
+  },
+  {
+   "id": "avantis",
+   "company": "Avantis",
+   "name": "Avantis Investors",
+   "style": "factor",
+   "basis": "documented",
+   "note": "All Avantis funds apply one systematic factor process (value, profitability, size).",
+   "funds": [
+    "AVUS",
+    "AVLV",
+    "AVUV",
+    "AVSC",
+    "AVMC",
+    "AVMV",
+    "AVLC",
+    "AVSU",
+    "AVUQ"
+   ]
+  }
+ ]
+}

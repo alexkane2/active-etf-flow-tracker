@@ -1,0 +1,38 @@
+#!/usr/bin/env python3
+"""One command for the daily update, run from the repository root:
+
+    python3 pipeline/run_daily.py            # fetch files, refresh weekly fund history, build everything, run tests
+    python3 pipeline/run_daily.py --no-fetch # rebuild from the saved snapshots only
+
+Writes: state/ (snapshots, health, scores, weekly recommendations), data/agg.json (legacy Favor Score) and data/ics/.
+Exits non-zero if the automated tests fail, so a broken build is never published.
+"""
+import os
+import shutil
+import subprocess
+import sys
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(ROOT, "pipeline"))
+import pipeline as P                                    # noqa: E402
+from ics import build as B                              # noqa: E402
+
+STATE = os.path.join(ROOT, "state")
+
+
+def main():
+    if "--no-fetch" not in sys.argv:
+        P.fetch(STATE)
+        P.fundperf(STATE)
+    P.build(STATE)                                       # legacy Favor Score (unchanged method)
+    shutil.copy(os.path.join(STATE, "agg.json"), os.path.join(ROOT, "data", "agg.json"))
+    B.build(STATE, os.path.join(ROOT, "data", "ics"))
+    r = subprocess.run([sys.executable, "-W", "ignore", "-m", "unittest", "discover", "-s", os.path.join(ROOT, "tests"), "-q"], cwd=ROOT)
+    if r.returncode:
+        print("TESTS FAILED: do not publish this build")
+        sys.exit(1)
+    print("all tests passed")
+
+
+if __name__ == "__main__":
+    main()
