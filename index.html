@@ -107,7 +107,7 @@ svg text{font:11px var(--mono);fill:var(--muted)}
 <main id="main"></main>
 <script>
 "use strict";
-const VIEWS=[["ac10","Active Conviction 10"],["rank","Stock Rankings"],["mgr","Manager Leaderboard"],["sector","Sector Rotation"],["perf","Strategy Performance"],["etf","ETF Universe"]];
+const VIEWS=[["ac10","Active Conviction 10"],["rank","Stock Rankings"],["mgr","Manager Leaderboard"],["sector","Sector Rotation"],["perf","Strategy Performance"]];
 const D={};const cache={};
 let S={};try{S=JSON.parse(localStorage.getItem("ics-ui")||"{}")}catch(e){S={}}
 const save=()=>{try{localStorage.setItem("ics-ui",JSON.stringify(S))}catch(e){}};
@@ -288,26 +288,8 @@ async function vPerf(){
   }
 }
 
-/* ---------- 6. ETF Universe ---------- */
-const NOT_ADDED=[["Fidelity active equity ETFs","Holdings are not posted as a daily file."],["T. Rowe Price active ETFs","Daily holdings only come through a private site connection, not a public file."],["Humilis (HIS, HISV, HISD, HISM)","Holdings table loads through a private site connection, not a public file."],["Alger ATFV","Discloses holdings only monthly, 60 days late."],["Alpha Architect (QVAL, ROE, ITAN)","Holdings table loads through a private site connection."],["Harbor WINN","Daily file shows weights only, no share counts, so trades cannot be measured."],["ALPS RFDA","Download only works inside a browser."],["Dimensional","Holdings only through a programming interface, not a public file."],["AB HIDV","Holdings posted monthly."],["Principal (BCHP, PY, USMC, PSC, BYRE)","Site blocks automated downloads. Removed at your request."],["Brandes, Davis, SEI, PGIM, GMO, Eagle","No daily holdings file found."]];
-async function vETF(){
-  const u=await get("universe");const [strip,wrap]=layout();const st=S.etf||(S.etf={tab:"funds"});
-  const m=u.meta,fr=u.funds.filter(f=>f.fresh).length;
-  strip.innerHTML=`<div class="tiles"><div><b>${u.funds.length}</b>ETFs tracked</div><div><b>${m.teams}</b>independent teams</div><div><b class="${m.coverage<.85?"neg":""}">${Math.round(m.coverage*100)}%</b>updated for ${dt(m.asof)}</div><div><b>${u.funds.filter(f=>f.so).length}</b>with daily share counts</div><div><b>${m.history_days}</b>days of history</div></div>`;
-  const r=document.createElement("div");r.className="row";r.appendChild(seg([["funds","Funds"],["not","Not included"],["hist","Update history"]],st.tab,v=>{st.tab=v;save();vETF()}));strip.appendChild(r);
-  if(m.coverage<.7)strip.insertAdjacentHTML("beforeend",`<p class="note bad">Fewer than 70% of funds updated, so the weekly list is held back.</p>`);
-  if(st.tab=="not"){table(wrap,[{k:"0",l:"Fund family",c:"k",f:x=>esc(x[0])},{k:"1",l:"Why it is not tracked",c:"l",v:false,f:x=>esc(x[1])}],NOT_ADDED,"t_not",{});return}
-  if(st.tab=="hist"){table(wrap,[{k:"d",l:"Holdings date",c:"k",f:x=>dtw(x.d)},{k:"share",l:"Funds updated",c:"n",f:x=>`<span class="${x.share<.85?"neg":""}">${Math.round(x.share*100)}%</span> <span class="dim">(${x.fresh} of ${x.active})</span>`}],[...u.coverage].reverse(),"t_cov",{});return}
-  table(wrap,[{k:"id",l:"ETF",c:"k"},{k:"name",l:"Name",c:"l name"},{k:"issuer",l:"Issuer",c:"l"},{k:"team",l:"Team",c:"l"},{k:"style",l:"Style",c:"l"},
-    {k:"fresh",l:"Latest file",c:"l",v:f=>f.last,f:f=>`<span class="${f.fresh?"pos":"neg"}">${dt(f.last)}</span>`},{k:"aum",l:"Assets",c:"n",f:f=>usd(f.aum)},{k:"n",l:"Holdings",c:"n"},
-    {k:"so",l:"Inflow method",c:"l",v:f=>f.so?1:0,f:f=>f.so?'<span class="pos">Share count</span>':'<span class="dim">Estimated</span>'},
-    {k:"x1",l:"vs benchmark, 1Y",c:"n",v:f=>f.perf?f.perf.x1:null,f:f=>f.perf?`<span class="${cls(f.perf.x1)}">${pct(f.perf.x1,1,1)}</span>`:"–"},
-    {k:"x3",l:"3Y",c:"n",v:f=>f.perf?f.perf.x3:null,f:f=>f.perf?`<span class="${cls(f.perf.x3)}">${pct(f.perf.x3,1,1)}</span>`:"–"},{k:"bench",l:"Benchmark",c:"l"},
-    {k:"flags",l:"Data checks",c:"l",v:false,f:f=>f.flags.length?`<span class="neg">${esc(f.flags[f.flags.length-1][1])}</span>`:'<span class="dim">OK</span>'}],u.funds,"t_etf",{sort:"aum"});
-}
-
 /* ---------- shell ---------- */
-const RENDER={ac10:vAC10,rank:vRank,mgr:vMgr,sector:vSector,perf:vPerf,etf:vETF};
+const RENDER={ac10:vAC10,rank:vRank,mgr:vMgr,sector:vSector,perf:vPerf};
 function nav(){$("#nav").innerHTML=VIEWS.map(([k,l],i)=>`<button data-v="${k}"${k==cur()?' aria-current="page"':""}><i>${i+1}</i>${l}</button>`).join("");$("#nav").querySelectorAll("button").forEach(b=>b.onclick=()=>{location.hash=b.dataset.v})}
 const cur=()=>{const h=location.hash.slice(1);return RENDER[h]?h:(RENDER[S.view]?S.view:"ac10")};
 async function go(){const v=cur();S.view=v;save();nav();try{await RENDER[v]()}catch(e){$("#main").innerHTML=`<p class="empty">Could not load this view (${esc(e.message)}). Try reloading.</p>`}}
