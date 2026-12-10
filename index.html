@@ -98,7 +98,7 @@ svg text{font:11px var(--mono);fill:var(--muted)}
 <main id="main"></main>
 <script>
 "use strict";
-const VIEWS=[["ac10","Active Conviction 10"],["rank","Stock Rankings"],["mgr","Manager Leaderboard"],["sector","Sector Rotation"],["perf","Strategy Performance"]];
+const VIEWS=[["top10","Top 10"],["rank","Stock Rankings"],["mgr","Manager Leaderboard"],["sector","Sector Rotation"],["perf","Strategy Performance"]];
 const D={};const cache={};
 let S={};try{S=JSON.parse(localStorage.getItem("ics-ui")||"{}")}catch(e){S={}}
 const save=()=>{try{localStorage.setItem("ics-ui",JSON.stringify(S))}catch(e){}};
@@ -135,22 +135,19 @@ function seg(opts,cur,on){const d=document.createElement("div");d.className="seg
 function layout(){const m=$("#main");m.innerHTML=`<div class="strip" id="strip"></div><div class="wrap" id="wrap"></div>`;return[$("#strip"),$("#wrap")]}
 const mini=(head,rows)=>`<div class="mini-wrap"><table class="mini"><thead><tr>${head.map(h=>`<th class="${h[1]||""}">${h[0]}</th>`).join("")}</tr></thead><tbody>${rows.join("")}</tbody></table></div>`;
 
-/* ---------- 1. Active Conviction 10 ---------- */
-async function vAC10(){
-  const s=await get("summary");const [strip,wrap]=layout();
-  const rec=s.today;
-  if(!rec||!rec.rows){wrap.innerHTML=`<p class="empty">No list yet.</p>`;return}
-  const rows=rec.rows;const n=rows.length;
-  if(n<10)strip.insertAdjacentHTML("beforeend",`<div class="row"><span class="dim">${(10-n)*10}% cash</span></div>`);else strip.remove();
-  const cols=[{k:"i",l:"#",c:"n",v:r=>rows.indexOf(r),f:r=>rows.indexOf(r)+1},
-    {k:"k",l:"Ticker",c:"k"},{k:"n",l:"Company",c:"l name"},{k:"sector",l:"Sector",c:"l"},
+/* ---------- 1. Top 10: the ten highest scores in Stock Rankings, no extra rules ---------- */
+async function vTop10(){
+  const R=await get("rankings");const [strip,wrap]=layout();strip.remove();
+  const rows=[...R.rows].sort((a,b)=>a.rank-b.rank).slice(0,10);
+  if(!rows.length){wrap.innerHTML=`<p class="empty">No list yet.</p>`;return}
+  const cols=[{k:"rank",l:"#",c:"n"},
+    {k:"k",l:"Ticker",c:"k"},{k:"n",l:"Company",c:"l name"},{k:"sec",l:"Sector",c:"l"},
     {k:"comp",l:"Score",c:"n",t:"Composite Conviction Score, 0 to 100, 50 neutral",f:r=>scoreBar(r.comp)},
-    {k:"new",l:"",c:"l",v:r=>r.new?1:0,f:r=>r.new?'<span class="tag" style="color:var(--amber)">New</span>':""},
     {k:"tb",l:"Teams buy / sell",c:"n",f:r=>bs(r.tb,r.ts)},{k:"cb",l:"Firms buying",c:"n"},{k:"fb",l:"ETFs buy / sell",c:"n",f:r=>bs(r.fb,r.fs)},
     {k:"net",l:"Net bought, 10D",c:"n",f:r=>`<span class="${cls(r.net)}">${usd(r.net,1)}</span>`},
-    {k:"conv",l:"Conviction",c:"n",t:"How big the position already was in the buying funds (100 = among their largest holdings)",f:r=>r.conv==null?"–":Math.round(r.conv*100)},
+    {k:"conv",l:"Conviction",c:"n",t:"How big the position already was in the buying funds (100 = among their largest holdings)",v:r=>r.c?r.c.conv:null,f:r=>!r.c||r.c.conv==null?"–":Math.round(r.c.conv*100)},
     {k:"cl",l:"Data confidence",c:"l",f:r=>confTag(r.cl)}];
-  table(wrap,cols,rows,"t_ac10",{sort:"i",dir:1});
+  table(wrap,cols,rows,"t_top10",{sort:"rank",dir:1});
 }
 
 /* ---------- 2. Stock Rankings ---------- */
@@ -242,9 +239,9 @@ async function vPerf(){
 }
 
 /* ---------- shell ---------- */
-const RENDER={ac10:vAC10,rank:vRank,mgr:vMgr,sector:vSector,perf:vPerf};
+const RENDER={top10:vTop10,rank:vRank,mgr:vMgr,sector:vSector,perf:vPerf};
 function nav(){$("#nav").innerHTML=VIEWS.map(([k,l],i)=>`<button data-v="${k}"${k==cur()?' aria-current="page"':""}><i>${i+1}</i>${l}</button>`).join("");$("#nav").querySelectorAll("button").forEach(b=>b.onclick=()=>{location.hash=b.dataset.v})}
-const cur=()=>{const h=location.hash.slice(1);return RENDER[h]?h:(RENDER[S.view]?S.view:"ac10")};
+const cur=()=>{const h=location.hash.slice(1);return RENDER[h]?h:(RENDER[S.view]?S.view:"top10")};
 async function go(){const v=cur();S.view=v;save();nav();try{await RENDER[v]()}catch(e){$("#main").innerHTML=`<p class="empty">Could not load.</p>`}}
 window.addEventListener("hashchange",go);
 get("summary").then(s=>{const m=s.meta;$("#asof").innerHTML=`<b>${dtw(m.asof)}</b> · <b class="${m.coverage<.85?"warn":""}">${m.fresh}/${m.active}</b> ETFs`}).catch(()=>{$("#asof").textContent=""});
