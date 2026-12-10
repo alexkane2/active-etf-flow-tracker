@@ -323,6 +323,13 @@ class PortfolioTests(unittest.TestCase):
         self.assertEqual(len(picks), 5)
         self.assertTrue(any("cash" in n for n in notes))
 
+    def test_tracked_list_is_the_plain_top_ten_of_the_rankings(self):
+        info = {"S%02d" % i: {"comp": 90.0 - i} for i in range(15)}
+        info["TIE"] = {"comp": 90.0}
+        ctx = {"info": info, "W": {portfolio.ELIG_WINDOW: {"TIE": {"net": 5}, "S00": {"net": 1}}}}
+        picks = portfolio.plain_top(ctx)
+        self.assertEqual(picks, ["TIE", "S00"] + ["S%02d" % i for i in range(1, 9)])   # no rules, no sector cap, ties by net buying
+
 
 if __name__ == "__main__":
     unittest.main()

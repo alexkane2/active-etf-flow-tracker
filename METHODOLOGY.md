@@ -153,8 +153,11 @@ qualify, the rest is cash. Rules are never relaxed to fill the list.
 * **Buffered:** last week's holdings stay while they remain in the eligible top 20, the composite stays at 50 or more
   and the 5-day score stays at 40 or more.
 
-**Daily list.** The Active Conviction 10 tab shows the list recomputed every day from the latest holdings
-(`state/daily/D.json`).
+**From ICS-1.3 the tracked strategy does not use the rules above.** It buys the plain top 10 of the Stock Rankings
+(the 10 highest composite scores, ties broken by 10-day net buying), 10% each, with no eligibility rules, no sector cap
+and no minimum coverage. The eligibility rules now only drive the "Portfolio rules" column and the "Eligible only"
+filter in Stock Rankings. The dashboard has no separate list tab; the top 10 is the first ten rows of Stock Rankings
+(also saved daily in `state/daily/D.json`).
 
 **Weekly strategy list.** The owner buys on Tuesdays. The list for buy day R (Tuesday, or the next trading day if
 Tuesday is a holiday) uses only holdings files fetched before 9:00 AM Central on R, with signal date = the
@@ -164,7 +167,7 @@ never rewritten. Weeks created after their cutoff are marked
 
 ## 10. Strategy performance (`ics/perf.py`)
 
-Two lines only: the Active Conviction 10 (strict top 10, manager-quality weighted) against the S&P 500 (SPY), each
+Two lines only: the top 10 by score (manager-quality weighted) against the S&P 500 (SPY), each
 starting with $10,000.
 
 * The strategy rebalances once a week, on Tuesday at 9:00 AM Central, to that Tuesday's locked list. A scheduled task
@@ -216,6 +219,9 @@ python3 -m unittest discover -s tests     # tests only
 
 ## 14. Version history
 
+* **ICS-1.3 (Dec 10, 2026).** The Active Conviction 10 tab was removed. The tracked strategy now buys whatever the
+  top 10 of the Stock Rankings is on Tuesday morning, with no eligibility rules, sector cap or coverage minimum.
+  Weekly lists locked before this change are unchanged.
 * **ICS-1.2 (Dec 8, 2026).** The Active Conviction 10 tab shows a list that updates daily. The strategy buys the
   Tuesday list at 9:00 AM Central prices. Performance shows only the Active Conviction 10 against SPY, from the
   first live week.

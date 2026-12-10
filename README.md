@@ -3,8 +3,8 @@
 Finds the stocks that the most independent, successful active ETF managers are choosing to buy, using the full
 holdings files the funds post every night. Research tool only: it never places trades.
 
-The main output is the **Active Conviction 10**, a 10-stock equal-weight list that updates daily. A tracked strategy
-buys the Tuesday list every week at 9:00 AM Central and is compared with SPY.
+The main output is the **Stock Rankings** table. A tracked strategy buys its top 10 (equal weight, no extra rules)
+as it stands each Tuesday morning, at 9:00 AM Central prices, and is compared with SPY.
 Full method, formulas, sources and limitations: [METHODOLOGY.md](METHODOLOGY.md).
 
 ## Files

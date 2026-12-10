@@ -74,8 +74,16 @@ def select(U, ranked, prev=None, buffered=False, info=None):
     return picks, notes
 
 
+def plain_top(ctx, n=N_HOLD):
+    """The n highest composite scores with no eligibility rules and no sector cap: the top of the Stock Rankings table."""
+    w = ctx["W"][ELIG_WINDOW]
+    return sorted(ctx["info"], key=lambda k: (-ctx["info"][k]["comp"], -w.get(k, {}).get("net", 0), k))[:n]
+
+
 def explain(U, k, r10, comp, quality):
     """One factual sentence on why a stock qualified."""
+    if not r10:
+        return "No team trades in the last 10 trading days; the score comes from earlier activity."
     teams = sorted((t for t in r10.get("teams", []) if t["sign"] > 0), key=lambda t: -t["pct"])
     names = [U.teams[t["t"]]["name"] for t in teams[:3]]
     big = teams[0] if teams else None

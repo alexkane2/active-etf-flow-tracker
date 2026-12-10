@@ -86,15 +86,16 @@ def make_week(D, R, cfg, teams, prev):
     ctx_d = portfolio.rank_universe(U, by, E, qmap, teams=disc)
     pv = prev or {}
     ps = pv.get("strategies", {})
+    # C is the tracked strategy: the plain top 10 of the Stock Rankings as they stand at the cutoff, whatever the coverage.
+    rec["strategies"]["C"] = portfolio.plain_top(ctx_q)
     if cov < portfolio.MIN_COVERAGE:
-        rec["withheld"] = "Only %d%% of funds had files for %s (minimum %d%%). Holdings carried over." % (
-            round(cov * 100), E, portfolio.MIN_COVERAGE * 100)
-        for sid in ("B", "C", "D", "E1", "E2", "E3", "E4", "E5"):
+        rec["notes"] = ["Only %d%% of funds had files for %s when the list was locked." % (round(cov * 100), E)]
+        for sid in ("B", "D", "E1", "E2", "E3", "E4", "E5"):
             rec["strategies"][sid] = ps.get(sid, [])
     else:
         st = rec["strategies"]
         st["B"], _ = portfolio.select(U, ctx_0["elig"])
-        st["C"], notes = portfolio.select(U, ctx_q["elig"])
+        notes = []
         st["D"], notes_d = portfolio.select(U, ctx_q["elig"], prev=ps.get("D"), buffered=True, info=ctx_q["info"])
         st["E1"], _ = portfolio.select(U, ctx_d["elig"])
         st["E2"], _ = portfolio.select(U, portfolio.component_rank(ctx_q, "cons"))
@@ -116,14 +117,15 @@ def make_week(D, R, cfg, teams, prev):
     def rows(picks, prev_picks):
         out = []
         for k in picks:
-            r = w10[k]
+            r = w10.get(k) or {"tb": 0, "ts": 0, "fb": 0, "fs": 0, "co": 0, "cb": 0, "cs": 0, "net": 0,
+                               "c": {"conv": None}, "cl": None, "conf": None}
             out.append({"k": k, "n": portfolio.name(U, k), "sector": portfolio.sector(U, k), "alloc": 0.10,
                         "rank": ranks.get(k), "prev_rank": prev_rank.get(k), "comp": ctx_q["info"][k]["comp"],
                         "chg": round(ctx_q["info"][k]["comp"] - prev_comp[k], 2) if k in prev_comp else None,
                         "tb": r["tb"], "ts": r["ts"], "fb": r["fb"], "fs": r["fs"], "co": r["co"], "cb": r["cb"], "cs": r["cs"],
                         "net": r["net"], "conv": r["c"]["conv"], "cl": r["cl"], "conf": r["conf"],
                         "status": "Retained" if k in (prev_picks or []) else "New",
-                        "why": portfolio.explain(U, k, r, ctx_q["info"][k]["comp"], qmap)})
+                        "why": portfolio.explain(U, k, w10.get(k), ctx_q["info"][k]["comp"], qmap)})
         return out
     rec["ac10"] = {"strict": rows(rec["strategies"]["C"], ps.get("C")), "buffered": rows(rec["strategies"]["D"], ps.get("D"))}
     rec["dropped"] = {"strict": [k for k in (ps.get("C") or []) if k not in rec["strategies"]["C"]],
@@ -227,7 +229,7 @@ def build(D, out):
             "pat": r10["pat"] if r10 else "No activity in 10 days", "cl": (r10 or W[5].get(k) or W[30].get(k) or {}).get("cl"),
             "elig": not ctx_elig[k][0], "why": ctx_elig[k][0], "favor": fav.get(k),
         })
-    rows.sort(key=lambda r: -r["comp"])
+    rows.sort(key=lambda r: (-r["comp"], -r["net"], r["k"]))
     for i, r in enumerate(rows, 1):
         r["rank"] = i
     detail = {}
@@ -288,7 +290,7 @@ def build(D, out):
 
     # ---- today's list ------------------------------------------------------------------------------------------------
     ctx = portfolio.rank_universe(U, by, E, qmap)
-    picks, _ = portfolio.select(U, ctx["elig"])
+    picks = portfolio.plain_top(ctx)
     ddir = D + "/daily"
     os.makedirs(ddir, exist_ok=True)
     prev_day = sorted(x[:10] for x in os.listdir(ddir) if x[:10] < E)
@@ -296,11 +298,12 @@ def build(D, out):
     save("%s/%s.json" % (ddir, E), {"date": E, "method": METHOD_VERSION, "built": now_iso(), "picks": picks,
                                     "ranking": [[k, ctx["info"][k]["comp"]] for k in ctx["elig"][:50]]})
     w10 = ctx["W"][10]
+    blank = {"tb": 0, "ts": 0, "fb": 0, "fs": 0, "cb": 0, "net": 0, "c": {"conv": None}, "cl": None}
     today = {"date": E, "eligible": len(ctx["elig"]), "rows": [
         {"k": k, "n": portfolio.name(U, k), "sector": portfolio.sector(U, k), "comp": ctx["info"][k]["comp"],
-         "new": bool(prev_day) and k not in prev_picks, "tb": w10[k]["tb"], "ts": w10[k]["ts"], "fb": w10[k]["fb"],
-         "fs": w10[k]["fs"], "cb": w10[k]["cb"], "net": w10[k]["net"], "conv": w10[k]["c"]["conv"], "cl": w10[k]["cl"]}
-        for k in picks]}
+         "new": bool(prev_day) and k not in prev_picks, "tb": r["tb"], "ts": r["ts"], "fb": r["fb"],
+         "fs": r["fs"], "cb": r["cb"], "net": r["net"], "conv": r["c"]["conv"], "cl": r["cl"]}
+        for k, r in ((k, w10.get(k) or blank) for k in picks)]}
 
     # ---- managers ----------------------------------------------------------------------------------------------------
     managers = []
@@ -352,7 +355,7 @@ def build(D, out):
     save(out + "/detail.json", detail)
     save(out + "/managers.json", {"meta": meta, "rows": managers})
     save(out + "/sectors.json", {"meta": meta, "windows": sectors})
-    perf_out = {"meta": meta, "labels": {"C": "Active Conviction 10", "SPY": "S&P 500 (SPY)"}, "stats": stats,
+    perf_out = {"meta": meta, "labels": {"C": "Top 10 by score", "SPY": "S&P 500 (SPY)"}, "stats": stats,
                 "series": {sid: (s["values"] if s else []) for sid, s in sims.items()},
                 "logs": {sid: (s["log"] if s else []) for sid, s in sims.items()},
                 "weeks": [{"R": w["R"], "picks": w["strategies"].get("C", []),
