@@ -9,7 +9,7 @@ Full method, formulas, sources and limitations: [METHODOLOGY.md](METHODOLOGY.md)
 
 ## Files
 
-- `index.html`: the dashboard (Top 10, Stock Rankings, Manager Leaderboard, Sector Rotation, Strategy
+- `index.html`: the dashboard (Stock Rankings, Manager Leaderboard, Sector Rotation, Strategy
   Performance, ETF Universe). Reads `data/ics/`.
 - `legacy.html` and `data/agg.json`: the original Favor Score view and data, kept unchanged.
 - `pipeline/pipeline.py`: reads the holdings files and builds the Favor Score.
