@@ -109,7 +109,7 @@ def make_week(D, R, cfg, teams, prev):
     # the published Active Conviction 10 (strict = C, buffered = D) with details
     prev_rank = {r["k"]: r["rank"] for r in pv.get("ranking", [])}
     prev_comp = {r["k"]: r["comp"] for r in pv.get("ranking", [])}
-    w10 = ctx_q["W"][portfolio.ELIG_WINDOW]
+    w5 = ctx_q["W"][portfolio.ELIG_WINDOW]
     rec["ranking"] = [{"k": k, "rank": i + 1, "comp": ctx_q["info"][k]["comp"]} for i, k in enumerate(ctx_q["elig"][:50])]
     ranks = {r["k"]: r["rank"] for r in rec["ranking"]}
     sec = U.sec
@@ -117,7 +117,7 @@ def make_week(D, R, cfg, teams, prev):
     def rows(picks, prev_picks):
         out = []
         for k in picks:
-            r = w10.get(k) or {"tb": 0, "ts": 0, "fb": 0, "fs": 0, "co": 0, "cb": 0, "cs": 0, "net": 0,
+            r = w5.get(k) or {"tb": 0, "ts": 0, "fb": 0, "fs": 0, "co": 0, "cb": 0, "cs": 0, "net": 0,
                                "c": {"conv": None}, "cl": None, "conf": None}
             out.append({"k": k, "n": portfolio.name(U, k), "sector": portfolio.sector(U, k), "alloc": 0.10,
                         "rank": ranks.get(k), "prev_rank": prev_rank.get(k), "comp": ctx_q["info"][k]["comp"],
@@ -125,7 +125,7 @@ def make_week(D, R, cfg, teams, prev):
                         "tb": r["tb"], "ts": r["ts"], "fb": r["fb"], "fs": r["fs"], "co": r["co"], "cb": r["cb"], "cs": r["cs"],
                         "net": r["net"], "conv": r["c"]["conv"], "cl": r["cl"], "conf": r["conf"],
                         "status": "Retained" if k in (prev_picks or []) else "New",
-                        "why": portfolio.explain(U, k, w10.get(k), ctx_q["info"][k]["comp"], qmap)})
+                        "why": portfolio.explain(U, k, w5.get(k), ctx_q["info"][k]["comp"], qmap)})
         return out
     rec["ac10"] = {"strict": rows(rec["strategies"]["C"], ps.get("C")), "buffered": rows(rec["strategies"]["D"], ps.get("D"))}
     rec["dropped"] = {"strict": [k for k in (ps.get("C") or []) if k not in rec["strategies"]["C"]],
@@ -135,7 +135,7 @@ def make_week(D, R, cfg, teams, prev):
     rec["near_misses"] = [{"k": k, "comp": ctx_q["info"][k]["comp"], "why": ctx_q["reasons"][k][0]} for k in near]
     # signal snapshot for the walk-forward component check
     fav = legacy_favor(D)
-    rec["signal"] = {k: {"comp": ctx_q["info"][k]["comp"], **w10[k]["c"], "favor": fav.get(k)} for k in w10}
+    rec["signal"] = {k: {"comp": ctx_q["info"][k]["comp"], **w5[k]["c"], "favor": fav.get(k)} for k in w5}
     notes = sorted({n for k in ctx_q["elig"] for n in ctx_q["reasons"][k][1]})
     rec["notes"] += notes
     return rec, U
@@ -179,23 +179,23 @@ def build(D, out):
     tstats = quality.team_stats(U, bench, obs, U.dates[-1])
     q = quality.team_quality(U, tstats, fundperf)
     qmap = {t: v["mult"] for t, v in q.items()}
-    W = score.all_windows(U, by, E, qmap, raw_for=(10,))
+    W = score.all_windows(U, by, E, qmap, raw_for=(5,))
     fav = legacy_favor(D)
     cov, nf, na = U.coverage(E)
 
     # daily scoring history (point-in-time as computed each day; older days are never rewritten)
     sdir = D + "/scores"
-    comp = {k: score.composite(W, k) for k in set(W[5]) | set(W[10]) | set(W[30])}
+    comp = {k: score.composite(W, k) for k in set(W[5]) | set(W[30])}
     save("%s/%s.json" % (sdir, E), {"date": E, "method": METHOD_VERSION, "built": now_iso(), "coverage": round(cov, 3),
-                                    "s": {k: [comp[k], W[5].get(k, {}).get("ics", 50), W[10].get(k, {}).get("ics", 50),
+                                    "s": {k: [comp[k], W[5].get(k, {}).get("ics", 50),
                                               W[30].get(k, {}).get("ics", 50)] for k in comp}})
     prior = sorted(x[:10] for x in os.listdir(sdir) if x[:10] < E)
     for d in U.dates[1:]:                                   # fill any missing earlier days once (marked reconstructed)
         if d < E and d not in prior:
-            Wd = {n: score.window_scores(U, by, d, n, None) for n in (5, 10, 30)}
-            cd = {k: score.composite(Wd, k) for k in set(Wd[5]) | set(Wd[10]) | set(Wd[30])}
+            Wd = {n: score.window_scores(U, by, d, n, None) for n in (5, 30)}
+            cd = {k: score.composite(Wd, k) for k in set(Wd[5]) | set(Wd[30])}
             save("%s/%s.json" % (sdir, d), {"date": d, "method": METHOD_VERSION, "built": now_iso(), "reconstructed": True,
-                                            "s": {k: [cd[k], Wd[5].get(k, {}).get("ics", 50), Wd[10].get(k, {}).get("ics", 50),
+                                            "s": {k: [cd[k], Wd[5].get(k, {}).get("ics", 50),
                                                       Wd[30].get(k, {}).get("ics", 50)] for k in cd}})
     hist = sorted(x[:10] for x in os.listdir(sdir))
     back5 = cal.add(E, -5)
@@ -206,7 +206,7 @@ def build(D, out):
     keys = set().union(*[set(W[n]) for n in W])
     ctx_elig = {}
     for k in keys:
-        why, notes = portfolio.eligibility(U, k, E, W[10], comp.get(k, 50))
+        why, notes = portfolio.eligibility(U, k, E, W[5], comp.get(k, 50))
         ctx_elig[k] = (why, notes)
     rows = []
     for k in keys:
@@ -216,24 +216,24 @@ def build(D, out):
         c = comp.get(k, 50.0)
         old = ref_s.get(k, [50.0])[0] if ref else None
         trend = None if old is None else round(c - old, 1)
-        r10 = W[10].get(k)
+        r5 = W[5].get(k)
         rows.append({
             "k": k, "n": portfolio.name(U, k), "sec": portfolio.sector(U, k), "mc": mc,
             "comp": c, "trend": trend, "dir": None if trend is None else ("Rising" if trend >= 5 else "Falling" if trend <= -5 else "Stable"),
             "ics": {str(n): W[n][k]["ics"] for n in W if k in W[n]},
             "hist": {str(n): W[n][k]["hist"] for n in W if k in W[n]},
-            "c": r10["c"] if r10 else None,
-            "tb": r10["tb"] if r10 else 0, "ts": r10["ts"] if r10 else 0, "fb": r10["fb"] if r10 else 0,
-            "fs": r10["fs"] if r10 else 0, "co": r10["co"] if r10 else 0, "cb": r10["cb"] if r10 else 0, "cs": r10["cs"] if r10 else 0, "net": r10["net"] if r10 else 0,
-            "imp": round(r10["net"] / mc * 1e4, 3) if r10 and mc else None,
-            "pat": r10["pat"] if r10 else "No activity in 10 days", "cl": (r10 or W[5].get(k) or W[30].get(k) or {}).get("cl"),
+            "c": r5["c"] if r5 else None,
+            "tb": r5["tb"] if r5 else 0, "ts": r5["ts"] if r5 else 0, "fb": r5["fb"] if r5 else 0,
+            "fs": r5["fs"] if r5 else 0, "co": r5["co"] if r5 else 0, "cb": r5["cb"] if r5 else 0, "cs": r5["cs"] if r5 else 0, "net": r5["net"] if r5 else 0,
+            "imp": round(r5["net"] / mc * 1e4, 3) if r5 and mc else None,
+            "pat": r5["pat"] if r5 else "No activity in 5 days", "cl": (r5 or W[30].get(k) or {}).get("cl"),
             "elig": not ctx_elig[k][0], "why": ctx_elig[k][0], "favor": fav.get(k),
         })
     rows.sort(key=lambda r: (-r["comp"], -r["net"], r["k"]))
     for i, r in enumerate(rows, 1):
         r["rank"] = i
     detail = {}
-    for k, r in W[10].items():
+    for k, r in W[5].items():
         tl = []
         for t in r.get("teams", []):
             tm = U.teams[t["t"]]
@@ -244,9 +244,9 @@ def build(D, out):
 
     # ---- sector rotation --------------------------------------------------------------------------------------------
     sectors = {}
-    for n in (5, 10, 30):
+    for n in (5, 30):
         Wn = W[n] if n in W else score.window_scores(U, by, E, n, qmap, raw=True)
-        Wr = score.window_scores(U, by, E, n, qmap, raw=True) if n != 10 else W[10]
+        Wr = score.window_scores(U, by, E, n, qmap, raw=True) if n != 5 else W[5]
         agg = {}
         for k, r in Wr.items():
             sname = portfolio.sector(U, k)
@@ -297,13 +297,13 @@ def build(D, out):
     prev_picks = load("%s/%s.json" % (ddir, prev_day[-1]), {}).get("picks", []) if prev_day else []
     save("%s/%s.json" % (ddir, E), {"date": E, "method": METHOD_VERSION, "built": now_iso(), "picks": picks,
                                     "ranking": [[k, ctx["info"][k]["comp"]] for k in ctx["elig"][:50]]})
-    w10 = ctx["W"][10]
+    w5 = ctx["W"][5]
     blank = {"tb": 0, "ts": 0, "fb": 0, "fs": 0, "cb": 0, "net": 0, "c": {"conv": None}, "cl": None}
     today = {"date": E, "eligible": len(ctx["elig"]), "rows": [
         {"k": k, "n": portfolio.name(U, k), "sector": portfolio.sector(U, k), "comp": ctx["info"][k]["comp"],
          "new": bool(prev_day) and k not in prev_picks, "tb": r["tb"], "ts": r["ts"], "fb": r["fb"],
          "fs": r["fs"], "cb": r["cb"], "net": r["net"], "conv": r["c"]["conv"], "cl": r["cl"]}
-        for k, r in ((k, w10.get(k) or blank) for k in picks)]}
+        for k, r in ((k, w5.get(k) or blank) for k in picks)]}
 
     # ---- managers ----------------------------------------------------------------------------------------------------
     managers = []
@@ -311,7 +311,7 @@ def build(D, out):
     for o in sorted(obs, key=lambda o: o["d"], reverse=True):
         lst = recent_obs.setdefault(o["t"], [])
         if len(lst) < 40:
-            f = {h: quality.forward(U, bench, o, h, U.dates[-1]) for h in (5, 10, 20)}
+            f = {h: quality.forward(U, bench, o, h, U.dates[-1]) for h in (5, 20)}
             lst.append({"k": o["k"], "d": o["d"], "side": o["side"], "pct": round(o["pct"], 5),
                         "ex": {str(h): (round(v["ex"], 4) if v else None) for h, v in f.items()}})
     for t, tm in U.teams.items():

@@ -215,7 +215,7 @@ class TeamTests(unittest.TestCase):
 
 class ScoreTests(unittest.TestCase):
     def test_no_activity_is_neutral(self):
-        self.assertEqual(score.composite({5: {}, 10: {}, 30: {}}, "AAA"), 50.0)
+        self.assertEqual(score.composite({5: {}, 30: {}}, "AAA"), 50.0)
 
     def test_scores_stay_between_0_and_100(self):
         teams = {"t%d" % i: ("Co%d" % i, ["X%d" % i]) for i in range(8)}

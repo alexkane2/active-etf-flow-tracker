@@ -103,20 +103,20 @@ Where shared management could not be fully verified, funds are grouped conservat
 
 ## 7. Institutional Conviction Score (`ics/score.py`)
 
-For each stock and window of N trading days (1, 5, 10, 20, 30, 60), with team quality weight q (1.00 for all teams
+For each stock and window of N trading days (1, 5, 20, 30, 60), with team quality weight q (1.00 for all teams
 until they earn a track record):
 
 | Component | Weight | Formula (each between −1 and +1) |
 |---|---|---|
 | Consensus | 30% | (Σq buying − Σq selling) ÷ (Σq buying + Σq selling + 2) |
 | Trade size | 25% | tanh(Σ q × team size, each capped at ±1% ÷ 0.5%) |
-| Persistence | 20% | (buy days − sell days) ÷ (buy days + sell days + 3) over max(N, 10) days, times (1 + 0.25 × acceleration) |
+| Persistence | 20% | (buy days − sell days) ÷ (buy days + sell days + 3) over max(N, 5) days, times (1 + 0.25 × acceleration) |
 | Conviction | 15% | average pre-trade size percentile of the position in the trading funds, signed by direction |
 | Entries / exits | 10% | (team new positions − team full exits) ÷ (active teams + 1) |
 
 `ICS = clamp(50 + 50 × Σ weight × component, 0, 100)`. No activity gives exactly 50.
 
-**Composite** = 50% × 5-day + 30% × 10-day + 20% × 30-day. **Trend** compares with the score 5 trading days earlier
+**Composite** = 80% × 5-day + 20% × 30-day. **Trend** compares with the score 5 trading days earlier
 (Rising at +5 or more, Falling at −5 or less). **Confidence** = dollar-weighted fund-day confidence × min(1, coverage ÷
 0.85): High at 0.75, Medium at 0.5, otherwise Low. Windows longer than the history collected are marked incomplete.
 
@@ -133,7 +133,7 @@ Net dollars and market-cap impact are shown as secondary information only.
   IWM, EFA, EEM, ACWI or a sector ETF) over up to 10 years, `tanh(excess ÷ 3%)`, shrunk by years ÷ (years + 2).
 * **C, consistency:** share of rolling 63-day periods that beat the benchmark, scaled to −1..+1 and shrunk the same way.
 * **P, predictive success:** each meaningful team buy (at least 0.02% of team assets, repeat buys within 20 trading
-  days merged into one episode) is measured from the next trading day's close over 5, 10, 20, 30, 60 and 90 days
+  days merged into one episode) is measured from the next trading day's close over 5, 20, 30, 60 and 90 days
   against SPY and a sector ETF. P uses the 20-day result: `tanh(t-stat × n ÷ (n + 50) ÷ 2)`. Only periods that have
   fully finished are used, so nothing looks ahead.
 
@@ -143,7 +143,7 @@ Multiplier: Exceptional (Q ≥ 0.5) 1.5x, Above average (≥ 0.2) 1.25x, Average
 ## 9. Active Conviction 10 (`ics/portfolio.py`, `ics/build.py`)
 
 **Eligibility** (all required): US-listed common stock or ADR; market cap at least $2B; at least 3 independent teams
-buying over 10 trading days; positive net discretionary buying; data confidence not Low; average daily dollar volume
+buying over 5 trading days; positive net discretionary buying; data confidence not Low; average daily dollar volume
 at least $20M (noted as unverified until the volume history exists).
 
 **Rules:** the 10 highest composite scores, 10% each, at most 3 per sector (30%), benchmark SPY. If fewer than 10
@@ -154,7 +154,7 @@ qualify, the rest is cash. Rules are never relaxed to fill the list.
   and the 5-day score stays at 40 or more.
 
 **From ICS-1.3 the tracked strategy does not use the rules above.** It buys the plain top 10 of the Stock Rankings
-(the 10 highest composite scores, ties broken by 10-day net buying), 10% each, with no eligibility rules, no sector cap
+(the 10 highest composite scores, ties broken by 5-day net buying), 10% each, with no eligibility rules, no sector cap
 and no minimum coverage. The eligibility rules now only drive the "Portfolio rules" column and the "Eligible only"
 filter in Stock Rankings. The dashboard has no separate list tab; the top 10 is the first ten rows of Stock Rankings
 (also saved daily in `state/daily/D.json`).
@@ -222,6 +222,11 @@ python3 -m unittest discover -s tests     # tests only
 * **Dec 11, 2026.** The daily update now runs several times a day (morning, midday, late afternoon Central) because
   BlackRock and Capital Group post their files later than the other managers. All 96 ETFs stay in the tracker. The
   header shows the last update time.
+* **ICS-1.4 (Dec 11, 2026).** The 10-day window was removed everywhere. The composite is now 80% 5-day + 20% 30-day
+  (was 50% 5-day, 30% 10-day, 20% 30-day). Team counts, firms buying, ETFs buying or selling, net bought, pattern,
+  the team breakdown, eligibility and the tie-break all use 5 trading days. Persistence looks back at least 5 days
+  (was 10). Manager results no longer show a 10-day horizon. The Confidence, Portfolio rules and Trend columns were
+  removed from Stock Rankings. Weekly lists locked before this change are unchanged.
 * **ICS-1.3 (Dec 10, 2026).** The Active Conviction 10 tab was removed. The tracked strategy now buys whatever the
   top 10 of the Stock Rankings is on Tuesday morning, with no eligibility rules, sector cap or coverage minimum.
   Weekly lists locked before this change are unchanged.

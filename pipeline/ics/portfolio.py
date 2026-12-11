@@ -9,14 +9,14 @@ MIN_TEAMS = 3
 MIN_DOLLAR_VOL = 20e6     # average daily dollar volume
 MIN_COVERAGE = 0.70       # share of the fund universe updated for the signal date
 BUFFER_RANK = 20
-ELIG_WINDOW = 10          # team counts and net buying for eligibility use the 10-trading-day window
+ELIG_WINDOW = 5           # team counts and net buying for eligibility use the 5-trading-day window
 
 
-def eligibility(U, k, E, w10, comp):
+def eligibility(U, k, E, w5, comp):
     """List of reasons a stock is NOT eligible (empty list = eligible), plus notes."""
     why, notes = [], []
     us = U.us.get(k)
-    r = w10.get(k)
+    r = w5.get(k)
     if not us:
         why.append("not US-listed")
     elif us[2] != "c":
@@ -80,21 +80,21 @@ def plain_top(ctx, n=N_HOLD):
     return sorted(ctx["info"], key=lambda k: (-ctx["info"][k]["comp"], -w.get(k, {}).get("net", 0), k))[:n]
 
 
-def explain(U, k, r10, comp, quality):
+def explain(U, k, r5, comp, quality):
     """One factual sentence on why a stock qualified."""
-    if not r10:
-        return "No team trades in the last 10 trading days; the score comes from earlier activity."
-    teams = sorted((t for t in r10.get("teams", []) if t["sign"] > 0), key=lambda t: -t["pct"])
+    if not r5:
+        return "No team trades in the last 5 trading days; the score comes from earlier activity."
+    teams = sorted((t for t in r5.get("teams", []) if t["sign"] > 0), key=lambda t: -t["pct"])
     names = [U.teams[t["t"]]["name"] for t in teams[:3]]
     big = teams[0] if teams else None
-    s = "%d independent teams from %d %s bought over 10 trading days (%s%s), net $%s." % (
-        r10["tb"], r10["cb"], "company" if r10["cb"] == 1 else "companies", ", ".join(names),
-        " and others" if len(teams) > 3 else "", _usd(r10["net"]))
+    s = "%d independent teams from %d %s bought over 5 trading days (%s%s), net $%s." % (
+        r5["tb"], r5["cb"], "company" if r5["cb"] == 1 else "companies", ", ".join(names),
+        " and others" if len(teams) > 3 else "", _usd(r5["net"]))
     if big:
         s += " Largest relative buyer: %s, %.2f%% of its assets." % (U.teams[big["t"]]["name"], big["pct"] * 100)
-    if r10["ts"]:
-        s += " %d team%s sold." % (r10["ts"], "" if r10["ts"] == 1 else "s")
-    s += " Pattern: %s." % r10["pat"].lower()
+    if r5["ts"]:
+        s += " %d team%s sold." % (r5["ts"], "" if r5["ts"] == 1 else "s")
+    s += " Pattern: %s." % r5["pat"].lower()
     return s
 
 
@@ -105,12 +105,12 @@ def _usd(x):
 
 def rank_universe(U, by_date, E, quality=None, teams=None):
     """Window scores, composite and eligibility for one signal date. Returns a context dict."""
-    W = {n: score.window_scores(U, by_date, E, n, quality, teams, raw=(n == ELIG_WINDOW)) for n in (5, 10, 30)}
-    keys = set(W[5]) | set(W[10]) | set(W[30])
+    W = {n: score.window_scores(U, by_date, E, n, quality, teams, raw=(n == ELIG_WINDOW)) for n in (5, 30)}
+    keys = set(W[5]) | set(W[30])
     info = {}
     for k in keys:
         comp = score.composite(W, k)
-        info[k] = {"comp": comp, "ics5": W[5].get(k, {}).get("ics", 50.0), "ics10": W[10].get(k, {}).get("ics", 50.0),
+        info[k] = {"comp": comp, "ics5": W[5].get(k, {}).get("ics", 50.0),
                    "ics30": W[30].get(k, {}).get("ics", 50.0)}
     elig, reasons = [], {}
     for k in keys:

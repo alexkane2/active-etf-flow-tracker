@@ -8,7 +8,7 @@ from statistics import mean, median, pstdev
 
 from . import cal
 
-HORIZONS = (5, 10, 20, 30, 60, 90)
+HORIZONS = (5, 20, 30, 60, 90)
 OBS_MIN = 2e-4            # a "meaningful" trade: at least 2 bp of the team's assets on one day
 EPISODE_GAP = 20          # repeated buys of one stock by one team within 20 trading days are one observation
 MIN_OBS = 20              # below this a team keeps the neutral 1.00x multiplier

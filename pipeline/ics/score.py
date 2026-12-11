@@ -9,14 +9,14 @@ import math
 from . import cal
 
 WEIGHTS = {"cons": 0.30, "size": 0.25, "pers": 0.20, "conv": 0.15, "entry": 0.10}
-WINDOWS = (1, 5, 10, 20, 30, 60)
-COMPOSITE = ((5, 0.5), (10, 0.3), (30, 0.2))
+WINDOWS = (1, 5, 20, 30, 60)
+COMPOSITE = ((5, 0.8), (30, 0.2))
 TEAM_MIN = 1e-5          # a team counts as a buyer or seller once its net trade is at least 0.1 bp of its assets
 SIZE_CAP = 0.01          # one team's trade is capped at 1% of its assets before scaling
 SIZE_SCALE = 0.005       # tanh scale: the 90th-percentile team trade (~0.18% of assets) maps to ~0.35, 1% to ~0.96
 CONS_PRIOR = 2.0         # consensus shrink: (B - S) / (B + S + 2), so one buying team gives 0.33
 PERS_PRIOR = 3.0
-PERS_LOOKBACK = 10       # persistence always looks at least 10 trading days back
+PERS_LOOKBACK = 5        # persistence always looks at least 5 trading days back
 MATERIAL_WEIGHT = 0.001  # team-level new position / exit needs 0.10% of team assets
 CONF_LEVELS = ((0.75, "High"), (0.5, "Medium"), (0.0, "Low"))
 
@@ -200,7 +200,7 @@ def _pattern(p0, db, ds, recent, early, teams_rows):
 
 
 def composite(scores_by_n, k):
-    """Composite Conviction Score: 50% 5-day, 30% 10-day, 20% 30-day ICS (50 where a window has no activity)."""
+    """Composite Conviction Score: 80% 5-day, 20% 30-day ICS (50 where a window has no activity)."""
     return round(sum(w * scores_by_n.get(n, {}).get(k, {}).get("ics", 50.0) for n, w in COMPOSITE), 2)
 
 

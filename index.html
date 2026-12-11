@@ -144,13 +144,13 @@ async function vRank(){
   sel.innerHTML=`<option value="">All sectors</option>`+secs.map(s=>`<option${s==st.sec?" selected":""}>${esc(s)}</option>`).join("");r1.appendChild(sel);
   const el=document.createElement("button");el.className="chip";el.setAttribute("aria-pressed",!!st.el);el.textContent="Eligible only";r1.appendChild(el);
   strip.appendChild(r1);
-  const W=["1","5","10","20","30","60"];
+  const W=["1","5","20","30","60"];
   const cols=[{k:"rank",l:"#",c:"n",v:r=>r.rank},{k:"k",l:"Ticker",c:"k"},{k:"n",l:"Company",c:"l name"},{k:"sec",l:"Sector",c:"l"},
     {k:"mc",l:"Size",c:"l",f:r=>`<span title="${usd(r.mc)}">${cap(r.mc)}</span>`},
     {k:"comp",l:"Score",c:"n",f:r=>scoreBar(r.comp)},
     ...W.map(w=>({k:"i"+w,l:w+"D"+(+w>hd?"*":""),c:"n",t:+w>hd?`Only ${hd} days of history so far`:`Score over the last ${w} trading days`,v:r=>r.ics[w],f:r=>r.ics[w]==null?'<span class="dim">50</span>':`<span class="${+w>hd?"inc":cls(r.ics[w]-50)}">${r.ics[w].toFixed(0)}</span>`})),
     {k:"tb",l:"Teams buy / sell",c:"n",f:r=>bs(r.tb,r.ts)},{k:"cb",l:"Firms buying",c:"n"},{k:"fb",l:"ETFs buy / sell",c:"n",f:r=>bs(r.fb,r.fs)},
-    {k:"net",l:"Net bought, 10D",c:"n",f:r=>`<span class="${cls(r.net)}">${usd(r.net,1)}</span>`},
+    {k:"net",l:"Net bought, 5D",c:"n",f:r=>`<span class="${cls(r.net)}">${usd(r.net,1)}</span>`},
     {k:"pat",l:"Pattern",c:"l"}];
   const draw=()=>{const q=(st.q||"").trim().toUpperCase();const rows=R.rows.filter(r=>(!q||r.k.includes(q)||(r.n||"").toUpperCase().includes(q))&&(!st.sec||r.sec==st.sec)&&(!st.el||r.elig));
     table(wrap,cols,rows,"t_rank",{sort:"rank",dir:1,limit:200,expand:r=>teamDetail(r,Dt[r.k])})};
@@ -158,7 +158,7 @@ async function vRank(){
   draw();
 }
 function teamDetail(r,teams){
-  if(!teams||!teams.length)return`<span class="dim">No team trades in 10 days.</span>`;
+  if(!teams||!teams.length)return`<span class="dim">No team trades in 5 days.</span>`;
   return mini([["Team","l"],["Company","l"],["Style","l"],["Action","l"],["% of team assets",""],["Dollars",""],["ETFs (dollars)","l"]],teams.map(t=>`<tr><td class="l">${esc(t.team)}</td><td class="l dim">${esc(t.co)}</td><td class="l dim">${esc(t.style)}</td><td class="l ${t.sign>0?"pos":t.sign<0?"neg":"dim"}">${t.new?"New position":t.exit?"Sold out":t.sign>0?"Bought":t.sign<0?"Sold":"Small change"}</td><td class="n">${pct(t.pct,2,1)}</td><td class="n ${cls(t.usd)}">${usd(t.usd,1)}</td><td class="l dim">${Object.entries(t.funds).map(([f,v])=>f+" "+usd(v,1)).join(", ")}</td></tr>`));
 }
 
@@ -180,19 +180,19 @@ async function vMgr(){
   table(wrap,cols,m.rows,"t_mgr",{sort:"obs",expand:mgrDetail});
 }
 function mgrDetail(r){
-  const H=["5","10","20","30","60","90"];
+  const H=["5","20","30","60","90"];
   let h="";
   h+=mini([["ETF","l"],["Benchmark","l"],["Since","l"],["1Y",""],["vs bench",""],["3Y/yr",""],["vs bench",""],["5Y/yr",""],["vs bench",""],["Sharpe",""],["Worst drop",""]],r.funds.map(f=>{const p=r.perf[f];if(!p)return`<tr><td class="l">${f}</td><td class="l dim" colspan="10">No price history</td></tr>`;
     return`<tr><td class="l">${f}</td><td class="l dim">${p.bench}</td><td class="l dim">${dt(p.since)} ${(p.since||"").slice(0,4)}</td><td class="n">${pct(p.r1)}</td><td class="n ${cls(p.x1)}">${pct(p.x1,1,1)}</td><td class="n">${pct(p.r3)}</td><td class="n ${cls(p.x3)}">${pct(p.x3,1,1)}</td><td class="n">${pct(p.r5)}</td><td class="n ${cls(p.x5)}">${pct(p.x5,1,1)}</td><td class="n">${p.sharpe??"–"}</td><td class="n neg">${pct(p.maxdd,0)}</td></tr>`}));
   h+=mini([["After buying","l"],...H.map(x=>[x+"D",""])],["buy","sell"].map(sd=>`<tr><td class="l">${sd=="buy"?"Buys: avg vs SPY (count)":"Sells: avg vs SPY (count)"}</td>${H.map(x=>{const v=(r[sd]||{})[x];return`<td class="n">${v?`<span class="${cls(v.mean)}">${pct(v.mean,1,1)}</span> <span class="dim">(${v.n})</span>`:"–"}</td>`}).join("")}</tr>`));
-  if(r.recent.length)h+=mini([["Recent decisions","l"],["Date","l"],["Size",""],["5D vs SPY",""],["10D",""],["20D",""]],r.recent.slice(0,15).map(o=>`<tr><td class="l ${o.side>0?"pos":"neg"}">${o.side>0?"Bought":"Sold"} ${esc(o.k)}</td><td class="l dim">${dt(o.d)}</td><td class="n">${pct(o.pct,2)}</td>${["5","10","20"].map(x=>`<td class="n ${cls(o.ex[x])}">${o.ex[x]==null?'<span class="dim">pending</span>':pct(o.ex[x],1,1)}</td>`).join("")}</tr>`));
+  if(r.recent.length)h+=mini([["Recent decisions","l"],["Date","l"],["Size",""],["5D vs SPY",""],["20D",""]],r.recent.slice(0,15).map(o=>`<tr><td class="l ${o.side>0?"pos":"neg"}">${o.side>0?"Bought":"Sold"} ${esc(o.k)}</td><td class="l dim">${dt(o.d)}</td><td class="n">${pct(o.pct,2)}</td>${["5","20"].map(x=>`<td class="n ${cls(o.ex[x])}">${o.ex[x]==null?'<span class="dim">pending</span>':pct(o.ex[x],1,1)}</td>`).join("")}</tr>`));
   return h;
 }
 
 /* ---------- 3. Sector Rotation ---------- */
 async function vSector(){
-  const s=await get("sectors");const [strip,wrap]=layout();const st=S.sec||(S.sec={w:"10"});
-  const r=document.createElement("div");r.className="row";r.appendChild(seg([["5","5 days"],["10","10 days"],["30","30 days"]],st.w,v=>{st.w=v;save();vSector()}));strip.appendChild(r);
+  const s=await get("sectors");const [strip,wrap]=layout();const st=S.sec||(S.sec={w:"5"});if(!s.windows[st.w])st.w="5";
+  const r=document.createElement("div");r.className="row";r.appendChild(seg([["5","5 days"],["30","30 days"]],st.w,v=>{st.w=v;save();vSector()}));strip.appendChild(r);
   const rows=s.windows[st.w]||[];const mx=Math.max(1,...rows.map(x=>Math.abs(x.net)));
   table(wrap,[{k:"sector",l:"Sector",c:"k"},{k:"net",l:"Net bought",c:"n",f:x=>`<span class="${cls(x.net)}">${usd(x.net,1)}</span> <span class="bar" style="width:${Math.round(80*Math.abs(x.net)/mx)}px;background:${x.net>=0?"var(--buy)":"var(--sell)"}"></span>`},
     {k:"tb",l:"Teams buy / sell",c:"n",f:x=>bs(x.tb,x.ts)},{k:"bought",l:"Stocks bought / sold",c:"n",f:x=>bs(x.bought,x.sold)},
