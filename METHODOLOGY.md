@@ -32,11 +32,7 @@ No private site connections, logins or paid feeds are used. No API keys are need
 
 ## 3. ETF universe
 
-58 ETFs, 20 independent teams, 7 companies (`pipeline/funds_config.json`, `pipeline/teams.json`).
-
-Capital Group (13 ETFs) and BlackRock (25 ETFs) were removed on Dec 11, 2026 because their nightly files were not
-reliably posted by the early-morning run. They are kept under `dropped` in both config files and can be restored by
-moving them back.
+96 ETFs, 31 independent teams, 9 companies (`pipeline/funds_config.json`, `pipeline/teams.json`).
 
 Included only if the fund is an actively managed equity ETF that posts full holdings with share counts every day in a
 file that can be read automatically. Excluded by design: leveraged, inverse, covered-call and option income,
@@ -223,8 +219,9 @@ python3 -m unittest discover -s tests     # tests only
 
 ## 14. Version history
 
-* **Dec 11, 2026.** Universe cut from 96 to 58 ETFs: Capital Group and BlackRock removed (files not reliably
-  available in the morning). All scores were recomputed without them. The header shows the last update time.
+* **Dec 11, 2026.** The daily update now runs several times a day (morning, midday, late afternoon Central) because
+  BlackRock and Capital Group post their files later than the other managers. All 96 ETFs stay in the tracker. The
+  header shows the last update time.
 * **ICS-1.3 (Dec 10, 2026).** The Active Conviction 10 tab was removed. The tracked strategy now buys whatever the
   top 10 of the Stock Rankings is on Tuesday morning, with no eligibility rules, sector cap or coverage minimum.
   Weekly lists locked before this change are unchanged.
