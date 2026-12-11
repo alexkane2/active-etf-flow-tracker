@@ -2,49 +2,6 @@
  "_about": "Company > investment team > strategy (fund name) > ETF. 'basis' says whether the grouping is documented by the manager or a conservative assumption from fund names and families. See METHODOLOGY.md.",
  "teams": [
   {
-   "id": "cg-us",
-   "company": "Capital Group",
-   "name": "Capital Group U.S. equity",
-   "style": "discretionary",
-   "basis": "assumed",
-   "note": "Capital Group splits each fund among several portfolio managers who also run sleeves of sibling funds. The U.S. funds are treated as one team.",
-   "funds": [
-    "CGDV",
-    "CGUS",
-    "CGGR",
-    "CGCV",
-    "CGBL",
-    "CGMM"
-   ]
-  },
-  {
-   "id": "cg-global",
-   "company": "Capital Group",
-   "name": "Capital Group global equity",
-   "style": "discretionary",
-   "basis": "assumed",
-   "note": "Global funds grouped together for the same reason.",
-   "funds": [
-    "CGGO",
-    "CGGE",
-    "CGDG"
-   ]
-  },
-  {
-   "id": "cg-intl",
-   "company": "Capital Group",
-   "name": "Capital Group international equity",
-   "style": "discretionary",
-   "basis": "assumed",
-   "note": "International and emerging funds grouped together.",
-   "funds": [
-    "CGXU",
-    "CGIE",
-    "CGIC",
-    "CGNG"
-   ]
-  },
-  {
    "id": "jpm-rei",
    "company": "JPMorgan",
    "name": "JPMorgan Research Enhanced Index",
@@ -204,6 +161,150 @@
    ]
   },
   {
+   "id": "ark",
+   "company": "ARK",
+   "name": "ARK Invest",
+   "style": "discretionary",
+   "basis": "documented",
+   "note": "All ARK ETFs are run by one research team under Cathie Wood.",
+   "funds": [
+    "ARKK",
+    "ARKW",
+    "ARKG",
+    "ARKQ",
+    "ARKF",
+    "ARKX"
+   ]
+  },
+  {
+   "id": "thrivent-us",
+   "company": "Thrivent",
+   "name": "Thrivent U.S. small/mid",
+   "style": "discretionary",
+   "basis": "assumed",
+   "note": "",
+   "funds": [
+    "TSME",
+    "TSCV"
+   ]
+  },
+  {
+   "id": "thrivent-intl",
+   "company": "Thrivent",
+   "name": "Thrivent International",
+   "style": "discretionary",
+   "basis": "assumed",
+   "note": "",
+   "funds": [
+    "TILC"
+   ]
+  },
+  {
+   "id": "fundstrat",
+   "company": "Fundstrat",
+   "name": "Fundstrat Granny Shots",
+   "style": "quant",
+   "basis": "assumed",
+   "note": "Rules-based thematic screens.",
+   "funds": [
+    "GRNY",
+    "GRNJ"
+   ]
+  },
+  {
+   "id": "baron",
+   "company": "Baron",
+   "name": "Baron Capital",
+   "style": "discretionary",
+   "basis": "assumed",
+   "note": "Baron funds share one research team; grouped conservatively until portfolio-manager overlap is verified.",
+   "funds": [
+    "RONB",
+    "BCEM",
+    "BCFN",
+    "BCGD",
+    "BROL",
+    "BCSM",
+    "BCTK"
+   ]
+  },
+  {
+   "id": "gotham",
+   "company": "Gotham",
+   "name": "Gotham Asset Management",
+   "style": "quant",
+   "basis": "documented",
+   "note": "Both funds reweight by Gotham's valuation model.",
+   "funds": [
+    "GSPY",
+    "GVLU"
+   ]
+  },
+  {
+   "id": "avantis",
+   "company": "Avantis",
+   "name": "Avantis Investors",
+   "style": "factor",
+   "basis": "documented",
+   "note": "All Avantis funds apply one systematic factor process (value, profitability, size).",
+   "funds": [
+    "AVUS",
+    "AVLV",
+    "AVUV",
+    "AVSC",
+    "AVMC",
+    "AVMV",
+    "AVLC",
+    "AVSU",
+    "AVUQ"
+   ]
+  }
+ ],
+ "dropped": [
+  {
+   "id": "cg-us",
+   "company": "Capital Group",
+   "name": "Capital Group U.S. equity",
+   "style": "discretionary",
+   "basis": "assumed",
+   "note": "Capital Group splits each fund among several portfolio managers who also run sleeves of sibling funds. The U.S. funds are treated as one team.",
+   "funds": [
+    "CGDV",
+    "CGUS",
+    "CGGR",
+    "CGCV",
+    "CGBL",
+    "CGMM"
+   ]
+  },
+  {
+   "id": "cg-global",
+   "company": "Capital Group",
+   "name": "Capital Group global equity",
+   "style": "discretionary",
+   "basis": "assumed",
+   "note": "Global funds grouped together for the same reason.",
+   "funds": [
+    "CGGO",
+    "CGGE",
+    "CGDG"
+   ]
+  },
+  {
+   "id": "cg-intl",
+   "company": "Capital Group",
+   "name": "Capital Group international equity",
+   "style": "discretionary",
+   "basis": "assumed",
+   "note": "International and emerging funds grouped together.",
+   "funds": [
+    "CGXU",
+    "CGIE",
+    "CGIC",
+    "CGNG"
+   ]
+  },
+  {
    "id": "blk-sae",
    "company": "BlackRock",
    "name": "BlackRock Systematic",
@@ -306,105 +407,6 @@
    "note": "",
    "funds": [
     "IDEF"
-   ]
-  },
-  {
-   "id": "ark",
-   "company": "ARK",
-   "name": "ARK Invest",
-   "style": "discretionary",
-   "basis": "documented",
-   "note": "All ARK ETFs are run by one research team under Cathie Wood.",
-   "funds": [
-    "ARKK",
-    "ARKW",
-    "ARKG",
-    "ARKQ",
-    "ARKF",
-    "ARKX"
-   ]
-  },
-  {
-   "id": "thrivent-us",
-   "company": "Thrivent",
-   "name": "Thrivent U.S. small/mid",
-   "style": "discretionary",
-   "basis": "assumed",
-   "note": "",
-   "funds": [
-    "TSME",
-    "TSCV"
-   ]
-  },
-  {
-   "id": "thrivent-intl",
-   "company": "Thrivent",
-   "name": "Thrivent International",
-   "style": "discretionary",
-   "basis": "assumed",
-   "note": "",
-   "funds": [
-    "TILC"
-   ]
-  },
-  {
-   "id": "fundstrat",
-   "company": "Fundstrat",
-   "name": "Fundstrat Granny Shots",
-   "style": "quant",
-   "basis": "assumed",
-   "note": "Rules-based thematic screens.",
-   "funds": [
-    "GRNY",
-    "GRNJ"
-   ]
-  },
-  {
-   "id": "baron",
-   "company": "Baron",
-   "name": "Baron Capital",
-   "style": "discretionary",
-   "basis": "assumed",
-   "note": "Baron funds share one research team; grouped conservatively until portfolio-manager overlap is verified.",
-   "funds": [
-    "RONB",
-    "BCEM",
-    "BCFN",
-    "BCGD",
-    "BROL",
-    "BCSM",
-    "BCTK"
-   ]
-  },
-  {
-   "id": "gotham",
-   "company": "Gotham",
-   "name": "Gotham Asset Management",
-   "style": "quant",
-   "basis": "documented",
-   "note": "Both funds reweight by Gotham's valuation model.",
-   "funds": [
-    "GSPY",
-    "GVLU"
-   ]
-  },
-  {
-   "id": "avantis",
-   "company": "Avantis",
-   "name": "Avantis Investors",
-   "style": "factor",
-   "basis": "documented",
-   "note": "All Avantis funds apply one systematic factor process (value, profitability, size).",
-   "funds": [
-    "AVUS",
-    "AVLV",
-    "AVUV",
-    "AVSC",
-    "AVMC",
-    "AVMV",
-    "AVLC",
-    "AVSU",
-    "AVUQ"
    ]
   }
  ]

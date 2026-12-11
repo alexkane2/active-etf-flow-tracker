@@ -1,84 +1,6 @@
 {
  "funds": [
   {
-   "id": "CGDV",
-   "issuer": "Capital Group",
-   "legacy": true,
-   "conv": "close"
-  },
-  {
-   "id": "CGGR",
-   "issuer": "Capital Group",
-   "legacy": true,
-   "conv": "close"
-  },
-  {
-   "id": "CGUS",
-   "issuer": "Capital Group",
-   "legacy": true,
-   "conv": "close"
-  },
-  {
-   "id": "CGGO",
-   "issuer": "Capital Group",
-   "legacy": true,
-   "conv": "close"
-  },
-  {
-   "id": "CGXU",
-   "issuer": "Capital Group",
-   "legacy": true,
-   "conv": "close"
-  },
-  {
-   "id": "CGIE",
-   "issuer": "Capital Group",
-   "legacy": true,
-   "conv": "close"
-  },
-  {
-   "id": "CGMM",
-   "issuer": "Capital Group",
-   "legacy": true,
-   "conv": "close"
-  },
-  {
-   "id": "CGIC",
-   "issuer": "Capital Group",
-   "legacy": true,
-   "conv": "close"
-  },
-  {
-   "id": "CGNG",
-   "issuer": "Capital Group",
-   "legacy": true,
-   "conv": "close"
-  },
-  {
-   "id": "CGCV",
-   "issuer": "Capital Group",
-   "legacy": true,
-   "conv": "close"
-  },
-  {
-   "id": "CGGE",
-   "issuer": "Capital Group",
-   "legacy": true,
-   "conv": "close"
-  },
-  {
-   "id": "CGDG",
-   "issuer": "Capital Group",
-   "legacy": true,
-   "conv": "close"
-  },
-  {
-   "id": "CGBL",
-   "issuer": "Capital Group",
-   "legacy": true,
-   "conv": "close"
-  },
-  {
    "id": "JCHI",
    "issuer": "JPMorgan",
    "cusip": "46654Q880",
@@ -278,181 +200,6 @@
    "id": "JTEK",
    "issuer": "JPMorgan",
    "cusip": "46654Q732",
-   "legacy": true,
-   "conv": "close"
-  },
-  {
-   "id": "BLCV",
-   "issuer": "BlackRock",
-   "path": "/us/products/331795/ishares-large-cap-value-active-etf",
-   "legacy": true,
-   "conv": "close"
-  },
-  {
-   "id": "IDYN",
-   "issuer": "BlackRock",
-   "path": "/us/products/345128/ishares-international-equity-factor-rotation-active-etf",
-   "legacy": true,
-   "conv": "close"
-  },
-  {
-   "id": "BLCR",
-   "issuer": "BlackRock",
-   "path": "/us/products/333889/ishares-large-cap-core-active-etf",
-   "legacy": true,
-   "conv": "close"
-  },
-  {
-   "id": "DYNF",
-   "issuer": "BlackRock",
-   "path": "/us/products/307283/ishares-u-s-equity-factor-rotation-active-etf",
-   "legacy": true,
-   "conv": "close"
-  },
-  {
-   "id": "BAI",
-   "issuer": "BlackRock",
-   "path": "/us/products/339081/ishares-a-i-innovation-and-tech-active-etf",
-   "legacy": true,
-   "conv": "close"
-  },
-  {
-   "id": "TEK",
-   "issuer": "BlackRock",
-   "path": "/us/products/339083/ishares-technology-opportunities-active-etf",
-   "legacy": true,
-   "conv": "close"
-  },
-  {
-   "id": "ENHI",
-   "issuer": "BlackRock",
-   "path": "/us/products/349384/ishares-enhanced-international-active-etf",
-   "legacy": true,
-   "conv": "close"
-  },
-  {
-   "id": "BDYN",
-   "issuer": "BlackRock",
-   "path": "/us/products/345325/ishares-dynamic-equity-active-etf",
-   "legacy": true,
-   "conv": "close"
-  },
-  {
-   "id": "BDVL",
-   "issuer": "BlackRock",
-   "path": "/us/products/345327/ishares-disciplined-volatility-equity-active-etf",
-   "legacy": true,
-   "conv": "close"
-  },
-  {
-   "id": "ENHE",
-   "issuer": "BlackRock",
-   "path": "/us/products/353595/ishares-enhanced-emerging-markets-active-etf",
-   "legacy": true,
-   "conv": "close"
-  },
-  {
-   "id": "BPAY",
-   "issuer": "BlackRock",
-   "path": "/us/products/329128/ishares-fintech-active-etf",
-   "legacy": true,
-   "conv": "close"
-  },
-  {
-   "id": "IDEF",
-   "issuer": "BlackRock",
-   "path": "/us/products/343529/ishares-defense-industrials-and-tech-active-etf",
-   "legacy": true,
-   "conv": "close"
-  },
-  {
-   "id": "BFLX",
-   "issuer": "BlackRock",
-   "path": "/us/products/350747/ishares-flexible-equity-active-etf",
-   "legacy": true,
-   "conv": "close"
-  },
-  {
-   "id": "INRO",
-   "issuer": "BlackRock",
-   "path": "/us/products/336430/ishares-u-s-industry-rotation-active-etf",
-   "legacy": true,
-   "conv": "close"
-  },
-  {
-   "id": "ENHU",
-   "issuer": "BlackRock",
-   "path": "/us/products/346694/ishares-enhanced-large-cap-core-active-etf",
-   "legacy": true,
-   "conv": "close"
-  },
-  {
-   "id": "IETC",
-   "issuer": "BlackRock",
-   "path": "/us/products/292425/ishares-u-s-tech-independence-focused-etf",
-   "legacy": true,
-   "conv": "close"
-  },
-  {
-   "id": "BMED",
-   "issuer": "BlackRock",
-   "path": "/us/products/316007/ishares-health-innovation-active-etf",
-   "legacy": true,
-   "conv": "close"
-  },
-  {
-   "id": "BGRO",
-   "issuer": "BlackRock",
-   "path": "/us/products/337538/ishares-large-cap-growth-active-etf",
-   "legacy": true,
-   "conv": "close"
-  },
-  {
-   "id": "ENHV",
-   "issuer": "BlackRock",
-   "path": "/us/products/355071/ishares-enhanced-large-cap-value-active-etf",
-   "legacy": true,
-   "conv": "close"
-  },
-  {
-   "id": "LCTU",
-   "issuer": "BlackRock",
-   "path": "/us/products/318215/ishares-u-s-carbon-transition-readiness-aware-active-etf",
-   "legacy": true,
-   "conv": "close"
-  },
-  {
-   "id": "THRO",
-   "issuer": "BlackRock",
-   "path": "/us/products/325384/ishares-u-s-thematic-rotation-active-etf",
-   "legacy": true,
-   "conv": "close"
-  },
-  {
-   "id": "LCTD",
-   "issuer": "BlackRock",
-   "path": "/us/products/318216/ishares-world-ex-u-s-carbon-transition-readiness-aware-active-etf",
-   "legacy": true,
-   "conv": "close"
-  },
-  {
-   "id": "RBTX",
-   "issuer": "BlackRock",
-   "path": "/us/products/354128/ishares-future-robotics-and-related-technologies-active-etf",
-   "legacy": true,
-   "conv": "close"
-  },
-  {
-   "id": "BIDD",
-   "issuer": "BlackRock",
-   "path": "/us/products/338863/ishares-international-dividend-active-etf",
-   "legacy": true,
-   "conv": "close"
-  },
-  {
-   "id": "BILT",
-   "issuer": "BlackRock",
-   "path": "/us/products/345073/ishares-infrastructure-active-etf",
    "legacy": true,
    "conv": "close"
   },
@@ -657,5 +404,263 @@
    "slug": "avantis-us-quality-etf",
    "conv": "close"
   }
- ]
+ ],
+ "dropped": {
+  "_about": "Removed Dec 11, 2026: their nightly holdings files were not reliably posted by the 5:43 AM Central run. Move an entry back to 'funds' (and its team back to 'teams' in teams.json) to track it again.",
+  "funds": [
+   {
+    "id": "CGDV",
+    "issuer": "Capital Group",
+    "legacy": true,
+    "conv": "close"
+   },
+   {
+    "id": "CGGR",
+    "issuer": "Capital Group",
+    "legacy": true,
+    "conv": "close"
+   },
+   {
+    "id": "CGUS",
+    "issuer": "Capital Group",
+    "legacy": true,
+    "conv": "close"
+   },
+   {
+    "id": "CGGO",
+    "issuer": "Capital Group",
+    "legacy": true,
+    "conv": "close"
+   },
+   {
+    "id": "CGXU",
+    "issuer": "Capital Group",
+    "legacy": true,
+    "conv": "close"
+   },
+   {
+    "id": "CGIE",
+    "issuer": "Capital Group",
+    "legacy": true,
+    "conv": "close"
+   },
+   {
+    "id": "CGMM",
+    "issuer": "Capital Group",
+    "legacy": true,
+    "conv": "close"
+   },
+   {
+    "id": "CGIC",
+    "issuer": "Capital Group",
+    "legacy": true,
+    "conv": "close"
+   },
+   {
+    "id": "CGNG",
+    "issuer": "Capital Group",
+    "legacy": true,
+    "conv": "close"
+   },
+   {
+    "id": "CGCV",
+    "issuer": "Capital Group",
+    "legacy": true,
+    "conv": "close"
+   },
+   {
+    "id": "CGGE",
+    "issuer": "Capital Group",
+    "legacy": true,
+    "conv": "close"
+   },
+   {
+    "id": "CGDG",
+    "issuer": "Capital Group",
+    "legacy": true,
+    "conv": "close"
+   },
+   {
+    "id": "CGBL",
+    "issuer": "Capital Group",
+    "legacy": true,
+    "conv": "close"
+   },
+   {
+    "id": "BLCV",
+    "issuer": "BlackRock",
+    "path": "/us/products/331795/ishares-large-cap-value-active-etf",
+    "legacy": true,
+    "conv": "close"
+   },
+   {
+    "id": "IDYN",
+    "issuer": "BlackRock",
+    "path": "/us/products/345128/ishares-international-equity-factor-rotation-active-etf",
+    "legacy": true,
+    "conv": "close"
+   },
+   {
+    "id": "BLCR",
+    "issuer": "BlackRock",
+    "path": "/us/products/333889/ishares-large-cap-core-active-etf",
+    "legacy": true,
+    "conv": "close"
+   },
+   {
+    "id": "DYNF",
+    "issuer": "BlackRock",
+    "path": "/us/products/307283/ishares-u-s-equity-factor-rotation-active-etf",
+    "legacy": true,
+    "conv": "close"
+   },
+   {
+    "id": "BAI",
+    "issuer": "BlackRock",
+    "path": "/us/products/339081/ishares-a-i-innovation-and-tech-active-etf",
+    "legacy": true,
+    "conv": "close"
+   },
+   {
+    "id": "TEK",
+    "issuer": "BlackRock",
+    "path": "/us/products/339083/ishares-technology-opportunities-active-etf",
+    "legacy": true,
+    "conv": "close"
+   },
+   {
+    "id": "ENHI",
+    "issuer": "BlackRock",
+    "path": "/us/products/349384/ishares-enhanced-international-active-etf",
+    "legacy": true,
+    "conv": "close"
+   },
+   {
+    "id": "BDYN",
+    "issuer": "BlackRock",
+    "path": "/us/products/345325/ishares-dynamic-equity-active-etf",
+    "legacy": true,
+    "conv": "close"
+   },
+   {
+    "id": "BDVL",
+    "issuer": "BlackRock",
+    "path": "/us/products/345327/ishares-disciplined-volatility-equity-active-etf",
+    "legacy": true,
+    "conv": "close"
+   },
+   {
+    "id": "ENHE",
+    "issuer": "BlackRock",
+    "path": "/us/products/353595/ishares-enhanced-emerging-markets-active-etf",
+    "legacy": true,
+    "conv": "close"
+   },
+   {
+    "id": "BPAY",
+    "issuer": "BlackRock",
+    "path": "/us/products/329128/ishares-fintech-active-etf",
+    "legacy": true,
+    "conv": "close"
+   },
+   {
+    "id": "IDEF",
+    "issuer": "BlackRock",
+    "path": "/us/products/343529/ishares-defense-industrials-and-tech-active-etf",
+    "legacy": true,
+    "conv": "close"
+   },
+   {
+    "id": "BFLX",
+    "issuer": "BlackRock",
+    "path": "/us/products/350747/ishares-flexible-equity-active-etf",
+    "legacy": true,
+    "conv": "close"
+   },
+   {
+    "id": "INRO",
+    "issuer": "BlackRock",
+    "path": "/us/products/336430/ishares-u-s-industry-rotation-active-etf",
+    "legacy": true,
+    "conv": "close"
+   },
+   {
+    "id": "ENHU",
+    "issuer": "BlackRock",
+    "path": "/us/products/346694/ishares-enhanced-large-cap-core-active-etf",
+    "legacy": true,
+    "conv": "close"
+   },
+   {
+    "id": "IETC",
+    "issuer": "BlackRock",
+    "path": "/us/products/292425/ishares-u-s-tech-independence-focused-etf",
+    "legacy": true,
+    "conv": "close"
+   },
+   {
+    "id": "BMED",
+    "issuer": "BlackRock",
+    "path": "/us/products/316007/ishares-health-innovation-active-etf",
+    "legacy": true,
+    "conv": "close"
+   },
+   {
+    "id": "BGRO",
+    "issuer": "BlackRock",
+    "path": "/us/products/337538/ishares-large-cap-growth-active-etf",
+    "legacy": true,
+    "conv": "close"
+   },
+   {
+    "id": "ENHV",
+    "issuer": "BlackRock",
+    "path": "/us/products/355071/ishares-enhanced-large-cap-value-active-etf",
+    "legacy": true,
+    "conv": "close"
+   },
+   {
+    "id": "LCTU",
+    "issuer": "BlackRock",
+    "path": "/us/products/318215/ishares-u-s-carbon-transition-readiness-aware-active-etf",
+    "legacy": true,
+    "conv": "close"
+   },
+   {
+    "id": "THRO",
+    "issuer": "BlackRock",
+    "path": "/us/products/325384/ishares-u-s-thematic-rotation-active-etf",
+    "legacy": true,
+    "conv": "close"
+   },
+   {
+    "id": "LCTD",
+    "issuer": "BlackRock",
+    "path": "/us/products/318216/ishares-world-ex-u-s-carbon-transition-readiness-aware-active-etf",
+    "legacy": true,
+    "conv": "close"
+   },
+   {
+    "id": "RBTX",
+    "issuer": "BlackRock",
+    "path": "/us/products/354128/ishares-future-robotics-and-related-technologies-active-etf",
+    "legacy": true,
+    "conv": "close"
+   },
+   {
+    "id": "BIDD",
+    "issuer": "BlackRock",
+    "path": "/us/products/338863/ishares-international-dividend-active-etf",
+    "legacy": true,
+    "conv": "close"
+   },
+   {
+    "id": "BILT",
+    "issuer": "BlackRock",
+    "path": "/us/products/345073/ishares-infrastructure-active-etf",
+    "legacy": true,
+    "conv": "close"
+   }
+  ]
+ }
 }
