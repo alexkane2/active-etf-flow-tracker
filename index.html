@@ -152,8 +152,7 @@ async function vRank(){
     ...W.map(w=>({k:"i"+w,l:w+"D"+(+w>hd?"*":""),c:"n",t:+w>hd?`Only ${hd} days of history so far`:`Score over the last ${w} trading days`,v:r=>r.ics[w],f:r=>r.ics[w]==null?'<span class="dim">50</span>':`<span class="${+w>hd?"inc":cls(r.ics[w]-50)}">${r.ics[w].toFixed(0)}</span>`})),
     {k:"tb",l:"Teams buy / sell",c:"n",f:r=>bs(r.tb,r.ts)},{k:"cb",l:"Firms buying",c:"n"},{k:"fb",l:"ETFs buy / sell",c:"n",f:r=>bs(r.fb,r.fs)},
     {k:"net",l:"Net bought, 10D",c:"n",f:r=>`<span class="${cls(r.net)}">${usd(r.net,1)}</span>`},
-    {k:"pat",l:"Pattern",c:"l"},
-    {k:"elig",l:"Portfolio rules",c:"l",v:r=>r.elig?1:0,f:r=>r.elig?'<span class="pos">Passes</span>':`<span class="dim">${esc((r.why||[])[0]||"")}</span>`}];
+    {k:"pat",l:"Pattern",c:"l"}];
   const draw=()=>{const q=(st.q||"").trim().toUpperCase();const rows=R.rows.filter(r=>(!q||r.k.includes(q)||(r.n||"").toUpperCase().includes(q))&&(!st.sec||r.sec==st.sec)&&(!st.el||r.elig));
     table(wrap,cols,rows,"t_rank",{sort:"rank",dir:1,limit:200,expand:r=>teamDetail(r,Dt[r.k])})};
   $("#rq").oninput=e=>{st.q=e.target.value;save();draw()};sel.onchange=()=>{st.sec=sel.value;save();draw()};el.onclick=()=>{st.el=!st.el;el.setAttribute("aria-pressed",st.el);save();draw()};
