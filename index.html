@@ -148,7 +148,6 @@ async function vRank(){
   const cols=[{k:"rank",l:"#",c:"n",v:r=>r.rank},{k:"k",l:"Ticker",c:"k"},{k:"n",l:"Company",c:"l name"},{k:"sec",l:"Sector",c:"l"},
     {k:"mc",l:"Size",c:"l",f:r=>`<span title="${usd(r.mc)}">${cap(r.mc)}</span>`},
     {k:"comp",l:"Score",c:"n",f:r=>scoreBar(r.comp)},
-    {k:"trend",l:"Trend",c:"l",f:r=>r.dir==null?"–":`<span class="${r.dir=="Rising"?"pos":r.dir=="Falling"?"neg":"dim"}">${r.dir} ${r.trend>0?"+":""}${r.trend.toFixed(1)}</span>`},
     ...W.map(w=>({k:"i"+w,l:w+"D"+(+w>hd?"*":""),c:"n",t:+w>hd?`Only ${hd} days of history so far`:`Score over the last ${w} trading days`,v:r=>r.ics[w],f:r=>r.ics[w]==null?'<span class="dim">50</span>':`<span class="${+w>hd?"inc":cls(r.ics[w]-50)}">${r.ics[w].toFixed(0)}</span>`})),
     {k:"tb",l:"Teams buy / sell",c:"n",f:r=>bs(r.tb,r.ts)},{k:"cb",l:"Firms buying",c:"n"},{k:"fb",l:"ETFs buy / sell",c:"n",f:r=>bs(r.fb,r.fs)},
     {k:"net",l:"Net bought, 10D",c:"n",f:r=>`<span class="${cls(r.net)}">${usd(r.net,1)}</span>`},
