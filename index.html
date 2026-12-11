@@ -113,7 +113,6 @@ const pct=(v,dp=1,sign)=>v==null||isNaN(v)?"–":(sign&&v>0?"+":"")+(v*100).toFi
 const cls=v=>v>0?"pos":v<0?"neg":"dim";
 const cap=v=>!v?"–":v>=2e11?"Mega Cap":v>=1e10?"Large Cap":v>=2e9?"Mid Cap":v>=3e8?"Small Cap":"Micro Cap";
 function scoreBar(v){if(v==null)return"–";const w=Math.abs(v-50),l=v>=50?50:v,c=v>=50?"var(--buy)":"var(--sell)";return`<span class="score">${v.toFixed(1)}<i><b style="left:${l}%;width:${w}%;background:${c}"></b></i></span>`}
-const confTag=c=>c?`<span class="${c=="High"?"pos":c=="Low"?"neg":""}">${c}</span>`:"–";
 const bs=(b,s)=>`<span class="pos">${b||0}</span> / <span class="${s?"neg":"dim"}">${s||0}</span>`;
 
 /* ---------- generic sortable table: one table per view, inside .wrap, expandable rows ---------- */
@@ -153,7 +152,7 @@ async function vRank(){
     ...W.map(w=>({k:"i"+w,l:w+"D"+(+w>hd?"*":""),c:"n",t:+w>hd?`Only ${hd} days of history so far`:`Score over the last ${w} trading days`,v:r=>r.ics[w],f:r=>r.ics[w]==null?'<span class="dim">50</span>':`<span class="${+w>hd?"inc":cls(r.ics[w]-50)}">${r.ics[w].toFixed(0)}</span>`})),
     {k:"tb",l:"Teams buy / sell",c:"n",f:r=>bs(r.tb,r.ts)},{k:"cb",l:"Firms buying",c:"n"},{k:"fb",l:"ETFs buy / sell",c:"n",f:r=>bs(r.fb,r.fs)},
     {k:"net",l:"Net bought, 10D",c:"n",f:r=>`<span class="${cls(r.net)}">${usd(r.net,1)}</span>`},
-    {k:"pat",l:"Pattern",c:"l"},{k:"cl",l:"Confidence",c:"l",f:r=>confTag(r.cl)},
+    {k:"pat",l:"Pattern",c:"l"},
     {k:"elig",l:"Portfolio rules",c:"l",v:r=>r.elig?1:0,f:r=>r.elig?'<span class="pos">Passes</span>':`<span class="dim">${esc((r.why||[])[0]||"")}</span>`}];
   const draw=()=>{const q=(st.q||"").trim().toUpperCase();const rows=R.rows.filter(r=>(!q||r.k.includes(q)||(r.n||"").toUpperCase().includes(q))&&(!st.sec||r.sec==st.sec)&&(!st.el||r.elig));
     table(wrap,cols,rows,"t_rank",{sort:"rank",dir:1,limit:200,expand:r=>teamDetail(r,Dt[r.k])})};
