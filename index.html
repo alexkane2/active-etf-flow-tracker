@@ -229,7 +229,7 @@ function nav(){$("#nav").innerHTML=VIEWS.map(([k,l],i)=>`<button data-v="${k}"${
 const cur=()=>{const h=location.hash.slice(1);return RENDER[h]?h:(RENDER[S.view]?S.view:"rank")};
 async function go(){const v=cur();S.view=v;save();nav();try{await RENDER[v]()}catch(e){$("#main").innerHTML=`<p class="empty">Could not load.</p>`}}
 window.addEventListener("hashchange",go);
-get("summary").then(s=>{const m=s.meta;$("#asof").innerHTML=`<b>${dtw(m.asof)}</b> · <b class="${m.coverage<.85?"warn":""}">${m.fresh}/${m.active}</b> ETFs`}).catch(()=>{$("#asof").textContent=""});
+get("summary").then(s=>{const m=s.meta;const ran=new Date(m.built).toLocaleString("en-US",{timeZone:"America/Chicago",weekday:"short",month:"short",day:"numeric",hour:"numeric",minute:"2-digit"});$("#asof").innerHTML=`Updated <b>${esc(ran)} CT</b> · holdings ${dtw(m.asof)} · <b class="${m.coverage<.85?"warn":""}">${m.fresh}/${m.active}</b> ETFs`}).catch(()=>{$("#asof").textContent=""});
 go();
 </script>
 </body>
