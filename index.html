@@ -84,6 +84,16 @@ a{color:var(--amber)}
 svg text{font:11px var(--mono);fill:var(--muted)}
 .legend{display:flex;gap:12px;flex-wrap:wrap;font:11px var(--mono);color:var(--muted)} .legend span::before{content:"";display:inline-block;width:10px;height:3px;margin-right:5px;vertical-align:middle;background:var(--c)}
 .empty{padding:24px 16px;color:var(--muted);max-width:80ch}
+.schart{display:flex;flex-direction:column;gap:8px;min-width:0}
+.slegend{display:flex;flex-wrap:wrap;gap:6px}
+.schip{display:inline-flex;align-items:center;gap:6px;background:var(--chip);border:1px solid var(--line);border-radius:999px;padding:3px 10px;font:12px var(--body);color:var(--muted)}
+.schip b{font:500 12px var(--mono);color:var(--text)}
+.schip[aria-pressed="true"]{border-color:var(--amber);color:var(--text)}
+.sgraph{display:block;width:100%;height:auto;touch-action:pan-y}
+.stip{position:absolute;pointer-events:none;background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:8px 10px;font-size:12px;min-width:190px;box-shadow:0 6px 20px rgba(0,0,0,.4);z-index:5}
+.stip b{display:block;margin-bottom:4px;font-weight:600}
+.stip div{display:grid;grid-template-columns:16px 1fr auto;gap:6px;align-items:center;line-height:1.6}
+.stip .n{font-family:var(--mono);color:var(--text)}
 @media (max-width:560px){h1{font-size:17px} th,td{padding:6px 8px} td.name{max-width:120px} input[type=search]{width:130px} td.w{min-width:260px}}
 </style>
 </head>
@@ -198,14 +208,84 @@ function mgrDetail(r){
 }
 
 /* ---------- 3. Sector Rotation ---------- */
+/* sector chart: fixed color per sector (8 validated hues; the last three reuse hues 1-3 with a dashed line) */
+const SEC_ORDER=["Information Technology","Health Care","Financials","Industrials","Communication Services","Consumer Discretionary","Energy","Consumer Staples","Materials","Utilities","Real Estate"];
+const SEC_HUES=["#338ced","#e76624","#00a888","#d28e05","#e24d8b","#0aac23","#9887ef","#eb6263"];
+const secStyle=s=>{const i=Math.max(0,SEC_ORDER.indexOf(s));return{c:SEC_HUES[i%8],dash:i>=8}};
+const SEC_SHORT={"Information Technology":"Tech","Communication Services":"Comm. Services","Consumer Discretionary":"Cons. Discretionary","Consumer Staples":"Cons. Staples"};
+const secName=s=>SEC_SHORT[s]||s;
+const pp=v=>v==null||isNaN(v)?"–":(v>0?"+":"")+(v*100).toFixed(2)+"%";
+
 async function vSector(){
   const s=await get("sectors");const [strip,wrap]=layout();const st=S.sec||(S.sec={w:"5"});if(!s.windows[st.w])st.w="5";
-  const r=document.createElement("div");r.className="row";r.appendChild(seg([["1","1 day"],["5","5 days"],["30","30 days"]],st.w,v=>{st.w=v;save();vSector()}));strip.appendChild(r);
+  st.mode=st.mode||"roll";st.rg=st.rg||"ALL";st.on=st.on||[];
+  strip.style.maxHeight="none";strip.style.overflow="visible";
+  const ser=s.series;
+  if(ser&&ser.dates&&ser.dates.length){
+    const box=document.createElement("div");box.className="schart";strip.appendChild(box);
+    const draw=()=>sectorChart(box,ser,st);draw();
+    let t;const ro=new ResizeObserver(()=>{clearTimeout(t);t=setTimeout(draw,120)});ro.observe(box);
+  }
+  const r=document.createElement("div");r.className="row";
+  r.innerHTML=`<span class="dim" style="font-size:12px">Table:</span>`;
+  r.appendChild(seg([["1","1 day"],["5","5 days"],["30","30 days"]],st.w,v=>{st.w=v;save();vSector()}));strip.appendChild(r);
   const rows=s.windows[st.w]||[];const mx=Math.max(1,...rows.map(x=>Math.abs(x.net)));
   table(wrap,[{k:"sector",l:"Sector",c:"k"},{k:"net",l:"Net bought",c:"n",f:x=>`<span class="${cls(x.net)}">${usd(x.net,1)}</span> <span class="bar" style="width:${Math.round(80*Math.abs(x.net)/mx)}px;background:${x.net>=0?"var(--buy)":"var(--sell)"}"></span>`},
     {k:"tb",l:"Teams buy / sell",c:"n",f:x=>bs(x.tb,x.ts)},{k:"bought",l:"Stocks bought / sold",c:"n",f:x=>bs(x.bought,x.sold)},
     {k:"top",l:"Most bought",c:"l",v:false,f:x=>esc(x.top.join(", "))||"–"},{k:"bot",l:"Most sold",c:"l",v:false,f:x=>esc(x.bot.join(", "))||"–"}],rows,"t_sec",{sort:"net"});
 }
+
+function sectorChart(box,ser,st){
+  const D=ser.dates,N=D.length;
+  const secs=Object.keys(ser.sectors).filter(x=>SEC_ORDER.includes(x)).sort((a,b)=>SEC_ORDER.indexOf(a)-SEC_ORDER.indexOf(b));
+  // value per sector per day: net bought over the window / what the ETFs hold in the sector that day
+  const val={};
+  secs.forEach(x=>{const n=ser.sectors[x].net,h=ser.sectors[x].hold;let cum=0;val[x]=n.map((_,i)=>{cum+=n[i];
+    const num=st.mode=="cum"?cum:n.slice(Math.max(0,i-4),i+1).reduce((a,b)=>a+b,0);return h[i]>0?num/h[i]:null})});
+  const last=D[N-1];const back={"1M":21,"3M":63}[st.rg];
+  let i0=0;if(back)i0=Math.max(0,N-back);else if(st.rg=="YTD")i0=Math.max(0,D.findIndex(d=>d>=last.slice(0,4)+"-01-01"));
+  const idx=[...Array(N-i0).keys()].map(i=>i+i0);
+  const on=new Set(st.on.filter(x=>secs.includes(x)));const lit=x=>!on.size||on.has(x);
+  const cur=x=>val[x][N-1];
+  const order=[...secs].sort((a,b)=>(cur(b)??-9)-(cur(a)??-9));
+  const head=`<div class="row" style="justify-content:space-between">
+    <div><b style="font:600 13px var(--display);letter-spacing:.06em;text-transform:uppercase">Which sectors managers are buying</b>
+    <div class="dim" style="font-size:12px">${st.mode=="cum"?"Total net buying since "+dt(D[0]):"Net buying over the last 5 trading days"}, as a share of what the ETFs already hold in that sector. Above 0 = adding.</div></div>
+    <div class="row" id="sc-ctl"></div></div>
+    <div class="slegend">${order.map(x=>{const y=secStyle(x);return`<button class="schip" data-s="${esc(x)}" aria-pressed="${on.has(x)}" style="opacity:${lit(x)?1:.45}"><svg width="18" height="8" aria-hidden="true"><line x1="1" y1="4" x2="17" y2="4" stroke="${y.c}" stroke-width="2.5" stroke-linecap="round"${y.dash?' stroke-dasharray="4 3"':""}/></svg>${esc(secName(x))} <b>${pp(cur(x))}</b></button>`}).join("")}</div>`;
+  const W=Math.max(300,box.clientWidth||600),H=W<560?220:280,L=52,R=12,T=10,B=24;
+  let lo=0,hi=0;secs.forEach(x=>idx.forEach(i=>{const v=val[x][i];if(v!=null){lo=Math.min(lo,v);hi=Math.max(hi,v)}}));
+  const pad=(hi-lo)*.08||.001;lo-=pad;hi+=pad;
+  const step=niceStep((hi-lo)/4);const ticks=[];for(let v=Math.ceil(lo/step)*step;v<=hi+1e-12;v+=step)ticks.push(+v.toFixed(10));
+  const X=i=>idx.length<2?L+(W-L-R)/2:L+(i-i0)*(W-L-R)/(idx.length-1);const Y=v=>T+(hi-v)/(hi-lo)*(H-T-B);
+  const nlab=Math.min(idx.length,W<560?4:7);const xl=[...new Set([...Array(nlab).keys()].map(k=>idx[Math.round(k*(idx.length-1)/Math.max(1,nlab-1))]))];
+  const path=x=>{let d="",pen=false;idx.forEach(i=>{const v=val[x][i];if(v==null){pen=false;return}d+=(pen?"L":"M")+X(i).toFixed(1)+","+Y(v).toFixed(1);pen=true});return d};
+  const drawOrder=[...secs.filter(x=>!lit(x)),...secs.filter(lit)];
+  const svg=`<svg class="sgraph" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="Net buying by sector over time">
+    ${ticks.map(v=>`<line x1="${L}" x2="${W-R}" y1="${Y(v)}" y2="${Y(v)}" stroke="${v==0?"#5b6573":"#232a33"}" stroke-width="1"${v==0?"":' stroke-dasharray="2 4"'}/><text x="${L-8}" y="${Y(v)+4}" text-anchor="end">${(v>0?"+":"")+(v*100).toFixed(step*100<.1?2:1)}%</text>`).join("")}
+    ${xl.map((i,n)=>`<text x="${X(i)}" y="${H-6}" text-anchor="${xl.length>1&&n==0?"start":xl.length>1&&n==xl.length-1?"end":"middle"}">${dt(D[i])}</text>`).join("")}
+    ${drawOrder.map(x=>{const y=secStyle(x),l=lit(x),li=idx[idx.length-1],v=val[x][li];
+      return`<g data-s="${esc(x)}" opacity="${l?1:.15}"><path d="${path(x)}" fill="none" stroke="${y.c}" stroke-width="${on.has(x)?2.5:2}" stroke-linejoin="round" stroke-linecap="round"${y.dash?' stroke-dasharray="6 4"':""}/>${v!=null?`<circle cx="${X(li)}" cy="${Y(v)}" r="4" fill="${y.c}" stroke="var(--ink)" stroke-width="2"/>`:""}</g>`}).join("")}
+    <line id="sc-x" y1="${T}" y2="${H-B}" stroke="#8d97a5" stroke-width="1" visibility="hidden"/>
+    <rect x="${L}" y="${T}" width="${W-L-R}" height="${H-T-B}" fill="transparent" id="sc-hit"/></svg>`;
+  box.innerHTML=head+`<div style="position:relative">${svg}<div class="stip" id="sc-tip" hidden></div></div>
+    <p class="dim" style="font-size:11px;margin:4px 0 0">Tracking began ${dt(D[0])} ${D[0].slice(0,4)}; the chart fills in as each trading day is added. Tap a sector to focus it.</p>`;
+  const ctl=box.querySelector("#sc-ctl");
+  ctl.appendChild(seg([["roll","5-day"],["cum","Running total"]],st.mode,v=>{st.mode=v;save();sectorChart(box,ser,st)}));
+  ctl.appendChild(seg([["1M","1M"],["3M","3M"],["YTD","YTD"],["ALL","All"]],st.rg,v=>{st.rg=v;save();sectorChart(box,ser,st)}));
+  box.querySelectorAll(".schip").forEach(b=>{b.onclick=()=>{const x=b.dataset.s;const a=new Set(st.on);a.has(x)?a.delete(x):a.add(x);st.on=[...a];save();sectorChart(box,ser,st)};
+    b.onmouseenter=()=>{if(!on.size)box.querySelectorAll("g[data-s]").forEach(g=>g.setAttribute("opacity",g.dataset.s==b.dataset.s?1:.15))};
+    b.onmouseleave=()=>{if(!on.size)box.querySelectorAll("g[data-s]").forEach(g=>g.setAttribute("opacity",1))}});
+  const hit=box.querySelector("#sc-hit"),cx=box.querySelector("#sc-x"),tip=box.querySelector("#sc-tip"),sv=box.querySelector("svg");
+  const move=e=>{const r=sv.getBoundingClientRect();const px=(e.clientX-r.left)*W/r.width;
+    let bi=idx[0];idx.forEach(i=>{if(Math.abs(X(i)-px)<Math.abs(X(bi)-px))bi=i});
+    cx.setAttribute("x1",X(bi));cx.setAttribute("x2",X(bi));cx.setAttribute("visibility","visible");
+    const list=secs.filter(lit).map(x=>[x,val[x][bi]]).filter(a=>a[1]!=null).sort((a,b)=>b[1]-a[1]);
+    tip.innerHTML=`<b>${dtw(D[bi])}</b>`+list.map(([x,v])=>{const y=secStyle(x);return`<div><svg width="14" height="8" aria-hidden="true"><line x1="1" y1="4" x2="13" y2="4" stroke="${y.c}" stroke-width="2.5"${y.dash?' stroke-dasharray="3 2"':""}/></svg><span>${esc(secName(x))}</span><span class="n">${pp(v)}</span></div>`}).join("");
+    tip.hidden=false;const tw=tip.offsetWidth,xpx=X(bi)*r.width/W;tip.style.left=(xpx+12+tw>r.width?xpx-12-tw:xpx+12)+"px";tip.style.top="8px"};
+  hit.onpointermove=move;hit.onpointerdown=move;hit.onpointerleave=()=>{tip.hidden=true;cx.setAttribute("visibility","hidden")};
+}
+function niceStep(x){const p=Math.pow(10,Math.floor(Math.log10(x||1e-4)));const m=x/p;return(m<=1?1:m<=2?2:m<=5?5:10)*p}
 
 /* ---------- 4. Strategy Performance ---------- */
 const COL={C:"#f2a33a",SPY:"#8d97a5"};

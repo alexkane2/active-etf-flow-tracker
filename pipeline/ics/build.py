@@ -272,6 +272,25 @@ def build(D, out):
                                    "bot": [k for v, k in sorted(a["top"])[:3] if v < 0]} for s, a in agg.items()],
                                  key=lambda x: -x["net"])
 
+    # daily series for the sector chart: net dollars bought per sector each trading day, and what the tracked ETFs
+    # held in that sector at that day's close (so sectors of very different size can be compared)
+    sdates = [d for d in U.dates[1:] if d <= E]
+    s_net, s_hold = {}, {}
+    for i, d in enumerate(sdates):
+        for m in by.get(d, []):
+            s = portfolio.sector(U, m["k"])
+            s_net.setdefault(s, [0.0] * len(sdates))[i] += m["usd"]
+        for fid in U.cfg:
+            e = U.at(fid, d)
+            if not e or cal.count_between(e.date, d) > 10:
+                continue
+            for k, v in e.us.items():
+                s = portfolio.sector(U, k)
+                s_hold.setdefault(s, [0.0] * len(sdates))[i] += v[1]
+    sector_series = {"dates": sdates,
+                     "sectors": {s: {"net": [round(x) for x in s_net.get(s, [0.0] * len(sdates))], "hold": [round(x) for x in h]}
+                                 for s, h in s_hold.items() if s not in ("Unclassified", "Other") and max(h) > 0}}
+
     # ---- weekly recommendations and performance ---------------------------------------------------------
     wdir = D + "/weekly"
     weekly = [load(os.path.join(wdir, x), {}) for x in sorted(os.listdir(wdir))] if os.path.isdir(wdir) else []
@@ -360,7 +379,7 @@ def build(D, out):
     save(out + "/rankings.json", {"meta": meta, "rows": rows})
     save(out + "/detail.json", detail)
     save(out + "/managers.json", {"meta": meta, "rows": managers})
-    save(out + "/sectors.json", {"meta": meta, "windows": sectors})
+    save(out + "/sectors.json", {"meta": meta, "windows": sectors, "series": sector_series})
     perf_out = {"meta": meta, "labels": {"C": "Top 10 by score", "SPY": "S&P 500 (SPY)"}, "stats": stats,
                 "series": {sid: (s["values"] if s else []) for sid, s in sims.items()},
                 "logs": {sid: (s["log"] if s else []) for sid, s in sims.items()},
