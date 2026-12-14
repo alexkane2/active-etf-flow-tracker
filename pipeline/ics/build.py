@@ -170,6 +170,7 @@ def ensure_weeks(D, cfg, teams, U_now):
 SECTOR_ETFS = {"XLK": "Information Technology", "XLV": "Health Care", "XLF": "Financials", "XLI": "Industrials",
                "XLC": "Communication Services", "XLY": "Consumer Discretionary", "XLE": "Energy", "XLP": "Consumer Staples",
                "XLB": "Materials", "XLU": "Utilities", "XLRE": "Real Estate"}
+KEEP_SERIES = 300
 SPLITS = (2, 3, 4, 5, 10, 1 / 2, 1 / 3, 1 / 4, 1 / 5, 1 / 10)
 
 
@@ -190,15 +191,14 @@ def sector_etf_flows(D):
     dates = sorted(set().union(*[set(h) for h in raw.values()]))
     if len(dates) < 2:
         return None
-    last = dates[-1]
-    start = next(i for i, d in enumerate(dates) if d >= last[:4] + "-01-01") if dates[0] < last[:4] + "-01-01" else 1
+    start = max(1, len(dates) - KEEP_SERIES)            # about 14 months: enough for year to date in any month
     out = {"dates": dates[start:], "source": "State Street Select Sector SPDR ETFs, daily shares outstanding and NAV",
            "sectors": {}}
     for t, sname in SECTOR_ETFS.items():
         h = raw.get(t)
         if not h:
             continue
-        flows, prev = [], None
+        flows, aum, prev = [], [], None
         for d in dates:
             if d in h and prev is not None:
                 flows.append(etf_flow(h[prev], h[d]))
@@ -206,11 +206,8 @@ def sector_etf_flows(D):
                 flows.append(0.0)
             if d in h:
                 prev = d
-        base = [d for d in dates[:start] if d in h]
-        aum0 = h[base[-1]][2] if base else h[min(h)][2]
-        aum = h[max(h)][2]
-        out["sectors"][sname] = {"etf": t, "flow": [round(x) for x in flows[start:]], "aum0": round(aum0), "aum": round(aum),
-                                 "win": {str(n): round(sum(flows[-n:])) for n in (1, 5, 30)}, "ytd": round(sum(flows[start:]))}
+            aum.append(h[prev][2] if prev else 0.0)        # net assets at that day's close (carried over a missing day)
+        out["sectors"][sname] = {"etf": t, "flow": [round(x) for x in flows[start:]], "aum": [round(x) for x in aum[start - 1:]]}
     return out
 
 
@@ -298,8 +295,8 @@ def build(D, out):
 
     # ---- sector rotation --------------------------------------------------------------------------------------------
     sectors = {}
-    for n in (1, 5, 30):
-        Wn = W[n] if n in W else score.window_scores(U, by, E, n, qmap, raw=True)
+    sec_windows = {"1": 1, "5": 5, "21": 21, "63": 63, "ytd": max(1, cal.count_between("%d-12-31" % (int(E[:4]) - 1), E))}
+    for key, n in sec_windows.items():
         Wr = score.window_scores(U, by, E, n, qmap, raw=True) if n != 5 else W[5]
         agg = {}
         for k, r in Wr.items():
@@ -314,7 +311,7 @@ def build(D, out):
             elif r["net"] < 0:
                 a["sold"] += 1
             a["top"].append((r["net"], k))
-        sectors[str(n)] = sorted([{"sector": s, "net": round(a["net"]), "qnet": round(a["qnet"]), "bought": a["bought"],
+        sectors[key] = sorted([{"sector": s, "net": round(a["net"]), "qnet": round(a["qnet"]), "bought": a["bought"],
                                    "sold": a["sold"], "tb": len(a["tb"]), "ts": len(a["ts"]),
                                    "top": [k for v, k in sorted(a["top"], reverse=True)[:3] if v > 0],
                                    "bot": [k for v, k in sorted(a["top"])[:3] if v < 0]} for s, a in agg.items()],
