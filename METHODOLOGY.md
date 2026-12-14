@@ -157,6 +157,16 @@ on this (1 minute on Tuesday mornings) and carries the rest to the next run; fai
 Limits: it does not look at debt, cash flow or earnings quality, and consensus estimates can be wrong or stale. A low
 P/E can mean the market expects trouble. It is a quick screen, not a buy signal.
 
+## 7c. Sector ETF flows (`pipeline/sectorflows.py`, `ics/build.py`)
+
+The Sector Rotation chart and the flow columns of its table come from a public source, not from the tracked
+managers: State Street's daily history for the 11 Select Sector SPDR ETFs (XLK, XLV, XLF, XLI, XLC, XLY, XLE, XLP,
+XLB, XLU, XLRE), the largest sector funds. Each file gives every trading day's NAV, shares outstanding and net
+assets. A day's flow = (shares outstanding today − yesterday) × today's NAV; share splits are detected from the NAV
+and not counted as flows. The chart shows the year-to-date total flow for each fund as a share of its net assets on
+the last trading day of the previous year. These are flows into one family of sector funds, a common public gauge of
+sector demand, not all money moving into a sector. The "Tracked managers" column still comes from the 96 active ETFs.
+
 ## 8. Manager Quality (`ics/quality.py`)
 
 `Q = 0.30 × H + 0.20 × C + 0.50 × P`, each between −1 and +1.
@@ -251,6 +261,8 @@ python3 -m unittest discover -s tests     # tests only
 
 ## 14. Version history
 
+* **Sector ETF flows (Dec 14, 2026).** The Sector Rotation chart now shows year-to-date flows into the 11 Select
+  Sector SPDR ETFs (section 7c), with 1, 5 and 30 day flows in the table beside the tracked managers' net buying.
 * **Value Score (Dec 14, 2026).** New Value column in Stock Rankings (section 7b). Display only; the Conviction Score
   and the strategy are unchanged.
 * **ICS-2.0 (Dec 14, 2026).** The score was simplified at the owner's request to three parts: managers buying minus

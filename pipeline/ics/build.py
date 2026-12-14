@@ -166,6 +166,54 @@ def ensure_weeks(D, cfg, teams, U_now):
     return made
 
 
+# ---- sector ETF flows (State Street Select Sector SPDRs, see pipeline/sectorflows.py) -----------------------------
+SECTOR_ETFS = {"XLK": "Information Technology", "XLV": "Health Care", "XLF": "Financials", "XLI": "Industrials",
+               "XLC": "Communication Services", "XLY": "Consumer Discretionary", "XLE": "Energy", "XLP": "Consumer Staples",
+               "XLB": "Materials", "XLU": "Utilities", "XLRE": "Real Estate"}
+SPLITS = (2, 3, 4, 5, 10, 1 / 2, 1 / 3, 1 / 4, 1 / 5, 1 / 10)
+
+
+def etf_flow(a, b):
+    """Flow on day b: change in shares outstanding x NAV, with the previous count adjusted for a split."""
+    k = 1.0
+    r = a[0] / b[0] if b[0] else 1.0
+    if not 0.8 <= r <= 1.25:
+        k = min(SPLITS, key=lambda x: abs(x - r))
+    return (b[1] - a[1] * k) * b[0]
+
+
+def sector_etf_flows(D):
+    """Year-to-date daily flows per sector ETF, plus 1, 5 and 30 trading day totals. None if there is no data."""
+    raw = load(D + "/sector_flows.json", {})
+    if not raw:
+        return None
+    dates = sorted(set().union(*[set(h) for h in raw.values()]))
+    if len(dates) < 2:
+        return None
+    last = dates[-1]
+    start = next(i for i, d in enumerate(dates) if d >= last[:4] + "-01-01") if dates[0] < last[:4] + "-01-01" else 1
+    out = {"dates": dates[start:], "source": "State Street Select Sector SPDR ETFs, daily shares outstanding and NAV",
+           "sectors": {}}
+    for t, sname in SECTOR_ETFS.items():
+        h = raw.get(t)
+        if not h:
+            continue
+        flows, prev = [], None
+        for d in dates:
+            if d in h and prev is not None:
+                flows.append(etf_flow(h[prev], h[d]))
+            else:
+                flows.append(0.0)
+            if d in h:
+                prev = d
+        base = [d for d in dates[:start] if d in h]
+        aum0 = h[base[-1]][2] if base else h[min(h)][2]
+        aum = h[max(h)][2]
+        out["sectors"][sname] = {"etf": t, "flow": [round(x) for x in flows[start:]], "aum0": round(aum0), "aum": round(aum),
+                                 "win": {str(n): round(sum(flows[-n:])) for n in (1, 5, 30)}, "ytd": round(sum(flows[start:]))}
+    return out
+
+
 # ---- main build --------------------------------------------------------------------------------------------------
 def build(D, out):
     cfg, teams = cfg_teams()
@@ -291,6 +339,8 @@ def build(D, out):
                      "sectors": {s: {"net": [round(x) for x in s_net.get(s, [0.0] * len(sdates))], "hold": [round(x) for x in h]}
                                  for s, h in s_hold.items() if s not in ("Unclassified", "Other") and max(h) > 0}}
 
+    etf_flows = sector_etf_flows(D)
+
     # ---- weekly recommendations and performance ---------------------------------------------------------
     wdir = D + "/weekly"
     weekly = [load(os.path.join(wdir, x), {}) for x in sorted(os.listdir(wdir))] if os.path.isdir(wdir) else []
@@ -379,7 +429,7 @@ def build(D, out):
     save(out + "/rankings.json", {"meta": meta, "rows": rows})
     save(out + "/detail.json", detail)
     save(out + "/managers.json", {"meta": meta, "rows": managers})
-    save(out + "/sectors.json", {"meta": meta, "windows": sectors, "series": sector_series})
+    save(out + "/sectors.json", {"meta": meta, "windows": sectors, "series": sector_series, "etf": etf_flows})
     perf_out = {"meta": meta, "labels": {"C": "Top 10 by score", "SPY": "S&P 500 (SPY)"}, "stats": stats,
                 "series": {sid: (s["values"] if s else []) for sid, s in sims.items()},
                 "logs": {sid: (s["log"] if s else []) for sid, s in sims.items()},
