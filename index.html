@@ -200,7 +200,7 @@ function mgrDetail(r){
 /* ---------- 3. Sector Rotation ---------- */
 async function vSector(){
   const s=await get("sectors");const [strip,wrap]=layout();const st=S.sec||(S.sec={w:"5"});if(!s.windows[st.w])st.w="5";
-  const r=document.createElement("div");r.className="row";r.appendChild(seg([["5","5 days"],["30","30 days"]],st.w,v=>{st.w=v;save();vSector()}));strip.appendChild(r);
+  const r=document.createElement("div");r.className="row";r.appendChild(seg([["1","1 day"],["5","5 days"],["30","30 days"]],st.w,v=>{st.w=v;save();vSector()}));strip.appendChild(r);
   const rows=s.windows[st.w]||[];const mx=Math.max(1,...rows.map(x=>Math.abs(x.net)));
   table(wrap,[{k:"sector",l:"Sector",c:"k"},{k:"net",l:"Net bought",c:"n",f:x=>`<span class="${cls(x.net)}">${usd(x.net,1)}</span> <span class="bar" style="width:${Math.round(80*Math.abs(x.net)/mx)}px;background:${x.net>=0?"var(--buy)":"var(--sell)"}"></span>`},
     {k:"tb",l:"Teams buy / sell",c:"n",f:x=>bs(x.tb,x.ts)},{k:"bought",l:"Stocks bought / sold",c:"n",f:x=>bs(x.bought,x.sold)},

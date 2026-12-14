@@ -250,7 +250,7 @@ def build(D, out):
 
     # ---- sector rotation --------------------------------------------------------------------------------------------
     sectors = {}
-    for n in (5, 30):
+    for n in (1, 5, 30):
         Wn = W[n] if n in W else score.window_scores(U, by, E, n, qmap, raw=True)
         Wr = score.window_scores(U, by, E, n, qmap, raw=True) if n != 5 else W[5]
         agg = {}
