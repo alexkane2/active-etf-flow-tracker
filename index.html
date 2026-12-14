@@ -150,9 +150,6 @@ async function vRank(){
   const hd=R.meta.history_days;
   const r1=document.createElement("div");r1.className="row";
   r1.innerHTML=`<input type="search" id="rq" placeholder="Ticker or name" aria-label="Search" value="${esc(st.q||"")}">`;
-  const sel=document.createElement("select");sel.setAttribute("aria-label","Sector");const secs=[...new Set(R.rows.map(r=>r.sec))].sort();
-  sel.innerHTML=`<option value="">All sectors</option>`+secs.map(s=>`<option${s==st.sec?" selected":""}>${esc(s)}</option>`).join("");r1.appendChild(sel);
-  const el=document.createElement("button");el.className="chip";el.setAttribute("aria-pressed",!!st.el);el.textContent="Eligible only";r1.appendChild(el);
   strip.appendChild(r1);
   const W=["1","5","20","30","60"];
   const cols=[{k:"rank",l:"#",c:"n",v:r=>r.rank},{k:"k",l:"Ticker",c:"k"},{k:"n",l:"Company",c:"l name"},
@@ -163,9 +160,9 @@ async function vRank(){
     {k:"tb",l:"Teams buy / sell",c:"n",f:r=>bs(r.tb,r.ts)},{k:"cb",l:"Firms buying",c:"n"},{k:"fb",l:"ETFs buy / sell",c:"n",f:r=>bs(r.fb,r.fs)},
     {k:"net",l:"Net bought, 5D",c:"n",f:r=>`<span class="${cls(r.net)}">${usd(r.net,1)}</span>`},
     {k:"pat",l:"Pattern",c:"l"}];
-  const draw=()=>{const q=(st.q||"").trim().toUpperCase();const rows=R.rows.filter(r=>(!q||r.k.includes(q)||(r.n||"").toUpperCase().includes(q))&&(!st.sec||r.sec==st.sec)&&(!st.el||r.elig));
+  const draw=()=>{const q=(st.q||"").trim().toUpperCase();const rows=R.rows.filter(r=>(!q||r.k.includes(q)||(r.n||"").toUpperCase().includes(q)));
     table(wrap,cols,rows,"t_rank",{sort:"rank",dir:1,limit:200,expand:r=>valDetail(r)+teamDetail(r,Dt[r.k])})};
-  $("#rq").oninput=e=>{st.q=e.target.value;save();draw()};sel.onchange=()=>{st.sec=sel.value;save();draw()};el.onclick=()=>{st.el=!st.el;el.setAttribute("aria-pressed",st.el);save();draw()};
+  $("#rq").oninput=e=>{st.q=e.target.value;save();draw()};
   draw();
 }
 function valCell(r){if(r.vs==null)return'<span class="dim" title="No earnings estimates">–</span>';const c=r.vs>=70?"pos":r.vs<40?"neg":"";return`<span class="${c}" title="${esc(r.vl)}">${r.vs.toFixed(0)}</span>`}
