@@ -1,0 +1,58 @@
+{
+  "_about": "Value Score settings (ics/value.py). Every number here is a starting hypothesis to be checked against forward returns; change them here, not in code. 'points' are [input, score] pairs: the score is a straight line between them and flat beyond the ends. Inputs are fractions (0.05 = 5%) unless the name says otherwise.",
+  "version": "VS-2.0",
+  "categories": {
+    "under":    {"label": "Fundamental undervaluation", "weight": 0.30},
+    "bottom":   {"label": "Bottom proximity",           "weight": 0.20},
+    "momentum": {"label": "Recovery momentum",          "weight": 0.20},
+    "quality":  {"label": "Financial quality",          "weight": 0.15},
+    "earnings": {"label": "Earnings recovery",          "weight": 0.15}
+  },
+  "metrics": {
+    "fpe":       {"cat": "under", "weight": 0.15, "label": "Forward P/E", "points": [[8, 100], [15, 70], [25, 35], [40, 0]]},
+    "fpe_ind":   {"cat": "under", "weight": 0.25, "label": "Forward P/E vs industry median (ratio)", "points": [[0.6, 100], [0.85, 70], [1.0, 50], [1.25, 25], [1.6, 0]]},
+    "pe_hist":   {"cat": "under", "weight": 0.20, "label": "Trailing P/E vs its own ~3-year median (ratio)", "points": [[0.6, 100], [0.8, 75], [1.0, 50], [1.25, 20], [1.5, 0]]},
+    "fcfy":      {"cat": "under", "weight": 0.20, "label": "Free cash flow yield", "points": [[-0.02, 0], [0, 15], [0.03, 45], [0.06, 75], [0.10, 100]]},
+    "ev_ind":    {"cat": "under", "weight": 0.20, "label": "EV/EBITDA vs industry median (ratio)", "points": [[0.6, 100], [1.0, 50], [1.6, 0]]},
+    "pb_ind":    {"cat": "under", "weight": 0.40, "label": "Price/book vs industry median (ratio), financials only", "points": [[0.6, 100], [1.0, 50], [1.6, 0]]},
+
+    "dd":        {"cat": "bottom", "weight": 0.5, "label": "Below 52-week high", "points": [[0.05, 0], [0.15, 50], [0.30, 90], [0.45, 100]]},
+    "up":        {"cat": "bottom", "weight": 0.5, "label": "Above 52-week low", "points": [[0, 40], [0.05, 100], [0.20, 100], [0.35, 40], [0.60, 0]]},
+
+    "r5":        {"cat": "momentum", "weight": 0.10, "label": "5-day change", "points": [[-0.05, 0], [0, 40], [0.02, 100], [0.08, 100], [0.20, 30]]},
+    "r21":       {"cat": "momentum", "weight": 0.15, "label": "1-month (21 trading days) change", "points": [[-0.10, 0], [0, 40], [0.03, 100], [0.15, 100], [0.35, 20]]},
+    "ma20":      {"cat": "momentum", "weight": 0.15, "label": "Price vs 20-day average", "points": [[-0.05, 0], [0, 60], [0.01, 100], [0.06, 100], [0.15, 40]]},
+    "ma50":      {"cat": "momentum", "weight": 0.15, "label": "Price vs 50-day average", "points": [[-0.10, 0], [-0.02, 40], [0, 80], [0.02, 100], [0.08, 100], [0.20, 40]]},
+    "slope20":   {"cat": "momentum", "weight": 0.15, "label": "20-day average vs 5 days ago", "points": [[-0.02, 0], [0, 50], [0.01, 100]]},
+    "hl":        {"cat": "momentum", "weight": 0.15, "label": "Lowest close of last 10 days vs lowest of the 20 before", "points": [[-0.03, 0], [0, 40], [0.02, 100]]},
+    "rs":        {"cat": "momentum", "weight": 0.15, "label": "1-month change minus S&P 500 (SPY)", "points": [[-0.10, 0], [0, 50], [0.08, 100]]},
+
+    "npm":       {"cat": "quality", "weight": 0.15, "label": "Net margin, last 4 quarters", "points": [[-0.10, 0], [0, 30], [0.05, 60], [0.10, 85], [0.20, 100]]},
+    "fcfm":      {"cat": "quality", "weight": 0.20, "label": "Free cash flow margin, last 4 quarters", "points": [[-0.05, 0], [0, 40], [0.05, 70], [0.12, 100]]},
+    "lev":       {"cat": "quality", "weight": 0.20, "label": "Net debt / EBITDA (x)", "points": [[0, 100], [1, 85], [2, 70], [3, 50], [4, 25], [5, 0]]},
+    "cov":       {"cat": "quality", "weight": 0.15, "label": "Interest coverage, EBIT / interest (x)", "points": [[1, 0], [1.5, 20], [4, 60], [10, 100]]},
+    "roic":      {"cat": "quality", "weight": 0.15, "label": "Return on invested capital", "points": [[0, 0], [0.05, 40], [0.10, 70], [0.15, 100]]},
+    "opm_ind":   {"cat": "quality", "weight": 0.15, "label": "Operating margin vs industry median (ratio)", "points": [[0, 0], [0.5, 30], [1.0, 60], [1.5, 100]]},
+    "roe":       {"cat": "quality", "weight": 0.50, "label": "Return on equity, financials only", "points": [[0, 0], [0.08, 50], [0.12, 75], [0.15, 100]]},
+    "profq":     {"cat": "quality", "weight": 0.50, "label": "Profitable quarters of the last 4, financials only", "points": [[0, 0], [4, 100]]},
+
+    "rev30":     {"cat": "earnings", "weight": 0.15, "label": "Analyst EPS revisions, last 4 weeks (net up per estimate)", "points": [[-0.3, 0], [0, 50], [0.3, 100]]},
+    "rev90":     {"cat": "earnings", "weight": 0.15, "label": "Change in consensus EPS, last 90 days", "points": [[-0.05, 0], [0, 50], [0.05, 100]]},
+    "epsg":      {"cat": "earnings", "weight": 0.20, "label": "Expected EPS growth, next fiscal year vs this one", "points": [[-0.10, 0], [0, 30], [0.10, 65], [0.25, 100]]},
+    "revg":      {"cat": "earnings", "weight": 0.15, "label": "Revenue growth, last 4 quarters vs prior 4 (actual)", "points": [[-0.10, 0], [0, 40], [0.15, 100]]},
+    "sur":       {"cat": "earnings", "weight": 0.15, "label": "Average earnings surprise, last 4 quarters", "points": [[-0.10, 0], [0, 50], [0.10, 100]]},
+    "opm_trend": {"cat": "earnings", "weight": 0.20, "label": "Operating margin change vs a year earlier (points)", "points": [[-0.03, 0], [0, 50], [0.03, 100]]}
+  },
+  "financials_skip": ["fcfy", "ev_ind", "npm", "fcfm", "lev", "cov", "roic", "opm_ind", "opm_trend"],
+  "nonfinancials_skip": ["pb_ind", "roe", "profq"],
+  "reit_skip": ["pe_hist"],
+  "peer_min": 8,
+  "tax_rate": 0.21,
+  "min_price_days": 200,
+  "min_coverage": 0.5,
+  "partial_coverage": 0.75,
+  "distress_caps": [[30, 54], [45, 69]],
+  "no_quality_cap": 69,
+  "partial_cap": 84,
+  "labels": [[85, "Exceptional Value"], [70, "Strong Value"], [55, "Moderate Value"], [40, "Limited Value"], [0, "Poor Value"]]
+}

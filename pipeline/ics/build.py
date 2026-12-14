@@ -275,9 +275,12 @@ def build(D, out):
             "elig": not ctx_elig[k][0], "why": ctx_elig[k][0], "favor": fav.get(k),
         })
     try:                                                    # Value Score (display only, never affects the ranking)
-        V = value.load_and_score(D, [r["k"] for r in rows], lambda k: portfolio.sector(U, k))
+        V = value.load_and_score(D, [r["k"] for r in rows], lambda k: portfolio.sector(U, k),
+                                 lambda k: U.sec.get(k, {}).get("i") or "", lambda k: (U.us.get(k) or [0])[0])
         for r in rows:
             r.update(V.get(r["k"], {}))
+        save("%s/value_scores/%s.json" % (D, E), {"date": E, "version": value.CFG["version"], "built": now_iso(),
+             "s": {k: [v["vs"], *[v["vc"][c]["s"] for c in value.CFG["categories"]], v["vcov"]] for k, v in V.items()}})
     except Exception as e:
         print("value score skipped: %s" % str(e)[:80])
     rows.sort(key=lambda r: (-r["comp"], -r["net"], r["k"]))
@@ -422,7 +425,9 @@ def build(D, out):
     meta = {"method": METHOD_VERSION, "built": now_iso(), "asof": E, "latest_file": U.dates[-1], "coverage": round(cov, 3),
             "fresh": nf, "active": na, "funds": len(U.cfg), "teams": len(U.teams), "history_days": len(U.dates),
             "first_date": U.dates[0], "windows": list(score.WINDOWS), "weeks_made": made, "live_from": live_from,
-            "weights": score.WEIGHTS, "composite": score.COMPOSITE}
+            "weights": score.WEIGHTS, "composite": score.COMPOSITE,
+            "value_cfg": {"version": value.CFG["version"], "categories": value.CFG["categories"],
+                          "metrics": {m: {"cat": v["cat"], "label": v["label"], "weight": v["weight"]} for m, v in value.CFG["metrics"].items()}}}
     save(out + "/rankings.json", {"meta": meta, "rows": rows})
     save(out + "/detail.json", detail)
     save(out + "/managers.json", {"meta": meta, "rows": managers})

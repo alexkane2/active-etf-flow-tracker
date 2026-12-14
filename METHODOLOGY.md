@@ -130,30 +130,53 @@ The size scale (0.5%) comes from the distribution of team trade sizes (90th perc
 Persistence, existing conviction and entries / exits (45% of the score before ICS-2.0) are still calculated and saved for reference, and the Pattern column still uses persistence, but
 they no longer affect the score.
 
-## 7b. Value Score (`ics/value.py`, data from `pipeline/valuedata.py`)
+## 7b. Value Score VS-2.0 (`ics/value.py`, settings in `pipeline/value_config.json`, data from `pipeline/valuedata.py`)
 
-A separate 0 to 100 score on each row of Stock Rankings that asks: is this a good time to buy this stock? Each part
-looks only at the stock's own numbers on a fixed scale, so a stock's score does not depend on what other stocks do.
-It does **not** change the Conviction Score, the ranking or the tracked strategy.
+Goal: find high-quality, undervalued companies at the earliest credible stage of a recovery, not simply the cheapest or
+most beaten-down stocks. The score is independent of ETF buying, conviction and manager activity, and it does not change
+the Stock Rankings order or the tracked strategy.
 
-| Part | Weight | Measure | Scale |
-|---|---|---|---|
-| Price vs earnings | 50% | Forward P/E: price ÷ the next 4 quarters' consensus earnings per share | 10x or less = 100, 25x = 50, 40x or more = 0; no expected profit = 0 |
-| 52-week range | 25% | Where the price sits between its own 52-week low and high | At the low = 100, at the high = 0 |
-| Recent run-up | 25% | Its own price change over the last 21 trading days | Down 20% or more = 100, flat = 50, up 20% or more = 0 |
+| Category | Weight | Metrics (sub-weights in the settings file) |
+|---|---|---|
+| Fundamental undervaluation | 30% | Forward P/E; forward P/E vs industry median; trailing P/E vs its own ~3-year median; free cash flow yield; EV/EBITDA vs industry median. Financials: price/book vs industry replaces FCF yield and EV/EBITDA. REITs: no own-history P/E (GAAP earnings understate REIT cash earnings). |
+| Bottom proximity | 20% | Drop from the 52-week high and distance above the 52-week low, combined as a geometric mean so both are required: a real sell-off **and** still near the low. The sweet spot is 5% to 20% above the low; a stock sitting at its low scores less. |
+| Recovery momentum | 20% | 5-day and 1-month change, price vs the 20- and 50-day averages, the 20-day average's slope over 5 days, higher lows (lowest close of the last 10 days vs the 20 before), and 1-month change vs SPY. Modest gains score best; falling stocks and very large rebounds score less. |
+| Financial quality | 15% | Net margin, free cash flow margin, net debt/EBITDA, interest coverage, return on invested capital, operating margin vs industry. Financials: return on equity and profitable quarters. |
+| Earnings recovery | 15% | Analyst EPS revisions over 4 weeks, change in our own record of the consensus over 90 days, expected EPS growth next fiscal year, actual revenue growth (last 4 quarters vs the prior 4), average earnings surprise, operating margin change vs a year earlier. |
 
-The Value Score is the weighted average of the parts the stock has (a stock with under a month of prices is scored on
-the other two). Where analysts publish no estimates (mostly foreign ADRs), the last 4 reported quarters are used for
-the P/E. No earnings data means no Value Score. The sector median P/E is shown beside the stock's P/E for context
-only. Labels: 70 and up **Good value**, 40 to 70 **Fair**, under 40 **Expensive**.
+Every metric maps its raw value to 0 to 100 along straight lines between fixed points listed in the settings file.
+Industry medians use the Nasdaq industry when it has at least 8 scored peers, otherwise the sector, otherwise all
+scored stocks. Losses, negative EBITDA and negative equity are real data and score 0, never neutral.
 
-Data: Nasdaq earnings estimates (refreshed weekly per stock) and one year of daily closes (backfilled once from
-Nasdaq, then extended daily from the closing prices the main fetch already saves). Each run spends at most 3 minutes
-on this (1 minute on Tuesday mornings) and carries the rest to the next run; failures never stop the update.
+**Missing data.** A category is scored only from the metrics that have data; the share of weight with data is its
+coverage, and the overall coverage is the weighted average. Below 50% overall coverage the stock gets no score
+("Insufficient data"); below 75% it is marked partial (*). Nothing is filled in with a neutral value.
 
-Limits: it does not look at debt, cash flow or earnings quality, and consensus estimates can be wrong or stale. A
-fixed P/E scale favors slower-growing companies, and a low P/E can mean the market expects trouble. It is a quick
-screen, not a buy signal.
+**Guards.** Financial quality under 30 caps the final score at 54 (Limited Value); under 45 caps it at 69. A stock with
+no financial statements (mostly foreign ADRs and recent listings) is capped at 69, since its health cannot be checked.
+A stock with partial data (under 75% coverage) is capped at 84, so it cannot be rated Exceptional.
+
+Labels: 85 to 100 Exceptional Value, 70 to 84 Strong Value, 55 to 69 Moderate Value, 40 to 54 Limited Value, under 40
+Poor Value. Each row in Stock Rankings opens a breakdown of the five categories and every metric with its reading.
+
+**Data** (all from Nasdaq's public quote pages; refreshed within a time limit each run):
+
+| Data | Refresh | Used for |
+|---|---|---|
+| Daily closes, about 300 trading days (split-adjusted, not dividend-adjusted) | daily | 52-week range, momentum |
+| SPY closes | daily | relative strength |
+| Last 4 quarters and last 4 fiscal years of income statement, balance sheet and cash flow | weekly | FCF, EV/EBITDA, margins, leverage, coverage, ROIC, ROE, margin trend |
+| Consensus EPS by quarter and fiscal year, 4-week revision counts, last 4 earnings surprises | weekly | forward P/E, revisions, growth, surprises |
+| Reported quarterly EPS and revenue for about 3 fiscal years, quarter-end closes | every 2 weeks | own P/E history, revenue growth |
+
+**Not available, so not calculated:** a five-year valuation history (SEC EDGAR has it but requires a contact email in
+every request; the own-history P/E uses about 3 years instead), forward revenue estimates (actual revenue growth is
+used and labelled as such), EPS revisions over 90 days until our own weekly record of the consensus reaches 90 days
+(from Dec 14, 2026; it counts as missing data until then), and REIT FFO history.
+
+**Validation.** Weights and thresholds are hypotheses. Each day's scores are saved to `state/value_scores/D.json` so
+they can be checked against 30, 90, 180 and 365 day forward returns once enough history exists; they should change
+only after that evidence, with a new version number.
 
 ## 7c. Sector ETF flows (`pipeline/sectorflows.py`, `ics/build.py`)
 
@@ -261,6 +284,8 @@ python3 -m unittest discover -s tests     # tests only
 
 * **Sector ETF flows (Dec 14, 2026).** The Sector Rotation chart now shows year-to-date flows into the 11 Select
   Sector SPDR ETFs (section 7c), with 1, 5 and 30 day flows in the table beside the tracked managers' net buying.
+* **Value Score VS-2.0 (Dec 14, 2026).** Rebuilt as five categories (undervaluation, bottom proximity, recovery
+  momentum, financial quality, earnings recovery) with data coverage, a distress cap and a full breakdown (section 7b).
 * **Value Score on fixed scales (Dec 14, 2026).** Each part now uses only the stock's own numbers on a fixed scale
   (P/E 10x to 40x, position in its own 52-week range, its own 1-month move) instead of ranking against other stocks.
 * **Value Score (Dec 14, 2026).** New Value column in Stock Rankings (section 7b). Display only; the Conviction Score

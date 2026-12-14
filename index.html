@@ -94,6 +94,8 @@ svg text{font:11px var(--mono);fill:var(--muted)}
 .stip b{display:block;margin-bottom:4px;font-weight:600}
 .stip div{display:grid;grid-template-columns:16px 1fr auto;gap:6px;align-items:center;line-height:1.6}
 .stip .n{font-family:var(--mono);color:var(--text)}
+.vdet summary{cursor:pointer;color:var(--amber);font-size:12px;margin:4px 0}
+sup.dim{font-size:9px;margin-left:1px}
 @media (max-width:560px){h1{font-size:17px} th,td{padding:6px 8px} td.name{max-width:120px} input[type=search]{width:130px} td.w{min-width:260px}}
 </style>
 </head>
@@ -146,7 +148,7 @@ const mini=(head,rows)=>`<div class="mini-wrap"><table class="mini"><thead><tr>$
 
 /* ---------- 1. Stock Rankings ---------- */
 async function vRank(){
-  const [R,Dt]=await Promise.all([get("rankings"),get("detail")]);const [strip,wrap]=layout();const st=S.rk||(S.rk={});
+  const [R,Dt]=await Promise.all([get("rankings"),get("detail")]);VCFG=R.meta.value_cfg||null;const [strip,wrap]=layout();const st=S.rk||(S.rk={});
   const hd=R.meta.history_days;
   const r1=document.createElement("div");r1.className="row";
   r1.innerHTML=`<input type="search" id="rq" placeholder="Ticker or name" aria-label="Search" value="${esc(st.q||"")}">`;
@@ -155,7 +157,7 @@ async function vRank(){
   const cols=[{k:"rank",l:"#",c:"n",v:r=>r.rank},{k:"k",l:"Ticker",c:"k"},{k:"n",l:"Company",c:"l name"},
     {k:"comp",l:"Score",c:"n",f:r=>scoreBar(r.comp)},
     ...W.map(w=>({k:"i"+w,l:w+"D"+(+w>hd?"*":""),c:"n",t:+w>hd?`Only ${hd} days of history so far`:`Score over the last ${w} trading days`,v:r=>r.ics[w],f:r=>r.ics[w]==null?'<span class="dim">50</span>':`<span class="${+w>hd?"inc":cls(r.ics[w]-50)}">${r.ics[w].toFixed(0)}</span>`})),
-    {k:"vs",l:"Value Score",c:"n",t:"Value Score 0 to 100: is this a good time to buy this stock? Looks only at the stock itself: 50% price vs expected earnings, 25% where it sits in its own 52-week range, 25% its own move over the last month. 70+ good value, under 40 expensive.",v:r=>r.vs,f:valCell},
+    {k:"vs",l:"Value Score",c:"n",t:"Value Score 0 to 100: a quality, undervalued company in the early stage of a recovery. 30% undervaluation, 20% bottom proximity, 20% recovery momentum, 15% financial quality, 15% earnings recovery. 85+ exceptional, 70+ strong, 55+ moderate, 40+ limited. * = partial data or capped for weak finances.",v:r=>r.vs,f:valCell},
     {k:"sec",l:"Sector",c:"l"},{k:"mc",l:"Size",c:"l",f:r=>`<span title="${usd(r.mc)}">${cap(r.mc)}</span>`},
     {k:"tb",l:"Teams buy / sell",c:"n",f:r=>bs(r.tb,r.ts)},{k:"cb",l:"Firms buying",c:"n"},{k:"fb",l:"ETFs buy / sell",c:"n",f:r=>bs(r.fb,r.fs)},
     {k:"net",l:"Net bought, 5D",c:"n",f:r=>`<span class="${cls(r.net)}">${usd(r.net,1)}</span>`},
@@ -165,17 +167,38 @@ async function vRank(){
   $("#rq").oninput=e=>{st.q=e.target.value;save();draw()};
   draw();
 }
-function valCell(r){if(r.vs==null)return'<span class="dim" title="No earnings estimates">–</span>';const c=r.vs>=70?"pos":r.vs<40?"neg":"";return`<span class="${c}" title="${esc(r.vl)}">${r.vs.toFixed(0)}</span>`}
+function valCell(r){if(r.vs==null)return`<span class="dim" title="${esc(r.vl||"No data")}">–</span>`;const c=r.vs>=70?"pos":r.vs<40?"neg":"";return`<span class="${c}" title="${esc(r.vl)}${r.vpartial?" (partial data)":""}">${r.vs.toFixed(0)}${r.vpartial||r.vcap?'<sup class="dim">*</sup>':""}</span>`}
+const VFMT={fpe:(v,r)=>v==null?"loss expected":v.toFixed(1)+"x",
+  fpe_ind:(v,r)=>v==null?"loss expected":v.toFixed(2)+"× industry"+peer(r,"fpe_ind","x"),
+  pe_hist:(v,r)=>v==null||v>=99?"losing money (last 4 quarters)":`${(r.vinfo._pe_ttm||0).toFixed(1)}x vs own median ${(r.vinfo._pe_med||0).toFixed(1)}x`,
+  fcfy:v=>pct(v,1),ev_ind:(v,r)=>v==null?"EBITDA negative":`${(r.vinfo._ev_ebitda||0).toFixed(1)}x`+peer(r,"ev_ind","x"),
+  pb_ind:(v,r)=>v==null?"negative equity":`${(r.vinfo._pb||0).toFixed(2)}x`+peer(r,"pb_ind","x"),
+  dd:v=>pct(v,1)+" below",up:v=>pct(v,1)+" above",r5:v=>pct(v,1,1),r21:v=>pct(v,1,1),ma20:v=>pct(v,1,1),ma50:v=>pct(v,1,1),
+  slope20:v=>pct(v,2,1),hl:v=>pct(v,1,1),rs:v=>pct(v,1,1)+" vs SPY",npm:v=>pct(v,1),fcfm:v=>pct(v,1),
+  lev:v=>v>=99?"EBITDA negative":v<=0?"net cash":v.toFixed(1)+"x",cov:v=>v>=100?"no interest cost":v.toFixed(1)+"x",roic:v=>pct(v,1),
+  opm_ind:(v,r)=>`${pct(r.vinfo._opm,1)} margin`+(r.vinfo.peers&&r.vinfo.peers.opm_ind?` vs ${pct(r.vinfo.peers.opm_ind[0],1)}`:""),
+  roe:v=>pct(v,1),profq:v=>v.toFixed(0)+" of 4",rev30:v=>(v>0?"+":"")+v.toFixed(2)+" net up per estimate",rev90:v=>pct(v,1,1),
+  epsg:v=>pct(v,1,1),revg:v=>pct(v,1,1),sur:v=>pct(v,1,1),opm_trend:v=>(v>0?"+":"")+(v*100).toFixed(1)+" pts"};
+function peer(r,m,u){const p=r.vinfo&&r.vinfo.peers&&r.vinfo.peers[m];return p?` vs ${p[0].toFixed(1)}${u} ${p[1]} median`:""}
+const VSHORT={fpe:v=>v==null?"loss expected":"Fwd P/E "+v.toFixed(1)+"x",fpe_ind:(v,r)=>v==null?null:v.toFixed(2)+"× industry P/E",
+  fcfy:v=>"FCF yield "+pct(v,1),pb_ind:(v,r)=>v==null?"negative equity":"P/B "+(r.vinfo._pb||0).toFixed(2)+"x",
+  dd:v=>pct(v,1)+" below 52-wk high",up:v=>pct(v,1)+" above 52-wk low",r21:v=>"1 month "+pct(v,1,1),ma50:v=>pct(v,1,1)+" vs 50-day avg",
+  rs:v=>pct(v,1,1)+" vs S&P 500",npm:v=>"Net margin "+pct(v,1),lev:v=>v>=99?"EBITDA negative":v<=0?"Net cash":"Net debt "+v.toFixed(1)+"x EBITDA",
+  cov:v=>v>=100?"No interest cost":"Interest covered "+v.toFixed(1)+"x",roe:v=>"ROE "+pct(v,1),
+  epsg:v=>"EPS growth next yr "+pct(v,1,1),rev30:v=>"Revisions (4 wks) "+(v>0?"+":"")+v.toFixed(2),sur:v=>"Avg surprise "+pct(v,1,1)};
+const VKEY={under:["fpe","fpe_ind","fcfy","pb_ind"],bottom:["dd","up"],momentum:["r21","ma50","rs"],quality:["npm","lev","cov","roe"],earnings:["epsg","rev30","sur"]};
+let VCFG=null;
 function valDetail(r){
-  if(r.vs==null)return`<p class="msg dim">Value Score: no earnings estimates for this stock.</p>`;
-  const p=r.vp||{};const pt=x=>x==null?"–":x;
-  const pe=r.pe==null?"No profit expected":r.pe.toFixed(1)+"x next year's earnings"+(r.pe_t?" (last 12 months, no estimates)":"")+(r.pe_sec?`, sector median ${r.pe_sec.toFixed(1)}x`:"");
-  return`<p class="msg"><b>Value Score ${r.vs.toFixed(0)}: ${esc(r.vl)}</b> <span class="dim">· each part scores 0 to 100 on the stock's own numbers, higher = better value · prices as of ${dt(r.vasof)}</span></p>`+
-    mini([["Part","l"],["What it measured","l"],["Part score",""]],[
-      ["Price vs earnings",pe,p.pe],
-      ["52-week range",r.hi==null?"–":`$${r.px.toLocaleString()} vs a low of $${r.lo.toLocaleString()} and high of $${r.hi.toLocaleString()} (${pct(-r.off,1)} below the high)`,p.off],
-      ["Recent run-up",r.run==null?"Less than a month of prices":pct(r.run,1,1)+" over the last month",p.run]
-    ].map(([a,b,c])=>`<tr><td class="l">${a}</td><td class="l dim">${b}</td><td class="n">${pt(c)}</td></tr>`));
+  const C=VCFG;if(!C)return"";
+  if(!r.vc)return`<p class="msg dim">Value Score: no price history for this stock yet.</p>`;
+  const sc=x=>x==null?'<span class="dim">–</span>':`<span class="${x>=70?"pos":x<40?"neg":""}">${x.toFixed(0)}</span>`;
+  const read=(m)=>{const p=r.vm[m];if(!p||p.s==null)return null;const f=VSHORT[m];return f?f(p.v,r):null};
+  const head=`<p class="msg"><b>Value Score ${r.vs==null?"–":r.vs.toFixed(0)}: ${esc(r.vl)}</b> <span class="dim">· data coverage ${Math.round(r.vcov*100)}%${r.vpartial?" (partial)":""} · prices as of ${dt(r.vasof)}</span>${r.vcap?`<br><span class="neg">${esc(r.vcap)}</span>`:""}</p>`;
+  const rows=Object.entries(C.categories).map(([c,cc])=>{const v=r.vc[c]||{};const keys=(VKEY[c]||[]).map(read).filter(Boolean).slice(0,3);
+    return`<tr><td class="l">${esc(cc.label)}</td><td class="n">${sc(v.s)}</td><td class="l dim">${keys.join(" · ")||"no data"}</td><td class="n dim">${Math.round((v.cov||0)*100)}%</td></tr>`});
+  const all=Object.entries(r.vm).map(([m,p])=>`<tr><td class="l dim">${esc(C.categories[C.metrics[m].cat].label)}</td><td class="l">${esc(C.metrics[m].label)}</td><td class="l">${p.s==null?'<span class="dim">not available: '+esc(p.note||"")+"</span>":(VFMT[m]?VFMT[m](p.v,r):p.v)}</td><td class="n">${sc(p.s)}</td></tr>`);
+  return head+mini([["Category","l"],["Score",""],["Key readings","l"],["Data",""]],rows)+
+    `<details class="vdet"><summary>Every metric</summary>${mini([["Category","l"],["Metric","l"],["Reading","l"],["Score",""]],all)}</details>`;
 }
 
 function teamDetail(r,teams){

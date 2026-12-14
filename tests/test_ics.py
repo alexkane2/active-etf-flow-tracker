@@ -298,46 +298,72 @@ class SimpleScoreTests(unittest.TestCase):
 
 
 class ValueTests(unittest.TestCase):
-    """Value Score: cheap vs earnings, below the 52-week high and not run up recently score higher."""
+    """Value Score VS-2.0: undervalued, quality companies at an early recovery; missing data is never neutral."""
 
-    @staticmethod
-    def _px(start, end, n=260):
-        days = [cal.add("2025-12-01", i) for i in range(n)]
-        return {d: start + (end - start) * i / (n - 1) for i, d in enumerate(days)}
+    GOOD = {"fpe": 12.0, "fcfy": 0.07, "_ev_ebitda": 8.0, "_opm": 0.18, "dd": 0.30, "up": 0.10, "r5": 0.03, "r21": 0.06,
+            "ma20": 0.03, "ma50": 0.04, "slope20": 0.012, "hl": 0.03, "rs": 0.06, "npm": 0.12, "fcfm": 0.12, "lev": 0.5,
+            "cov": 12.0, "roic": 0.16, "rev30": 0.3, "epsg": 0.2, "revg": 0.1, "sur": 0.08, "opm_trend": 0.02,
+            "pe_hist": 0.7, "rev90": 0.03}
 
-    def _M(self, **stocks):
-        return {k: value.metrics(self._px(*p), {"fwd": e}) for k, (p, e) in stocks.items()}
+    def _score(self, **stocks):
+        peers = {"P%d" % i: ({"fpe": 18.0, "_ev_ebitda": 12.0, "_opm": 0.12}, {}, "other") for i in range(10)}
+        raw = dict(peers, **{k: (R, {}, kind) for k, (R, kind) in stocks.items()})
+        return value.score_all(raw, {k: ("Ind", "Sec") for k in raw})
 
-    def test_fixed_scales(self):
-        self.assertEqual((value.pe_part(10), value.pe_part(25), value.pe_part(40), value.pe_part(None)), (100, 50, 0, 0))
-        self.assertEqual((value.range_part(50, 50, 100), value.range_part(100, 50, 100)), (100, 0))
-        self.assertEqual((value.run_part(0.2), value.run_part(0), value.run_part(-0.3)), (0, 50, 100))
-
-    def test_score_ignores_other_stocks(self):
-        alone = value.scores(self._M(A=((100, 100), 5.0)), lambda k: "Tech")["A"]["vs"]
-        crowd = value.scores(self._M(A=((100, 100), 5.0), B=((50, 100), 1.0), C=((150, 100), 20.0)), lambda k: "Tech")["A"]["vs"]
-        self.assertEqual(alone, crowd)
-
-    def test_big_run_up_scores_lower(self):
-        M = self._M(FLAT=((100, 100), 5.0), JUMP=((60, 100), 5.0), DROP=((130, 100), 5.0))
-        V = value.scores(M, lambda k: "Tech")
-        self.assertGreater(V["DROP"]["vs"], V["FLAT"]["vs"])
-        self.assertGreater(V["FLAT"]["vs"], V["JUMP"]["vs"])
-        self.assertGreater(V["JUMP"]["run"], 0)
-
-    def test_no_expected_profit_gets_zero_for_earnings(self):
-        M = self._M(LOSS=((100, 100), -1.0), CHEAP=((100, 100), 10.0))
-        V = value.scores(M, lambda k: "Tech")
-        self.assertEqual(V["LOSS"]["vp"]["pe"], 0)
-        self.assertIsNone(V["LOSS"]["pe"])
-        self.assertGreater(V["CHEAP"]["vs"], V["LOSS"]["vs"])
-
-    def test_no_earnings_data_means_no_score(self):
-        M = {"X": value.metrics(self._px(100, 100), None)}
-        self.assertEqual(value.scores(M, lambda k: "Tech"), {})
+    def test_interp_points(self):
+        pts = [[0, 0], [10, 100]]
+        self.assertEqual((value.interp(pts, -5), value.interp(pts, 5), value.interp(pts, 50)), (0.0, 50.0, 100.0))
 
     def test_weights_add_up(self):
-        self.assertAlmostEqual(sum(value.WEIGHTS.values()), 1.0)
+        self.assertAlmostEqual(sum(c["weight"] for c in value.CFG["categories"].values()), 1.0)
+
+    def test_early_recovery_beats_falling_knife(self):
+        knife = dict(self.GOOD, dd=0.45, up=0.0, r5=-0.04, r21=-0.12, ma20=-0.05, ma50=-0.12, slope20=-0.02, hl=-0.05, rs=-0.08)
+        V = self._score(GOOD=(self.GOOD, "other"), KNIFE=(knife, "other"))
+        self.assertGreater(V["GOOD"]["vs"], V["KNIFE"]["vs"])
+        self.assertGreater(V["GOOD"]["vc"]["momentum"]["s"], 80)
+        self.assertLess(V["KNIFE"]["vc"]["momentum"]["s"], 10)
+
+    def test_new_low_is_not_top_bottom_score(self):
+        at_low = dict(self.GOOD, up=0.0)
+        V = self._score(A=(self.GOOD, "other"), LOW=(at_low, "other"))
+        self.assertGreater(V["A"]["vc"]["bottom"]["s"], V["LOW"]["vc"]["bottom"]["s"])
+
+    def test_bottom_needs_a_real_selloff(self):
+        V = self._score(NEAR_HIGH=(dict(self.GOOD, dd=0.03, up=0.10), "other"))
+        self.assertEqual(V["NEAR_HIGH"]["vc"]["bottom"]["s"], 0)
+
+    def test_distressed_company_is_capped(self):
+        bad = dict(self.GOOD, npm=-0.15, fcfm=-0.10, lev=99.0, cov=0.5, roic=-0.05, _opm=-0.1)
+        V = self._score(BAD=(bad, "other"))
+        self.assertLessEqual(V["BAD"]["vs"], 54)
+        self.assertIn("vcap", V["BAD"])
+
+    def test_no_statements_cannot_rank_above_strong(self):
+        cheap = {k: v for k, v in self.GOOD.items() if k not in ("npm", "fcfm", "lev", "cov", "roic", "_opm", "fcfy", "_ev_ebitda", "opm_trend")}
+        V = self._score(ADR=(cheap, "other"))
+        self.assertLessEqual(V["ADR"]["vs"], value.CFG["no_quality_cap"])
+        self.assertIn("vcap", V["ADR"])
+
+    def test_missing_data_lowers_coverage_not_score(self):
+        thin = {"dd": 0.30, "up": 0.10}
+        V = self._score(THIN=(thin, "other"))
+        self.assertIsNone(V["THIN"]["vs"])
+        self.assertEqual(V["THIN"]["vl"], "Insufficient data")
+        self.assertLess(V["THIN"]["vcov"], value.CFG["min_coverage"])
+
+    def test_expected_loss_scores_zero_not_neutral(self):
+        loss = dict(self.GOOD, fpe=None, fpe_score0=True)
+        V = self._score(LOSS=(loss, "other"))
+        self.assertEqual(V["LOSS"]["vm"]["fpe"]["s"], 0)
+        self.assertEqual(V["LOSS"]["vm"]["fpe_ind"]["s"], 0)
+
+    def test_financials_use_book_value_and_roe(self):
+        bank = {"fpe": 10.0, "_pb": 1.0, "roe": 0.14, "profq": 4.0, "dd": 0.2, "up": 0.08, "r21": 0.04}
+        V = self._score(BANK=(bank, "fin"))
+        self.assertIn("pb_ind", V["BANK"]["vm"])
+        self.assertNotIn("ev_ind", V["BANK"]["vm"])
+        self.assertNotIn("lev", V["BANK"]["vm"])
 
 
 class SectorEtfFlowTests(unittest.TestCase):
