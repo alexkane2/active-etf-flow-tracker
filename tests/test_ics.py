@@ -308,9 +308,15 @@ class ValueTests(unittest.TestCase):
     def _M(self, **stocks):
         return {k: value.metrics(self._px(*p), {"fwd": e}) for k, (p, e) in stocks.items()}
 
-    def test_ranks_run_from_0_to_100(self):
-        r = value.pct_rank({"a": 10, "b": 20, "c": 30})
-        self.assertEqual((r["a"], r["b"], r["c"]), (100.0, 50.0, 0.0))
+    def test_fixed_scales(self):
+        self.assertEqual((value.pe_part(10), value.pe_part(25), value.pe_part(40), value.pe_part(None)), (100, 50, 0, 0))
+        self.assertEqual((value.range_part(50, 50, 100), value.range_part(100, 50, 100)), (100, 0))
+        self.assertEqual((value.run_part(0.2), value.run_part(0), value.run_part(-0.3)), (0, 50, 100))
+
+    def test_score_ignores_other_stocks(self):
+        alone = value.scores(self._M(A=((100, 100), 5.0)), lambda k: "Tech")["A"]["vs"]
+        crowd = value.scores(self._M(A=((100, 100), 5.0), B=((50, 100), 1.0), C=((150, 100), 20.0)), lambda k: "Tech")["A"]["vs"]
+        self.assertEqual(alone, crowd)
 
     def test_big_run_up_scores_lower(self):
         M = self._M(FLAT=((100, 100), 5.0), JUMP=((60, 100), 5.0), DROP=((130, 100), 5.0))
@@ -330,12 +336,7 @@ class ValueTests(unittest.TestCase):
         M = {"X": value.metrics(self._px(100, 100), None)}
         self.assertEqual(value.scores(M, lambda k: "Tech"), {})
 
-    def test_pe_is_ranked_within_the_sector(self):
-        stocks = {"U%d" % i: ((100, 100), 100 / (15 + i)) for i in range(8)}        # utilities: P/E 15..22
-        stocks.update({"T%d" % i: ((100, 100), 100 / (30 + i)) for i in range(8)})  # tech: P/E 30..37
-        V = value.scores(self._M(**stocks), lambda k: "Util" if k[0] == "U" else "Tech")
-        self.assertEqual(V["T0"]["vp"]["pe"], 100)                                   # cheapest tech stock
-        self.assertEqual(V["U7"]["vp"]["pe"], 0)                                     # dearest utility
+    def test_weights_add_up(self):
         self.assertAlmostEqual(sum(value.WEIGHTS.values()), 1.0)
 
 

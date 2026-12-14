@@ -132,30 +132,28 @@ they no longer affect the score.
 
 ## 7b. Value Score (`ics/value.py`, data from `pipeline/valuedata.py`)
 
-A separate 0 to 100 score on each row of Stock Rankings that asks a value investor's question: is this a good price
-to buy right now? It does **not** change the Conviction Score, the ranking or the tracked strategy.
+A separate 0 to 100 score on each row of Stock Rankings that asks: is this a good time to buy this stock? Each part
+looks only at the stock's own numbers on a fixed scale, so a stock's score does not depend on what other stocks do.
+It does **not** change the Conviction Score, the ranking or the tracked strategy.
 
-| Part | Weight | Measure | Better value |
+| Part | Weight | Measure | Scale |
 |---|---|---|---|
-| Price vs earnings | 50% | Forward P/E: price ÷ the next 4 quarters' consensus earnings per share | Lower P/E than sector peers |
-| Off the high | 25% | How far the price is below its 52-week high | Farther below |
-| Recent run-up | 25% | Price change over the last 21 trading days | Smaller rise, or a fall |
+| Price vs earnings | 50% | Forward P/E: price ÷ the next 4 quarters' consensus earnings per share | 10x or less = 100, 25x = 50, 40x or more = 0; no expected profit = 0 |
+| 52-week range | 25% | Where the price sits between its own 52-week low and high | At the low = 100, at the high = 0 |
+| Recent run-up | 25% | Its own price change over the last 21 trading days | Down 20% or more = 100, flat = 50, up 20% or more = 0 |
 
-Each part is a percentile rank from 0 (worst) to 100 (best) among the stocks in Stock Rankings. P/E is ranked within
-the stock's sector, so a bank is compared with banks and a chip maker with chip makers; a sector with fewer than 8
-profitable stocks is ranked against all stocks. A stock with no expected profit gets 0 for the earnings part. Where analysts publish no estimates
-(mostly foreign ADRs), the last 4 reported quarters are used instead. The
-Value Score is the weighted average of the parts the stock has (a stock with under a month of prices is scored on the
-other two). No earnings estimates means no Value Score.
-
-Labels: 70 and up **Good value**, 40 to 70 **Fair**, under 40 **Expensive**.
+The Value Score is the weighted average of the parts the stock has (a stock with under a month of prices is scored on
+the other two). Where analysts publish no estimates (mostly foreign ADRs), the last 4 reported quarters are used for
+the P/E. No earnings data means no Value Score. The sector median P/E is shown beside the stock's P/E for context
+only. Labels: 70 and up **Good value**, 40 to 70 **Fair**, under 40 **Expensive**.
 
 Data: Nasdaq earnings estimates (refreshed weekly per stock) and one year of daily closes (backfilled once from
 Nasdaq, then extended daily from the closing prices the main fetch already saves). Each run spends at most 3 minutes
 on this (1 minute on Tuesday mornings) and carries the rest to the next run; failures never stop the update.
 
-Limits: it does not look at debt, cash flow or earnings quality, and consensus estimates can be wrong or stale. A low
-P/E can mean the market expects trouble. It is a quick screen, not a buy signal.
+Limits: it does not look at debt, cash flow or earnings quality, and consensus estimates can be wrong or stale. A
+fixed P/E scale favors slower-growing companies, and a low P/E can mean the market expects trouble. It is a quick
+screen, not a buy signal.
 
 ## 7c. Sector ETF flows (`pipeline/sectorflows.py`, `ics/build.py`)
 
@@ -263,6 +261,8 @@ python3 -m unittest discover -s tests     # tests only
 
 * **Sector ETF flows (Dec 14, 2026).** The Sector Rotation chart now shows year-to-date flows into the 11 Select
   Sector SPDR ETFs (section 7c), with 1, 5 and 30 day flows in the table beside the tracked managers' net buying.
+* **Value Score on fixed scales (Dec 14, 2026).** Each part now uses only the stock's own numbers on a fixed scale
+  (P/E 10x to 40x, position in its own 52-week range, its own 1-month move) instead of ranking against other stocks.
 * **Value Score (Dec 14, 2026).** New Value column in Stock Rankings (section 7b). Display only; the Conviction Score
   and the strategy are unchanged.
 * **ICS-2.0 (Dec 14, 2026).** The score was simplified at the owner's request to three parts: managers buying minus

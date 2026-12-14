@@ -1,11 +1,12 @@
-"""Value Score: is this a good price to buy right now, from a value investor's point of view?
+"""Value Score: is this a good time to buy this stock? Each part looks only at the stock itself, on a fixed scale,
+not at how it compares with other stocks (100 = best value):
 
-Three plain parts, each ranked 0..100 against the other stocks in the Stock Rankings (100 = best value):
-
-  Price vs earnings  50%  forward P/E (price / next 4 quarters' expected earnings per share), ranked against the
-                          same sector. No expected profit scores 0. With no estimates, the last 4 reported quarters.
-  Off the high       25%  how far the price is below its 52-week high. Farther below ranks higher.
-  Recent run-up      25%  price change over the last month (21 trading days). A bigger jump ranks lower.
+  Price vs earnings  50%  forward P/E (price / next 4 quarters' expected earnings per share; the last 4 reported
+                          quarters when there are no estimates). 10x or less = 100, 25x = 50, 40x or more = 0.
+                          No expected profit = 0.
+  52-week range      25%  where the price sits between its own 52-week low (100) and high (0).
+  Recent run-up      25%  its own price change over the last month (21 trading days). Down 20% or more = 100,
+                          flat = 50, up 20% or more = 0.
 
 Value Score = weighted average of the parts the stock has data for. No score without earnings data.
 Labels: 70 and up "Good value", 40 to 70 "Fair", under 40 "Expensive".
@@ -17,8 +18,13 @@ import os
 WEIGHTS = {"pe": 0.50, "off": 0.25, "run": 0.25}
 MONTH = 21                 # trading days in a month
 YEAR = 252                 # trading days in a year
-MIN_SECTOR = 8             # fewer profitable sector peers than this: rank P/E against all stocks instead
+PE_CHEAP, PE_DEAR = 10.0, 40.0
+RUN_FULL = 0.20            # a 20% move in a month takes the run-up part to 0 or 100
 LABELS = ((70, "Good value"), (40, "Fair"), (0, "Expensive"))
+
+
+def clamp(x, a=0.0, b=100.0):
+    return a if x < a else b if x > b else x
 
 
 def label(v):
@@ -28,22 +34,19 @@ def label(v):
     return "Expensive"
 
 
-def pct_rank(vals, better_low=True):
-    """{k: x} -> {k: 0..100} where 100 is the best value. Ties share the average rank."""
-    items = sorted(vals.items(), key=lambda kv: kv[1], reverse=better_low)   # worst first
-    n = len(items)
-    if n == 1:
-        return {items[0][0]: 50.0}
-    out, i = {}, 0
-    while i < n:
-        j = i
-        while j + 1 < n and items[j + 1][1] == items[i][1]:
-            j += 1
-        r = (i + j) / 2 / (n - 1) * 100
-        for t in range(i, j + 1):
-            out[items[t][0]] = r
-        i = j + 1
-    return out
+def pe_part(pe):
+    """Forward P/E on a fixed scale; None (no expected profit) scores 0."""
+    if pe is None:
+        return 0.0
+    return clamp((PE_DEAR - pe) / (PE_DEAR - PE_CHEAP) * 100)
+
+
+def range_part(px, lo, hi):
+    return 50.0 if hi <= lo else clamp((hi - px) / (hi - lo) * 100)
+
+
+def run_part(run):
+    return clamp(50 - run / RUN_FULL * 50)
 
 
 def metrics(px, eps):
@@ -53,8 +56,8 @@ def metrics(px, eps):
         return None
     last = px[days[-1]]
     yr = [px[d] for d in days[-YEAR:]]
-    hi = max(yr)
-    m = {"px": last, "asof": days[-1], "hi": hi, "off": last / hi - 1 if hi else None, "hist": len(days),
+    hi, lo = max(yr), min(yr)
+    m = {"px": last, "asof": days[-1], "hi": hi, "lo": lo, "off": last / hi - 1 if hi else None, "hist": len(days),
          "run": last / px[days[-1 - MONTH]] - 1 if len(days) > MONTH and px[days[-1 - MONTH]] else None,
          "fwd": None, "pe": None}
     if eps:                                  # next 4 quarters' estimate; last 4 reported quarters when there is none
@@ -67,30 +70,24 @@ def metrics(px, eps):
 
 
 def scores(M, sector):
-    """M: {k: metrics}; sector: function k -> sector name. Returns {k: row} for stocks with earnings data."""
+    """M: {k: metrics}; sector: function k -> sector name (for the sector median shown beside the P/E).
+    Returns {k: row} for stocks with earnings data. Each stock is scored on its own numbers only."""
     has_eps = {k: m for k, m in M.items() if m and m["fwd"] is not None}
-    pos = {k: m["pe"] for k, m in has_eps.items() if m["pe"]}
     by_sec = {}
-    for k in pos:
-        by_sec.setdefault(sector(k), {})[k] = pos[k]
-    all_rank = pct_rank(pos)
-    pe_rank, med = {}, {}
-    for s, vals in by_sec.items():
-        r = pct_rank(vals) if len(vals) >= MIN_SECTOR else {k: all_rank[k] for k in vals}
-        pe_rank.update(r)
-        v = sorted(vals.values())
-        med[s] = v[len(v) // 2]
-    off = pct_rank({k: m["off"] for k, m in has_eps.items() if m["off"] is not None}, better_low=True)
-    run = pct_rank({k: m["run"] for k, m in has_eps.items() if m["run"] is not None}, better_low=True)
+    for k, m in has_eps.items():
+        if m["pe"]:
+            by_sec.setdefault(sector(k), []).append(m["pe"])
+    med = {s: sorted(v)[len(v) // 2] for s, v in by_sec.items() if len(v) >= 3}
     out = {}
     for k, m in has_eps.items():
-        parts = {"pe": pe_rank.get(k, 0.0), "off": off.get(k), "run": run.get(k)}
+        parts = {"pe": pe_part(m["pe"]), "off": range_part(m["px"], m["lo"], m["hi"]),
+                 "run": run_part(m["run"]) if m["run"] is not None else None}
         w = {p: WEIGHTS[p] for p, v in parts.items() if v is not None}
         v = sum(WEIGHTS[p] * parts[p] for p in w) / sum(w.values())
         out[k] = {"vs": round(v, 1), "vl": label(v), "vp": {p: (round(x) if x is not None else None) for p, x in parts.items()},
                   "pe": round(m["pe"], 1) if m["pe"] else None, "pe_sec": round(med[sector(k)], 1) if sector(k) in med else None,
-                  "off": round(m["off"], 4) if m["off"] is not None else None,
-                  "run": round(m["run"], 4) if m["run"] is not None else None, "vasof": m["asof"]}
+                  "off": round(m["off"], 4) if m["off"] is not None else None, "hi": round(m["hi"], 2), "lo": round(m["lo"], 2),
+                  "px": round(m["px"], 2), "run": round(m["run"], 4) if m["run"] is not None else None, "vasof": m["asof"]}
         if m.get("trail"):
             out[k]["pe_t"] = True
     return out
