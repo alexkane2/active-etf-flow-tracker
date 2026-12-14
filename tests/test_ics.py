@@ -12,7 +12,7 @@ import tempfile
 import unittest
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "pipeline"))
-from ics import build, cal, data, perf, portfolio, score  # noqa: E402
+from ics import build, cal, data, perf, portfolio, score, value  # noqa: E402
 
 DAYS = ["2026-12-01", "2026-12-02", "2026-12-03", "2026-12-04", "2026-12-07"]
 
@@ -295,6 +295,48 @@ class SimpleScoreTests(unittest.TestCase):
         self.assertLess(r["ics"], 50)
         for c in score.WEIGHTS:
             self.assertLess(r["c"][c], 0)
+
+
+class ValueTests(unittest.TestCase):
+    """Value Score: cheap vs earnings, below the 52-week high and not run up recently score higher."""
+
+    @staticmethod
+    def _px(start, end, n=260):
+        days = [cal.add("2025-12-01", i) for i in range(n)]
+        return {d: start + (end - start) * i / (n - 1) for i, d in enumerate(days)}
+
+    def _M(self, **stocks):
+        return {k: value.metrics(self._px(*p), {"fwd": e}) for k, (p, e) in stocks.items()}
+
+    def test_ranks_run_from_0_to_100(self):
+        r = value.pct_rank({"a": 10, "b": 20, "c": 30})
+        self.assertEqual((r["a"], r["b"], r["c"]), (100.0, 50.0, 0.0))
+
+    def test_big_run_up_scores_lower(self):
+        M = self._M(FLAT=((100, 100), 5.0), JUMP=((60, 100), 5.0), DROP=((130, 100), 5.0))
+        V = value.scores(M, lambda k: "Tech")
+        self.assertGreater(V["DROP"]["vs"], V["FLAT"]["vs"])
+        self.assertGreater(V["FLAT"]["vs"], V["JUMP"]["vs"])
+        self.assertGreater(V["JUMP"]["run"], 0)
+
+    def test_no_expected_profit_gets_zero_for_earnings(self):
+        M = self._M(LOSS=((100, 100), -1.0), CHEAP=((100, 100), 10.0))
+        V = value.scores(M, lambda k: "Tech")
+        self.assertEqual(V["LOSS"]["vp"]["pe"], 0)
+        self.assertIsNone(V["LOSS"]["pe"])
+        self.assertGreater(V["CHEAP"]["vs"], V["LOSS"]["vs"])
+
+    def test_no_earnings_data_means_no_score(self):
+        M = {"X": value.metrics(self._px(100, 100), None)}
+        self.assertEqual(value.scores(M, lambda k: "Tech"), {})
+
+    def test_pe_is_ranked_within_the_sector(self):
+        stocks = {"U%d" % i: ((100, 100), 100 / (15 + i)) for i in range(8)}        # utilities: P/E 15..22
+        stocks.update({"T%d" % i: ((100, 100), 100 / (30 + i)) for i in range(8)})  # tech: P/E 30..37
+        V = value.scores(self._M(**stocks), lambda k: "Util" if k[0] == "U" else "Tech")
+        self.assertEqual(V["T0"]["vp"]["pe"], 100)                                   # cheapest tech stock
+        self.assertEqual(V["U7"]["vp"]["pe"], 0)                                     # dearest utility
+        self.assertAlmostEqual(sum(value.WEIGHTS.values()), 1.0)
 
 
 class PointInTimeTests(unittest.TestCase):

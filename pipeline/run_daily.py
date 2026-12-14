@@ -16,6 +16,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "pipeline"))
 import pipeline as P                                    # noqa: E402
 from ics import build as B                              # noqa: E402
+import valuedata as V                                   # noqa: E402
 
 STATE = os.path.join(ROOT, "state")
 
@@ -24,6 +25,13 @@ def main():
     if "--no-fetch" not in sys.argv:
         P.fetch(STATE)
         P.fundperf(STATE)
+        try:                                             # Value Score data; time-boxed, short on Tuesday mornings
+            import datetime
+            from zoneinfo import ZoneInfo
+            now = datetime.datetime.now(ZoneInfo("America/Chicago"))
+            V.update(STATE, ROOT, budget=60 if now.weekday() == 1 and now.hour < 9 else 180)
+        except Exception as e:
+            print("value data skipped: %s" % str(e)[:80])
     P.build(STATE)                                       # legacy Favor Score (unchanged method)
     shutil.copy(os.path.join(STATE, "agg.json"), os.path.join(ROOT, "data", "agg.json"))
     B.build(STATE, os.path.join(ROOT, "data", "ics"))

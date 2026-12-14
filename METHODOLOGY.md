@@ -130,6 +130,33 @@ The size scale (0.5%) comes from the distribution of team trade sizes (90th perc
 Persistence, existing conviction and entries / exits (45% of the score before ICS-2.0) are still calculated and saved for reference, and the Pattern column still uses persistence, but
 they no longer affect the score.
 
+## 7b. Value Score (`ics/value.py`, data from `pipeline/valuedata.py`)
+
+A separate 0 to 100 score on each row of Stock Rankings that asks a value investor's question: is this a good price
+to buy right now? It does **not** change the Conviction Score, the ranking or the tracked strategy.
+
+| Part | Weight | Measure | Better value |
+|---|---|---|---|
+| Price vs earnings | 50% | Forward P/E: price ÷ the next 4 quarters' consensus earnings per share | Lower P/E than sector peers |
+| Off the high | 25% | How far the price is below its 52-week high | Farther below |
+| Recent run-up | 25% | Price change over the last 21 trading days | Smaller rise, or a fall |
+
+Each part is a percentile rank from 0 (worst) to 100 (best) among the stocks in Stock Rankings. P/E is ranked within
+the stock's sector, so a bank is compared with banks and a chip maker with chip makers; a sector with fewer than 8
+profitable stocks is ranked against all stocks. A stock with no expected profit gets 0 for the earnings part. Where analysts publish no estimates
+(mostly foreign ADRs), the last 4 reported quarters are used instead. The
+Value Score is the weighted average of the parts the stock has (a stock with under a month of prices is scored on the
+other two). No earnings estimates means no Value Score.
+
+Labels: 70 and up **Good value**, 40 to 70 **Fair**, under 40 **Expensive**.
+
+Data: Nasdaq earnings estimates (refreshed weekly per stock) and one year of daily closes (backfilled once from
+Nasdaq, then extended daily from the closing prices the main fetch already saves). Each run spends at most 3 minutes
+on this (1 minute on Tuesday mornings) and carries the rest to the next run; failures never stop the update.
+
+Limits: it does not look at debt, cash flow or earnings quality, and consensus estimates can be wrong or stale. A low
+P/E can mean the market expects trouble. It is a quick screen, not a buy signal.
+
 ## 8. Manager Quality (`ics/quality.py`)
 
 `Q = 0.30 × H + 0.20 × C + 0.50 × P`, each between −1 and +1.
@@ -224,6 +251,8 @@ python3 -m unittest discover -s tests     # tests only
 
 ## 14. Version history
 
+* **Value Score (Dec 14, 2026).** New Value column in Stock Rankings (section 7b). Display only; the Conviction Score
+  and the strategy are unchanged.
 * **ICS-2.0 (Dec 14, 2026).** The score was simplified at the owner's request to three parts: managers buying minus
   selling (50%), trade size against each team's assets (25%) and net dollars against the company's market value
   (25%). Persistence, existing conviction and entries / exits no longer count. One team's contribution to size and

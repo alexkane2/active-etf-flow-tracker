@@ -11,7 +11,7 @@ from zoneinfo import ZoneInfo
 import os
 import sys
 
-from . import METHOD_VERSION, cal, data, perf, portfolio, quality, score
+from . import METHOD_VERSION, cal, data, perf, portfolio, quality, score, value
 
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
@@ -229,6 +229,12 @@ def build(D, out):
             "pat": r5["pat"] if r5 else "No activity in 5 days", "cl": (r5 or W[30].get(k) or {}).get("cl"),
             "elig": not ctx_elig[k][0], "why": ctx_elig[k][0], "favor": fav.get(k),
         })
+    try:                                                    # Value Score (display only, never affects the ranking)
+        V = value.load_and_score(D, [r["k"] for r in rows], lambda k: portfolio.sector(U, k))
+        for r in rows:
+            r.update(V.get(r["k"], {}))
+    except Exception as e:
+        print("value score skipped: %s" % str(e)[:80])
     rows.sort(key=lambda r: (-r["comp"], -r["net"], r["k"]))
     for i, r in enumerate(rows, 1):
         r["rank"] = i
