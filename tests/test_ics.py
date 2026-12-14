@@ -251,6 +251,52 @@ class ScoreTests(unittest.TestCase):
         st.close()
 
 
+class SimpleScoreTests(unittest.TestCase):
+    """ICS-2.0: managers buying 50%, trade size 25%, dollars against company size 25%."""
+
+    def _score(self, n_teams, shares_after, us=None):
+        teams = {"t%d" % i: ("Co%d" % i, ["X%d" % i]) for i in range(n_teams)}
+        funds = sorted(f for c, fl in teams.values() for f in fl)
+        st = Store(funds, teams)
+        if us:
+            st.us.update(us)
+            json.dump(st.us, open(st.D + "/us.json", "w"))
+        base = filler()
+        for f in funds:
+            st.put(DAYS[0], f, dict(base, AAA=(1000, 100000)))
+            st.put(DAYS[1], f, dict(base, AAA=(shares_after, shares_after * 100)))
+        U = st.universe()
+        by, _ = data.build_moves(U)
+        r = score.window_scores(U, by, DAYS[1], 5)["AAA"]
+        st.close()
+        return r
+
+    def test_only_three_parts_count(self):
+        self.assertEqual(set(score.WEIGHTS), {"cons", "size", "usd"})
+        r = self._score(2, 1500)
+        want = 50 + 50 * sum(w * r["c"][c] for c, w in score.WEIGHTS.items())
+        self.assertAlmostEqual(r["ics"], round(want, 2), places=2)
+
+    def test_more_managers_beat_one_big_buyer(self):
+        one = self._score(1, 100000)                       # one team, enormous purchase
+        three = self._score(3, 1500)                       # three teams, moderate purchases
+        self.assertGreater(three["ics"], one["ics"])
+        self.assertLess(one["c"]["size"], 0.5)
+        self.assertLess(one["c"]["usd"], 0.5)
+
+    def test_dollars_are_measured_against_company_size(self):
+        small = self._score(2, 3000, us={"AAA": [1e8, "United States", "c", "Industrials"]})
+        large = self._score(2, 3000, us={"AAA": [1e12, "United States", "c", "Industrials"]})
+        self.assertGreater(small["c"]["usd"], large["c"]["usd"])
+        self.assertEqual(small["net"], large["net"])
+
+    def test_selling_lowers_every_part(self):
+        r = self._score(3, 500)
+        self.assertLess(r["ics"], 50)
+        for c in score.WEIGHTS:
+            self.assertLess(r["c"][c], 0)
+
+
 class PointInTimeTests(unittest.TestCase):
     def test_cutoff_hides_files_fetched_later(self):
         st = Store(["X"], {"t1": ("Co1", ["X"])})

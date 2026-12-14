@@ -1,4 +1,4 @@
-# Methodology: Institutional Conviction Engine (ICS-1.2)
+# Methodology: Institutional Conviction Engine (ICS-2.0)
 
 This is a research and recommendation tool. It never connects to a broker and never places trades. Every score here
 is a hypothesis until the live track record on the Strategy Performance page says otherwise.
@@ -103,27 +103,32 @@ Where shared management could not be fully verified, funds are grouped conservat
 
 ## 7. Institutional Conviction Score (`ics/score.py`)
 
-For each stock and window of N trading days (1, 5, 20, 30, 60), with team quality weight q (1.00 for all teams
-until they earn a track record):
+Simplified in ICS-2.0. The score answers one question: which stocks are as many active ETF managers as possible
+buying aggressively? For each stock and window of N trading days (1, 5, 20, 30, 60), with team quality weight q
+(1.00 for all teams until they earn a track record):
 
-| Component | Weight | Formula (each between −1 and +1) |
+| Part | Weight | Formula (each between −1 and +1) |
 |---|---|---|
-| Consensus | 30% | (Σq buying − Σq selling) ÷ (Σq buying + Σq selling + 2) |
-| Trade size | 25% | tanh(Σ q × team size, each capped at ±1% ÷ 0.5%) |
-| Persistence | 20% | (buy days − sell days) ÷ (buy days + sell days + 3) over max(N, 5) days, times (1 + 0.25 × acceleration) |
-| Conviction | 15% | average pre-trade size percentile of the position in the trading funds, signed by direction |
-| Entries / exits | 10% | (team new positions − team full exits) ÷ (active teams + 1) |
+| Managers buying | 50% | tanh((Σq buying − Σq selling) ÷ 4). One net buyer gives 0.24, three 0.64, five 0.85 |
+| Trade size | 25% | tanh(Σ q × team trade as a share of the team's assets, each capped at ±0.25% ÷ 0.5%) |
+| Dollars | 25% | tanh(Σ q × team net dollars as a share of the company's market value, each capped at ±0.1% ÷ 0.2%) |
 
-`ICS = clamp(50 + 50 × Σ weight × component, 0, 100)`. No activity gives exactly 50.
+`ICS = clamp(50 + 50 × Σ weight × part, 0, 100)`. No activity gives exactly 50. Selling counts against a stock in
+all three parts.
 
-**Composite** = 80% × 5-day + 20% × 30-day. **Trend** compares with the score 5 trading days earlier
-(Rising at +5 or more, Falling at −5 or less). **Confidence** = dollar-weighted fund-day confidence × min(1, coverage ÷
-0.85): High at 0.75, Medium at 0.5, otherwise Low. Windows longer than the history collected are marked incomplete.
+Because each team's contribution to trade size and dollars is capped, one team alone can supply at most about 0.46
+of either part, so a single large buyer tops out near 67. Reaching the top of the list takes several teams.
+Dollars are measured against the company's market value so the list is not simply the largest companies; a stock
+with no known market value gets 0 for that part.
 
-The size scale (0.5%) was set once from the distribution of 10-day team trade sizes (median 0.008%, 90th percentile
-0.18%, 99th percentile 0.74%) so a single team cannot max out the score. It has not been tuned on returns.
+**Composite** = 80% × 5-day + 20% × 30-day. Windows longer than the history collected are marked incomplete.
 
-Net dollars and market-cap impact are shown as secondary information only.
+The size scale (0.5%) comes from the distribution of team trade sizes (90th percentile 0.18%). The dollar scale
+(0.2%) comes from the distribution of 5-day net buying against market value (median 0.005%, 90th percentile 0.07%,
+99th percentile 0.38%, measured Dec 11, 2026). Neither has been tuned on returns.
+
+Persistence, existing conviction and entries / exits (45% of the score before ICS-2.0) are still calculated and saved for reference, and the Pattern column still uses persistence, but
+they no longer affect the score.
 
 ## 8. Manager Quality (`ics/quality.py`)
 
@@ -219,6 +224,12 @@ python3 -m unittest discover -s tests     # tests only
 
 ## 14. Version history
 
+* **ICS-2.0 (Dec 14, 2026).** The score was simplified at the owner's request to three parts: managers buying minus
+  selling (50%), trade size against each team's assets (25%) and net dollars against the company's market value
+  (25%). Persistence, existing conviction and entries / exits no longer count. One team's contribution to size and
+  dollars is capped so a single buyer cannot top the list. The composite (80% 5-day, 20% 30-day), team grouping, trade
+  detection and the Tuesday process are unchanged. Weekly lists locked before this change are unchanged; the first
+  list locked under ICS-2.0 is Dec 15, 2026.
 * **Dec 11, 2026.** The daily update now runs several times a day (morning, midday, late afternoon Central) because
   BlackRock and Capital Group post their files later than the other managers. All 96 ETFs stay in the tracker. The
   header shows the last update time.

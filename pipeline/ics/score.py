@@ -1,20 +1,26 @@
-"""Institutional Conviction Score (ICS).
+"""Institutional Conviction Score (ICS), simplified in ICS-2.0.
 
-ICS = 50 + 50 x (0.30 Consensus + 0.25 TradeSize + 0.20 Persistence + 0.15 Conviction + 0.10 EntriesExits), clamped 0..100.
-Each component is on a signed -1..+1 scale. A stock with no discretionary activity in the window scores exactly 50.
-See METHODOLOGY.md for every constant below.
+ICS = 50 + 50 x (0.50 Managers + 0.25 TradeSize + 0.25 Dollars), clamped 0..100.
+  Managers  (cons): teams buying minus teams selling.
+  TradeSize (size): how big the trades are against each team's own assets.
+  Dollars   (usd):  net dollars bought against the company's market value.
+Each component is on a signed -1..+1 scale, so selling counts against a stock in all three. A stock with no
+discretionary activity in the window scores exactly 50. Persistence, existing conviction and entries/exits are still
+calculated for reference (row["c"]) but no longer count toward the score. See METHODOLOGY.md for every constant below.
 """
 import math
 
 from . import cal
 
-WEIGHTS = {"cons": 0.30, "size": 0.25, "pers": 0.20, "conv": 0.15, "entry": 0.10}
+WEIGHTS = {"cons": 0.50, "size": 0.25, "usd": 0.25}
 WINDOWS = (1, 5, 20, 30, 60)
 COMPOSITE = ((5, 0.8), (30, 0.2))
 TEAM_MIN = 1e-5          # a team counts as a buyer or seller once its net trade is at least 0.1 bp of its assets
-SIZE_CAP = 0.01          # one team's trade is capped at 1% of its assets before scaling
-SIZE_SCALE = 0.005       # tanh scale: the 90th-percentile team trade (~0.18% of assets) maps to ~0.35, 1% to ~0.96
-CONS_PRIOR = 2.0         # consensus shrink: (B - S) / (B + S + 2), so one buying team gives 0.33
+SIZE_CAP = 0.0025        # one team's trade is capped at 0.25% of its assets, so one team alone gives at most ~0.46
+SIZE_SCALE = 0.005       # tanh scale: the 90th-percentile team trade (~0.18% of assets) maps to ~0.35
+DOLLAR_CAP = 0.001       # one team's net dollars are capped at 0.1% of the company's market value (at most ~0.46 alone)
+DOLLAR_SCALE = 0.002     # tanh scale for net dollars / market cap: the 90th percentile (~0.07%) maps to ~0.33
+CONS_SCALE = 4.0         # managers: tanh((buying - selling) / 4): 1 net buyer 0.24, 2 0.46, 3 0.64, 5 0.85, 8 0.96
 PERS_PRIOR = 3.0
 PERS_LOOKBACK = 5        # persistence always looks at least 5 trading days back
 MATERIAL_WEIGHT = 0.001  # team-level new position / exit needs 0.10% of team assets
@@ -23,6 +29,12 @@ CONF_LEVELS = ((0.75, "High"), (0.5, "Medium"), (0.0, "Low"))
 
 def clamp(x, a, b):
     return a if x < a else b if x > b else x
+
+
+def market_cap(U, k):
+    """Company market value: the Nasdaq listing figure, else the funds' own figure, else 0 (unknown)."""
+    us = U.us.get(k)
+    return (us[0] if us else 0) or U.sec.get(k, {}).get("m", 0) or 0
 
 
 def conf_label(x):
@@ -92,7 +104,8 @@ def window_scores(U, by_date, E, N, quality=None, teams=None, raw=False):
         teams_rows = []
         fb = fs = 0
         conf_num = conf_den = 0.0
-        net = 0.0
+        net = usd_sum = 0.0
+        mc = market_cap(U, k)
         companies, cos_b, cos_s = set(), set(), set()
         for t, a in active.items():
             A = assets(t)
@@ -146,6 +159,8 @@ def window_scores(U, by_date, E, N, quality=None, teams=None, raw=False):
             conf_num += a["cw"]
             conf_den += a["aw"]
             net += a["usd"]
+            if mc:
+                usd_sum += qt * clamp(a["usd"] / mc, -DOLLAR_CAP, DOLLAR_CAP)
             companies.add(U.teams[t]["company"])
             if sign > 0:
                 cos_b.add(U.teams[t]["company"])
@@ -155,15 +170,16 @@ def window_scores(U, by_date, E, N, quality=None, teams=None, raw=False):
                                "funds": {f: round(v) for f, v in a["funds"].items() if round(v)}})
         if not teams_rows:
             continue
-        cons = (B - S) / (B + S + CONS_PRIOR)
+        cons = math.tanh((B - S) / CONS_SCALE)
         size = math.tanh(size_sum / SIZE_SCALE)
         p0 = (db - ds) / (db + ds + PERS_PRIOR)
         accel, pattern = _pattern(p0, db, ds, recent, early, teams_rows)
         pers = clamp(p0 * (1 + 0.25 * accel), -1, 1)
         conv = cv_num / (cv_den + 1.0)
         entry = (new_w - exit_w) / (act_w + 1.0)
-        comp = {"cons": cons, "size": size, "pers": pers, "conv": conv, "entry": entry}
-        ics = clamp(50 + 50 * sum(WEIGHTS[c] * v for c, v in comp.items()), 0, 100)
+        usd = math.tanh(usd_sum / DOLLAR_SCALE)
+        comp = {"cons": cons, "size": size, "usd": usd, "pers": pers, "conv": conv, "entry": entry}
+        ics = clamp(50 + 50 * sum(w * comp[c] for c, w in WEIGHTS.items()), 0, 100)
         cw = conf_num / conf_den if conf_den else 0.6
         conf = cw * min(1.0, cov / 0.85)
         row = {"ics": round(ics, 2), "c": {c: round(v, 4) for c, v in comp.items()},
