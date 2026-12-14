@@ -169,9 +169,15 @@ function valCell(r){if(r.vs==null)return'<span class="dim" title="No earnings es
 function valDetail(r){
   if(r.vs==null)return`<p class="msg dim">Value Score: no earnings estimates for this stock.</p>`;
   const p=r.vp||{};const pt=x=>x==null?"–":x;
-  const pe=r.pe==null?"no profit expected":r.pe.toFixed(1)+"x"+(r.pe_t?" (last 12 months, no estimates)":"")+(r.pe_sec?` <span class="dim">(sector median ${r.pe_sec.toFixed(1)}x)</span>`:"");
-  return`<p class="msg"><b>Value ${r.vs.toFixed(0)}: ${esc(r.vl)}.</b> Price vs next year's earnings ${pe}, part score ${pt(p.pe)} · ${r.off==null?"–":pct(-r.off,1)} below its 52-week high, part score ${pt(p.off)} · ${r.run==null?"–":pct(r.run,1,1)} over the last month, part score ${pt(p.run)}. <span class="dim">Prices as of ${dt(r.vasof)}.</span></p>`;
+  const pe=r.pe==null?"No profit expected":r.pe.toFixed(1)+"x next year's earnings"+(r.pe_t?" (last 12 months, no estimates)":"")+(r.pe_sec?`, sector median ${r.pe_sec.toFixed(1)}x`:"");
+  return`<p class="msg"><b>Value Score ${r.vs.toFixed(0)}: ${esc(r.vl)}</b> <span class="dim">· part scores 0 to 100, higher = better value · prices as of ${dt(r.vasof)}</span></p>`+
+    mini([["Part","l"],["What it measured","l"],["Part score",""]],[
+      ["Price vs earnings",pe,p.pe],
+      ["Off the high",r.off==null?"–":pct(-r.off,1)+" below its 52-week high",p.off],
+      ["Recent run-up",r.run==null?"Less than a month of prices":pct(r.run,1,1)+" over the last month",p.run]
+    ].map(([a,b,c])=>`<tr><td class="l">${a}</td><td class="l dim">${b}</td><td class="n">${pt(c)}</td></tr>`));
 }
+
 function teamDetail(r,teams){
   if(!teams||!teams.length)return`<span class="dim">No team trades in 5 days.</span>`;
   return mini([["Team","l"],["Company","l"],["Style","l"],["Action","l"],["% of team assets",""],["Dollars",""],["ETFs (dollars)","l"]],teams.map(t=>`<tr><td class="l">${esc(t.team)}</td><td class="l dim">${esc(t.co)}</td><td class="l dim">${esc(t.style)}</td><td class="l ${t.sign>0?"pos":t.sign<0?"neg":"dim"}">${t.new?"New position":t.exit?"Sold out":t.sign>0?"Bought":t.sign<0?"Sold":"Small change"}</td><td class="n">${pct(t.pct,2,1)}</td><td class="n ${cls(t.usd)}">${usd(t.usd,1)}</td><td class="l dim">${Object.entries(t.funds).map(([f,v])=>f+" "+usd(v,1)).join(", ")}</td></tr>`));
