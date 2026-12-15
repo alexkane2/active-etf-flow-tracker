@@ -1,0 +1,45 @@
+{
+ "R": "2026-12-15",
+ "taken": "2026-12-15T15:01:24Z",
+ "local": "9:01 AM CT",
+ "prices": {
+  "ANET": 188.42,
+  "ANT": 127.475,
+  "AZO": 3066.745,
+  "BTSG": 68.635,
+  "JNJ": 257.42,
+  "LSCC": 158.61,
+  "META": 668.74,
+  "PEP": 138.495,
+  "RVMD": 178.37,
+  "SPY": 697.87,
+  "T": 22.515
+ },
+ "stamps": {
+  "ANET": "Dec 15, 2026 10:00 AM ET",
+  "ANT": "Dec 15, 2026 10:00 AM ET",
+  "AZO": "Dec 15, 2026 10:00 AM ET",
+  "BTSG": "Dec 15, 2026 10:01 AM ET",
+  "JNJ": "Dec 15, 2026 10:01 AM ET",
+  "LSCC": "Dec 15, 2026 10:01 AM ET",
+  "META": "Dec 15, 2026 10:01 AM ET",
+  "PEP": "Dec 15, 2026 10:01 AM ET",
+  "RVMD": "Dec 15, 2026 10:01 AM ET",
+  "SPY": "Dec 15, 2026 9:59 AM ET",
+  "T": "Dec 15, 2026 10:01 AM ET"
+ },
+ "missing": [],
+ "buy": [
+  "JNJ",
+  "META",
+  "PEP",
+  "ANT",
+  "LSCC",
+  "T",
+  "AZO",
+  "ANET",
+  "RVMD",
+  "BTSG"
+ ],
+ "sell": []
+}
