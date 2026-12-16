@@ -374,7 +374,8 @@ def build(D, out):
                                     "ranking": [[k, ctx["info"][k]["comp"]] for k in ctx["elig"][:50]]})
     w5 = ctx["W"][5]
     blank = {"tb": 0, "ts": 0, "fb": 0, "fs": 0, "cb": 0, "net": 0, "c": {"conv": None}, "cl": None}
-    today = {"date": E, "eligible": len(ctx["elig"]), "rows": [
+    today = {"date": E, "eligible": len(ctx["elig"]), "prev": prev_day[-1] if prev_day else None,
+             "out": [k for k in prev_picks if k not in picks], "rows": [
         {"k": k, "n": portfolio.name(U, k), "sector": portfolio.sector(U, k), "comp": ctx["info"][k]["comp"],
          "new": bool(prev_day) and k not in prev_picks, "tb": r["tb"], "ts": r["ts"], "fb": r["fb"],
          "fs": r["fs"], "cb": r["cb"], "net": r["net"], "conv": r["c"]["conv"], "cl": r["cl"]}

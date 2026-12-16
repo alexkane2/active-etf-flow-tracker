@@ -221,6 +221,8 @@ qualify, the rest is cash. Rules are never relaxed to fill the list.
 and no minimum coverage. The eligibility rules now only drive the "Portfolio rules" column and the "Eligible only"
 filter in Stock Rankings. The dashboard has no separate list tab; the top 10 is the first ten rows of Stock Rankings
 (also saved daily in `state/daily/D.json`).
+A small "In" or "Out" beside a ticker marks stocks that joined or dropped out of that top 10 since the previous trading day
+(`today.rows[].new`, `today.out` and `today.prev` in `data/ics/summary.json`).
 
 **Weekly strategy list.** The owner buys on Tuesdays. The list for buy day R (Tuesday, or the next trading day if
 Tuesday is a holiday) uses only holdings files fetched before 9:00 AM Central on R, with signal date = the

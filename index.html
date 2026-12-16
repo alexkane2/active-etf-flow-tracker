@@ -67,6 +67,7 @@ tbody tr.open td{background:#151b23}
 .score i{position:relative;display:inline-block;width:64px;height:7px;background:var(--chip);border-radius:4px}
 .score i::before{content:"";position:absolute;left:50%;top:-3px;bottom:-3px;width:1px;background:var(--muted)}
 .score i b{position:absolute;top:0;bottom:0;border-radius:4px}
+.mv{margin-left:5px;font:600 9px var(--display);letter-spacing:.06em;text-transform:uppercase;opacity:.8;vertical-align:1px}
 .bar{display:inline-block;height:7px;border-radius:3px;vertical-align:middle}
 tr.hs td{border-bottom:0;padding-bottom:2px}
 tr.sub td{text-align:left;white-space:normal;padding:0 12px 10px;font-size:12px;color:var(--muted)}
@@ -148,13 +149,18 @@ const mini=(head,rows)=>`<div class="mini-wrap"><table class="mini"><thead><tr>$
 
 /* ---------- 1. Stock Rankings ---------- */
 async function vRank(){
-  const [R,Dt]=await Promise.all([get("rankings"),get("detail")]);VCFG=R.meta.value_cfg||null;const [strip,wrap]=layout();const st=S.rk||(S.rk={});
+  const [R,Dt,Sm]=await Promise.all([get("rankings"),get("detail"),get("summary").catch(()=>({}))]);VCFG=R.meta.value_cfg||null;const [strip,wrap]=layout();const st=S.rk||(S.rk={});
   const hd=R.meta.history_days;
   const r1=document.createElement("div");r1.className="row";
   r1.innerHTML=`<input type="search" id="rq" placeholder="Ticker or name" aria-label="Search" value="${esc(st.q||"")}">`;
   strip.appendChild(r1);
   const W=["1","5","20","30","60"];
-  const cols=[{k:"rank",l:"#",c:"n",v:r=>r.rank},{k:"k",l:"Ticker",c:"k"},{k:"n",l:"Company",c:"l name"},
+  /* top 10 changes since the previous trading day: In = joined, Out = dropped */
+  const td=Sm.today||{},mv={};(td.rows||[]).forEach(r=>{if(r.new)mv[r.k]=1});(td.out||[]).forEach(k=>{mv[k]=-1});
+  const mvText=k=>`${mv[k]>0?"Joined":"Dropped out of"} the top 10 since ${dtw(td.prev)}`;
+  const mvTag=k=>mv[k]?`<span class="mv ${cls(mv[k])}" title="${mvText(k)}">${mv[k]>0?"In":"Out"}</span>`:"";
+  const mvNote=k=>mv[k]?`<p class="msg ${cls(mv[k])}">${mvText(k)}</p>`:"";
+  const cols=[{k:"rank",l:"#",c:"n",v:r=>r.rank},{k:"k",l:"Ticker",c:"k",f:r=>esc(r.k)+mvTag(r.k)},{k:"n",l:"Company",c:"l name"},
     {k:"comp",l:"Score",c:"n",f:r=>scoreBar(r.comp)},
     ...W.map(w=>({k:"i"+w,l:w+"D"+(+w>hd?"*":""),c:"n",t:+w>hd?`Only ${hd} days of history so far`:`Score over the last ${w} trading days`,v:r=>r.ics[w],f:r=>r.ics[w]==null?'<span class="dim">50</span>':`<span class="${+w>hd?"inc":cls(r.ics[w]-50)}">${r.ics[w].toFixed(0)}</span>`})),
     {k:"vs",l:"Value Score",c:"n",t:"Value Score 0 to 100: a quality, undervalued company in the early stage of a recovery. 30% undervaluation, 20% bottom proximity, 20% recovery momentum, 15% financial quality, 15% earnings recovery. 85+ exceptional, 70+ strong, 55+ moderate, 40+ limited. * = partial data or capped for weak finances.",v:r=>r.vs,f:valCell},
@@ -163,7 +169,7 @@ async function vRank(){
     {k:"net",l:"Net bought, 5D",c:"n",f:r=>`<span class="${cls(r.net)}">${usd(r.net,1)}</span>`},
     {k:"pat",l:"Pattern",c:"l"}];
   const draw=()=>{const q=(st.q||"").trim().toUpperCase();const rows=R.rows.filter(r=>(!q||r.k.includes(q)||(r.n||"").toUpperCase().includes(q)));
-    table(wrap,cols,rows,"t_rank",{sort:"rank",dir:1,limit:200,expand:r=>valDetail(r)+teamDetail(r,Dt[r.k])})};
+    table(wrap,cols,rows,"t_rank",{sort:"rank",dir:1,limit:200,expand:r=>mvNote(r.k)+valDetail(r)+teamDetail(r,Dt[r.k])})};
   $("#rq").oninput=e=>{st.q=e.target.value;save();draw()};
   draw();
 }
