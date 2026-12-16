@@ -456,6 +456,26 @@ class PortfolioTests(unittest.TestCase):
 
 
 
+class ThemedFundTests(unittest.TestCase):
+    def test_single_theme_funds_do_not_vote(self):
+        st = Store(["X", "BIO", "Y"], {"t1": ("Co1", ["X", "BIO"]), "t2": ("Co2", ["Y"])})
+        for f in st.cfg["funds"]:
+            if f["id"] in ("BIO", "Y"):
+                f["themed"] = "Health care"
+        for i, d in enumerate(DAYS):
+            st.put(d, "X", dict(filler(), AAA=(1000, 100000 + i)))                      # price moves only, no trades
+            st.put(d, "Y", dict(filler(), AAA=(1000 + 500 * i, 100000 + 50000 * i)))
+            st.put(d, "BIO", dict(filler(), AAA=(1000 + 500 * i, 100000 + 50000 * i), BBB=(100, 7000)))
+        U = st.universe()
+        by, _ = data.build_moves(U)
+        self.assertEqual(set(U.series), {"X"})
+        self.assertEqual({t: v["funds"] for t, v in U.teams.items()}, {"t1": ["X"]})   # a team with no other fund is gone
+        self.assertEqual([m for lst in by.values() for m in lst], [])                   # their trades are not counted
+        self.assertEqual(U.price("BBB", DAYS[-1]), 70.0)                                # their closing prices still are
+        self.assertEqual(U.coverage(DAYS[-1])[1:], (1, 1))
+        st.close()
+
+
 class AlgerFileTests(unittest.TestCase):
     HEAD = "Product Short Name,Effective Date,Ticker,CUSIP,Security Description,Quantity,Market Value,Percentage Weight\n"
 

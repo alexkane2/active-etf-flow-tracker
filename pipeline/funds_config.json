@@ -195,7 +195,8 @@
    "issuer": "JPMorgan",
    "cusip": "46654Q765",
    "legacy": true,
-   "conv": "close"
+   "conv": "close",
+   "themed": "Health care"
   },
   {
    "id": "HELO",
@@ -251,7 +252,8 @@
    "issuer": "JPMorgan",
    "cusip": "46641Q126",
    "legacy": true,
-   "conv": "close"
+   "conv": "close",
+   "themed": "Real estate"
   },
   {
    "id": "JMEE",
@@ -279,7 +281,8 @@
    "issuer": "JPMorgan",
    "cusip": "46654Q732",
    "legacy": true,
-   "conv": "close"
+   "conv": "close",
+   "themed": "Technology"
   },
   {
    "id": "BLCV",
@@ -314,14 +317,16 @@
    "issuer": "BlackRock",
    "path": "/us/products/339081/ishares-a-i-innovation-and-tech-active-etf",
    "legacy": true,
-   "conv": "close"
+   "conv": "close",
+   "themed": "Technology"
   },
   {
    "id": "TEK",
    "issuer": "BlackRock",
    "path": "/us/products/339083/ishares-technology-opportunities-active-etf",
    "legacy": true,
-   "conv": "close"
+   "conv": "close",
+   "themed": "Technology"
   },
   {
    "id": "ENHI",
@@ -356,14 +361,16 @@
    "issuer": "BlackRock",
    "path": "/us/products/329128/ishares-fintech-active-etf",
    "legacy": true,
-   "conv": "close"
+   "conv": "close",
+   "themed": "Financials"
   },
   {
    "id": "IDEF",
    "issuer": "BlackRock",
    "path": "/us/products/343529/ishares-defense-industrials-and-tech-active-etf",
    "legacy": true,
-   "conv": "close"
+   "conv": "close",
+   "themed": "Defense"
   },
   {
    "id": "BFLX",
@@ -391,14 +398,16 @@
    "issuer": "BlackRock",
    "path": "/us/products/292425/ishares-u-s-tech-independence-focused-etf",
    "legacy": true,
-   "conv": "close"
+   "conv": "close",
+   "themed": "Technology"
   },
   {
    "id": "BMED",
    "issuer": "BlackRock",
    "path": "/us/products/316007/ishares-health-innovation-active-etf",
    "legacy": true,
-   "conv": "close"
+   "conv": "close",
+   "themed": "Health care"
   },
   {
    "id": "BGRO",
@@ -440,7 +449,8 @@
    "issuer": "BlackRock",
    "path": "/us/products/354128/ishares-future-robotics-and-related-technologies-active-etf",
    "legacy": true,
-   "conv": "close"
+   "conv": "close",
+   "themed": "Technology"
   },
   {
    "id": "BIDD",
@@ -454,7 +464,8 @@
    "issuer": "BlackRock",
    "path": "/us/products/345073/ishares-infrastructure-active-etf",
    "legacy": true,
-   "conv": "close"
+   "conv": "close",
+   "themed": "Infrastructure"
   },
   {
    "id": "ARKK",
@@ -470,7 +481,8 @@
    "file": "ARK_NEXT_GENERATION_TECHNOLOGY_ETF_ARKW_HOLDINGS.csv",
    "name": "ARK ARKW",
    "legacy": true,
-   "conv": "sod"
+   "conv": "sod",
+   "themed": "Technology"
   },
   {
    "id": "ARKG",
@@ -478,7 +490,8 @@
    "file": "ARK_GENOMIC_REVOLUTION_ETF_ARKG_HOLDINGS.csv",
    "name": "ARK ARKG",
    "legacy": true,
-   "conv": "sod"
+   "conv": "sod",
+   "themed": "Health care"
   },
   {
    "id": "ARKQ",
@@ -486,7 +499,8 @@
    "file": "ARK_AUTONOMOUS_TECH._%26_ROBOTICS_ETF_ARKQ_HOLDINGS.csv",
    "name": "ARK ARKQ",
    "legacy": true,
-   "conv": "sod"
+   "conv": "sod",
+   "themed": "Technology"
   },
   {
    "id": "ARKF",
@@ -494,7 +508,8 @@
    "file": "ARK_BLOCKCHAIN_%26_FINTECH_INNOVATION_ETF_ARKF_HOLDINGS.csv",
    "name": "ARK ARKF",
    "legacy": true,
-   "conv": "sod"
+   "conv": "sod",
+   "themed": "Financials"
   },
   {
    "id": "ARKX",
@@ -502,7 +517,8 @@
    "file": "ARK_SPACE_%26_DEFENSE_INNOVATION_ETF_ARKX_HOLDINGS.csv",
    "name": "ARK ARKX",
    "legacy": true,
-   "conv": "sod"
+   "conv": "sod",
+   "themed": "Space"
   },
   {
    "id": "TSME",
@@ -561,7 +577,8 @@
    "issuer": "Baron",
    "name": "Baron Financials ETF",
    "url": "https://www.baroncapitalgroup.com/product-detail/baron-financials-etf-bcfn",
-   "conv": "close"
+   "conv": "close",
+   "themed": "Financials"
   },
   {
    "id": "BCGD",
@@ -589,7 +606,8 @@
    "issuer": "Baron",
    "name": "Baron Technology ETF",
    "url": "https://www.baroncapitalgroup.com/product-detail/baron-technology-etf-bctk",
-   "conv": "close"
+   "conv": "close",
+   "themed": "Technology"
   },
   {
    "id": "GSPY",
@@ -684,7 +702,8 @@
    "issuer": "Alger",
    "name": "Alger AI Enablers & Adopters ETF",
    "file": "Daily_Holdings_Alger_AI_Enablers_%26_Adopters_ETF.csv",
-   "conv": "close"
+   "conv": "close",
+   "themed": "Technology"
   }
  ]
 }

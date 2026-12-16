@@ -61,6 +61,9 @@ def buy_time_utc(R):
     return t.astimezone(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
+UNIVERSE = "diversified"          # which funds vote (saved with each daily list)
+
+
 def make_week(D, R, cfg, teams, prev):
     """Build the recommendation for rebalance day R from data available before R's open. Never called twice for R."""
     E = cal.prev_td(R)
@@ -369,8 +372,11 @@ def build(D, out):
     ddir = D + "/daily"
     os.makedirs(ddir, exist_ok=True)
     prev_day = sorted(x[:10] for x in os.listdir(ddir) if x[:10] < E)
-    prev_picks = load("%s/%s.json" % (ddir, prev_day[-1]), {}).get("picks", []) if prev_day else []
-    save("%s/%s.json" % (ddir, E), {"date": E, "method": METHOD_VERSION, "built": now_iso(), "picks": picks,
+    prev_rec = load("%s/%s.json" % (ddir, prev_day[-1]), {}) if prev_day else {}
+    prev_picks = prev_rec.get("picks", [])
+    if prev_day and prev_rec.get("universe") != UNIVERSE:    # saved under other fund rules: compare like with like
+        prev_picks = portfolio.plain_top(portfolio.rank_universe(U, by, prev_day[-1], qmap))
+    save("%s/%s.json" % (ddir, E), {"date": E, "method": METHOD_VERSION, "universe": UNIVERSE, "built": now_iso(), "picks": picks,
                                     "ranking": [[k, ctx["info"][k]["comp"]] for k in ctx["elig"][:50]]})
     w5 = ctx["W"][5]
     blank = {"tb": 0, "ts": 0, "fb": 0, "fs": 0, "cb": 0, "net": 0, "c": {"conv": None}, "cl": None}

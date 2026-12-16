@@ -7,7 +7,7 @@ is a hypothesis until the live track record on the Strategy Performance page say
 
 | Area | Before | Now |
 |---|---|---|
-| Inflow adjustment | Median share change of kept holdings for every fund | Fund shares outstanding where the issuer publishes it (70 of 100 funds), median as a checked fallback |
+| Inflow adjustment | Median share change of kept holdings for every fund | Fund shares outstanding where the issuer publishes it, median as a checked fallback |
 | Dates | Raw file date | Effective market-close date per issuer convention (ARK, Fundstrat, Thrivent and Gotham label files with the next morning's date) |
 | Bad files | Used as-is | Stale, duplicate, truncated and missing files are detected and never read as sales |
 | Corporate actions | Not handled | Splits, cash takeovers, ticker changes and mergers are detected and excluded |
@@ -32,7 +32,16 @@ No private site connections, logins or paid feeds are used. No API keys are need
 
 ## 3. ETF universe
 
-100 ETFs, 32 independent teams, 10 companies (`pipeline/funds_config.json`, `pipeline/teams.json`).
+81 diversified ETFs, 25 independent teams, 10 companies vote in the rankings and the strategy
+(`pipeline/funds_config.json`, `pipeline/teams.json`). Another 19 single-theme ETFs are saved but do not vote.
+
+**Single-theme funds do not count.** A sector or theme fund can only buy its own theme, so its purchase does not say the
+stock beat the rest of the market, and sectors with more such funds would get more votes. The test is what the fund is
+built to buy, not its current weights: a growth fund that holds a lot of technology by choice stays in. Not counted
+(`"themed"` in the config): BAI, TEK, RBTX, IETC, JTEK, BCTK, ARKW, ARKQ, ALAI (technology, AI, robotics); JDOC, BMED, ARKG
+(health care); BCFN, BPAY, ARKF (financials, fintech); JPRE (real estate); IDEF (defense); BILT (infrastructure); ARKX
+(space). Their files are still saved nightly, so they can be restored without a gap. Only their closing prices are used.
+ARKK stays because it buys across sectors.
 
 Included only if the fund is an actively managed equity ETF that posts full holdings with share counts every day in a
 file that can be read automatically. Excluded by design: leveraged, inverse, covered-call and option income,
@@ -186,7 +195,7 @@ XLB, XLU, XLRE), the largest sector funds. Each file gives every trading day's N
 assets. A day's flow = (shares outstanding today − yesterday) × today's NAV; share splits are detected from the NAV
 and not counted as flows. The chart shows the year-to-date total flow for each fund as a share of its net assets on
 the last trading day of the previous year. These are flows into one family of sector funds, a common public gauge of
-sector demand, not all money moving into a sector. The "Tracked managers" column still comes from the 100 active ETFs.
+sector demand, not all money moving into a sector. The "Tracked managers" column still comes from the 81 diversified active ETFs.
 
 ## 8. Manager Quality (`ics/quality.py`)
 
@@ -284,6 +293,9 @@ python3 -m unittest discover -s tests     # tests only
 
 ## 14. Version history
 
+* **Diversified funds only (Dec 16, 2026).** 19 single-theme ETFs no longer count in the rankings, manager results,
+  sector table or tracked strategy (section 3). Scoring formulas are unchanged. Weekly lists locked before this change
+  are unchanged; the first list locked under it is Dec 22, 2026. The legacy Favor Score keeps its original funds.
 * **Alger added (Dec 16, 2026).** ATFV, CNEQ, FRTY and ALAI, as one team. Alger has posted full daily holdings since
   these funds became transparent; the file is dated with the market close it describes (checked against other issuers'
   prices for Dec 15, 2026). Their first trades appear once a second daily file is saved. Restricted Anthropic shares are

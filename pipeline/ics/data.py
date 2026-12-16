@@ -54,13 +54,17 @@ class Universe:
     def __init__(self, D, cfg, teams, cutoff=None, max_date=None):
         """cutoff: ISO time; only files fetched by then are used (point-in-time). max_date: ignore later effective dates."""
         self.D = D
-        self.cfg = {f["id"]: f for f in cfg["funds"]}
-        self.teams = {t["id"]: t for t in teams["teams"]}
-        self.team_of = {f: t["id"] for t in teams["teams"] for f in t["funds"]}
+        # Single-theme funds ("themed" in funds_config.json) are saved every night but never vote: they can only buy their
+        # own theme, so their trades do not compare a stock with the whole market. Only their closing prices are used.
+        every = {f["id"]: f for f in cfg["funds"]}
+        self.cfg = {i: f for i, f in every.items() if not f.get("themed")}
+        self.teams = {t["id"]: dict(t, funds=[f for f in t["funds"] if not every.get(f, {}).get("themed")]) for t in teams["teams"]}
+        self.teams = {i: t for i, t in self.teams.items() if t["funds"]}
+        self.team_of = {f: i for i, t in self.teams.items() for f in t["funds"]}
         self.us = load(D + "/us.json", {})
         self.sec = load(D + "/sec.json", {})
         self.flags = {}                       # fund -> [(raw date, reason)] files left out by validation
-        self.series = {}
+        self.series, self.price_only = {}, {}
         cut = _iso(cutoff) if cutoff else None
         raw = {}
         for name in sorted(os.listdir(D + "/snap")):
@@ -69,10 +73,10 @@ class Universe:
             s = json.load(open("%s/snap/%s" % (D, name)))
             rd = s["date"]
             for fid, rows in s["funds"].items():
-                if fid not in self.cfg:
+                if fid not in every:
                     continue
                 meta = (s.get("meta") or {}).get(fid, {})
-                conv = meta.get("conv") or self.cfg[fid].get("conv", "close")
+                conv = meta.get("conv") or every[fid].get("conv", "close")
                 eff = cal.prev_td(rd) if conv == "sod" else cal.on_or_before(rd)
                 if max_date and eff > max_date:
                     continue
@@ -98,7 +102,7 @@ class Universe:
                 ser.append(e)
                 prev = e
             if ser:
-                self.series[fid] = ser
+                (self.series if fid in self.cfg else self.price_only)[fid] = ser
         self.dates = sorted({e.date for ser in self.series.values() for e in ser})
         self.prices = self._prices()
 
@@ -158,7 +162,7 @@ class Universe:
     def _prices(self):
         """Closing prices by stock and date: holdings-implied (US-listed lines only), then screener closes."""
         acc = {}
-        for ser in self.series.values():
+        for ser in [*self.series.values(), *self.price_only.values()]:
             for e in ser:
                 for k, (s, m, pure) in e.us.items():
                     if pure and s > 0 and m > 0:
