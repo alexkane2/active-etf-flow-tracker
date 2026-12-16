@@ -7,7 +7,7 @@ is a hypothesis until the live track record on the Strategy Performance page say
 
 | Area | Before | Now |
 |---|---|---|
-| Inflow adjustment | Median share change of kept holdings for every fund | Fund shares outstanding where the issuer publishes it (70 of 96 funds), median as a checked fallback |
+| Inflow adjustment | Median share change of kept holdings for every fund | Fund shares outstanding where the issuer publishes it (70 of 100 funds), median as a checked fallback |
 | Dates | Raw file date | Effective market-close date per issuer convention (ARK, Fundstrat, Thrivent and Gotham label files with the next morning's date) |
 | Bad files | Used as-is | Stale, duplicate, truncated and missing files are detected and never read as sales |
 | Corporate actions | Not handled | Splits, cash takeovers, ticker changes and mergers are detected and excluded |
@@ -23,7 +23,7 @@ run every day as Strategy A.
 
 | Data | Source | Notes |
 |---|---|---|
-| Daily holdings | Each issuer's public holdings file (iShares CSV, JPMorgan XLSX, Capital Group, ARK CSV, Thrivent, Fundstrat, Baron CSV, Gotham CSV, Avantis page data) | Read once per weekday night |
+| Daily holdings | Each issuer's public holdings file (iShares CSV, JPMorgan XLSX, Capital Group, ARK CSV, Thrivent, Fundstrat, Baron CSV, Gotham CSV, Avantis page data, Alger CSV) | Read once per weekday night |
 | ETF shares outstanding, NAV, net assets | iShares file header, JPMorgan product data, Baron price file, Avantis page data | Used for the inflow adjustment |
 | Market cap, listing type, sector, name, close, volume | Nasdaq stock screener | US-listed names only |
 | Benchmarks and fund histories | Nasdaq historical prices | SPY, QQQ, style and sector ETFs; up to 10 years per fund |
@@ -32,7 +32,7 @@ No private site connections, logins or paid feeds are used. No API keys are need
 
 ## 3. ETF universe
 
-96 ETFs, 31 independent teams, 9 companies (`pipeline/funds_config.json`, `pipeline/teams.json`).
+100 ETFs, 32 independent teams, 10 companies (`pipeline/funds_config.json`, `pipeline/teams.json`).
 
 Included only if the fund is an actively managed equity ETF that posts full holdings with share counts every day in a
 file that can be read automatically. Excluded by design: leveraged, inverse, covered-call and option income,
@@ -49,7 +49,7 @@ Funds researched but not added:
 | Fidelity active equity ETFs | No daily holdings file |
 | T. Rowe Price active ETFs | Holdings only through a private site API |
 | Humilis HIS, HISV, HISD, HISM | Holdings table loads through a private site request |
-| Alger ATFV | Discloses holdings monthly with a 60-day lag |
+| Alger INVN | Tracks an index (Alger Russell Innovation Index), not actively managed |
 | Alpha Architect QVAL, ROE, ITAN | Holdings table loads through a private site request |
 | Harbor WINN | Daily file has weights only, no share counts |
 | ALPS RFDA | Download needs a browser script |
@@ -186,7 +186,7 @@ XLB, XLU, XLRE), the largest sector funds. Each file gives every trading day's N
 assets. A day's flow = (shares outstanding today − yesterday) × today's NAV; share splits are detected from the NAV
 and not counted as flows. The chart shows the year-to-date total flow for each fund as a share of its net assets on
 the last trading day of the previous year. These are flows into one family of sector funds, a common public gauge of
-sector demand, not all money moving into a sector. The "Tracked managers" column still comes from the 96 active ETFs.
+sector demand, not all money moving into a sector. The "Tracked managers" column still comes from the 100 active ETFs.
 
 ## 8. Manager Quality (`ics/quality.py`)
 
@@ -265,7 +265,7 @@ Their picks are still saved inside each weekly file.
 
 * History starts Nov 27, 2026. 20, 30 and 60 day windows, manager quality and every performance number need weeks to
   months before they mean anything.
-* Capital Group, ARK, Thrivent, Fundstrat and Gotham do not publish shares outstanding, so their inflow adjustment is
+* Capital Group, ARK, Thrivent, Fundstrat, Gotham and Alger do not publish shares outstanding, so their inflow adjustment is
   estimated from the median.
 * Trading volume history starts Dec 8, 2026, so the $20M liquidity rule is noted but cannot exclude anything for the
   first few weeks.
@@ -284,6 +284,12 @@ python3 -m unittest discover -s tests     # tests only
 
 ## 14. Version history
 
+* **Alger added (Dec 16, 2026).** ATFV, CNEQ, FRTY and ALAI, as one team. Alger has posted full daily holdings since
+  these funds became transparent; the file is dated with the market close it describes (checked against other issuers'
+  prices for Dec 15, 2026). Their first trades appear once a second daily file is saved. Restricted Anthropic shares are
+  counted with ANT, so the end of a restriction is not read as a purchase. Private companies in these funds are kept in
+  fund assets but are not scored. On Dec 16 the files were posted about 9:45 AM Central, which is after the Tuesday
+  lock, so Alger's Monday changes may miss that week's list. Saved weekly lists are unchanged.
 * **Sector ETF flows (Dec 14, 2026).** The Sector Rotation chart now shows year-to-date flows into the 11 Select
   Sector SPDR ETFs (section 7c), with 1, 5 and 30 day flows in the table beside the tracked managers' net buying.
 * **Value Score VS-2.0 (Dec 14, 2026).** Rebuilt as five categories (undervaluation, bottom proximity, recovery

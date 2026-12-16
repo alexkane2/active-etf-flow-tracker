@@ -656,6 +656,35 @@
    "issuer": "Avantis",
    "slug": "avantis-us-quality-etf",
    "conv": "close"
+  },
+  {
+   "id": "ATFV",
+   "issuer": "Alger",
+   "name": "Alger 35 ETF",
+   "file": "Daily_Holdings_Alger_35_ETF.csv",
+   "conv": "close"
+  },
+  {
+   "id": "CNEQ",
+   "issuer": "Alger",
+   "name": "Alger Concentrated Equity ETF",
+   "file": "Daily_Holdings_Alger_Concentrated_Equity_ETF.csv",
+   "bench": "IWF",
+   "conv": "close"
+  },
+  {
+   "id": "FRTY",
+   "issuer": "Alger",
+   "name": "Alger Mid Cap 40 ETF",
+   "file": "Daily_Holdings_Alger_Mid_Cap_40_ETF.csv",
+   "conv": "close"
+  },
+  {
+   "id": "ALAI",
+   "issuer": "Alger",
+   "name": "Alger AI Enablers & Adopters ETF",
+   "file": "Daily_Holdings_Alger_AI_Enablers_%26_Adopters_ETF.csv",
+   "conv": "close"
   }
  ]
 }

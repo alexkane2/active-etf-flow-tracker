@@ -278,7 +278,7 @@ async function vSector(){
     {k:"etf",l:"ETF",c:"l"},
     {k:"flow",l:"Flow, "+lab,c:"n",f:x=>`<span class="${cls(x.flow)}">${usd(x.flow,1)}</span> <span class="bar" style="width:${Math.round(70*Math.abs(x.flow)/mx)}px;background:${x.flow>=0?"var(--buy)":"var(--sell)"}"></span>`},
     {k:"fp",l:"% of fund",c:"n",f:x=>`<span class="${cls(x.fp)}">${pp(x.fp)}</span>`},
-    {k:"mnet",l:"Tracked managers"+(partial?"*":""),c:"n",t:"Net buying in this sector by the 96 active ETFs this tracker follows"+(partial?", since tracking began "+dt(since):""),f:x=>`<span class="${cls(x.mnet)}">${usd(x.mnet,1)}</span>`},
+    {k:"mnet",l:"Tracked managers"+(partial?"*":""),c:"n",t:"Net buying in this sector by the active ETFs this tracker follows"+(partial?", since tracking began "+dt(since):""),f:x=>`<span class="${cls(x.mnet)}">${usd(x.mnet,1)}</span>`},
     {k:"top",l:"Managers bought most",c:"l",v:false,f:x=>esc(x.top.join(", "))||"–"}],rows,"t_sec2",{sort:"flow"});
   if(partial)wrap.insertAdjacentHTML("beforeend",`<p class="dim" style="font-size:11px;margin:8px 16px">* Tracked managers' numbers only go back to ${dt(since)} ${since.slice(0,4)}, when tracking began.</p>`);
 }

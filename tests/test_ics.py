@@ -455,5 +455,38 @@ class PortfolioTests(unittest.TestCase):
         self.assertEqual(picks, ["TIE", "S00"] + ["S%02d" % i for i in range(1, 9)])   # no rules, no sector cap, ties by net buying
 
 
+
+class AlgerFileTests(unittest.TestCase):
+    HEAD = "Product Short Name,Effective Date,Ticker,CUSIP,Security Description,Quantity,Market Value,Percentage Weight\n"
+
+    def read(self, body):
+        import pipeline as P
+        old, P.get = P.get, lambda url, tries=3: (self.HEAD + body).encode()
+        f = {"id": "CNEQ", "name": "Alger Concentrated Equity ETF", "file": "x.csv"}
+        try:
+            return P.f_alger(f) + (f.get("_meta"),)
+        finally:
+            P.get = old
+
+    def test_rows_dates_aliases_and_assets(self):
+        asof, name, rows, meta = self.read(
+            'CNEQ,12/15/2026,,,Cash,-100.0,"-100.00",-0.1 %\n'
+            'CNEQ,12/15/2026,AAPL,037833100,APPLE INC USD 0.00001,10.0000,"3,276.80",3 %\n'
+            'CNEQ,12/15/2026,2156478D,G3730V105,FTAI AVIATION LTD USD 1.0,5.0000,"881.55",1 %\n'
+            'CNEQ,12/15/2026,ANTHROP,,ANTHROPIC PBC Restricted Shares,10.0000,"1,188.70",1 %\n'
+            'CNEQ,12/15/2026,000660,Y8085F100,SK HYNIX INC KRW 5000.0,1.0000,"845.20",1 %\n'
+            'ATFV,12/15/2026,MSFT,594918104,MICROSOFT COM USD0.00000625,9.0000,"3,800.00",1 %\n')
+        self.assertEqual(asof, "2026-12-15")
+        by = {r["t"]: r for r in rows}
+        self.assertEqual(set(by), {"AAPL", "FTAI", "ANT", "000660"})      # no cash, no other fund's rows
+        self.assertEqual((by["AAPL"]["sh"], by["AAPL"]["mv"], by["AAPL"]["n"]), (10.0, 3276.8, "APPLE INC"))
+        self.assertEqual(by["000660"]["c"], "South Korea")
+        self.assertEqual(meta["tna"], round(-100 + 3276.8 + 881.55 + 1188.7 + 845.2))
+
+    def test_wrong_file_is_an_error(self):
+        with self.assertRaises(RuntimeError):
+            self.read('ATFV,12/15/2026,MSFT,594918104,MICROSOFT COM,9.0000,"3,800.00",1 %\n')
+
+
 if __name__ == "__main__":
     unittest.main()

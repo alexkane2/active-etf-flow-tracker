@@ -406,6 +406,20 @@
     "AVSU",
     "AVUQ"
    ]
+  },
+  {
+   "id": "alger",
+   "company": "Alger",
+   "name": "Alger",
+   "style": "discretionary",
+   "basis": "assumed",
+   "note": "Each ETF has its own portfolio managers, but they share Alger's research and many holdings; grouped conservatively so one idea counts once.",
+   "funds": [
+    "ATFV",
+    "CNEQ",
+    "FRTY",
+    "ALAI"
+   ]
   }
  ]
 }

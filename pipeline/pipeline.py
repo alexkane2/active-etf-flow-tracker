@@ -263,9 +263,34 @@ def f_avantis(f):
     return asof, (name.group(1) if name else f["id"]), out
 
 
+ALGER_ALIAS = {"2156478D": "FTAI", "ANTHROP": "ANT"}   # placeholder ticker; restricted shares of a listed stock (counted with it)
+ALGER_LOCAL = {"KRW": "South Korea", "JPY": "Japan", "TWD": "Taiwan", "HKD": "Hong Kong"}
+
+
+def f_alger(f):
+    txt = get("https://www.alger.com/AlgerETFDailyHoldings/" + f["file"]).decode("utf-8-sig", "replace")
+    out, asof, tna = [], None, 0.0
+    for r in csv.DictReader(io.StringIO(txt)):
+        if r.get("Product Short Name") != f["id"] or not re.match(r"\d+/\d+/\d+", r.get("Effective Date") or ""):
+            continue
+        asof = pdate(r["Effective Date"])
+        tna += num(r["Market Value"])                        # every line, cash included
+        t, d = (r["Ticker"] or "").strip(), re.sub(r"\s+", " ", r["Security Description"] or "").strip()
+        if not t:
+            continue
+        cur = re.search(r"\b([A-Z]{3}) ?[\d.]+( ADR)?$", d)
+        ctry = ALGER_LOCAL.get(cur.group(1), "") if cur and t.isdigit() else "United States"
+        nm = re.sub(r"( COM)? ([A-Z]{3} ?[\d.]+( ADR)?|NPV)$", "", d)
+        out.append(dict(t=ALGER_ALIAS.get(t, t), n=clean_name(nm), sh=num(r["Quantity"]), mv=num(r["Market Value"]), c=ctry, s="", i=""))
+    if not asof:
+        raise RuntimeError("no %s rows in the file" % f["id"])
+    f["_meta"] = {"tna": round(tna)}
+    return asof, f["name"], out
+
+
 ADAPTERS = {"Capital Group": f_capital, "JPMorgan": f_jpm, "BlackRock": f_ishares, "ARK": f_ark,
             "Thrivent": f_thrivent, "Fundstrat": f_fundstrat,
-            "Baron": f_baron, "Gotham": f_gotham, "Avantis": f_avantis}
+            "Baron": f_baron, "Gotham": f_gotham, "Avantis": f_avantis, "Alger": f_alger}
 
 
 def load(p, default):
@@ -486,7 +511,7 @@ def fundperf(D, force=False):
         return cache[s]
     for f in CFG["funds"]:
         nm = (names.get(f["id"]) or {}).get("name") or f.get("name") or f["id"]
-        b = quality.fund_benchmark(nm)
+        b = f.get("bench") or quality.fund_benchmark(nm)
         try:
             st = quality.perf_stats(hist(f["id"]), hist(b))
             if st:
