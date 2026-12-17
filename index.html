@@ -69,6 +69,7 @@ tbody tr.open td{background:#151b23}
 .score i b{position:absolute;top:0;bottom:0;border-radius:4px}
 .mv{margin-left:5px;font:600 9px var(--display);letter-spacing:.06em;text-transform:uppercase;opacity:.8;vertical-align:1px}
 .bar{display:inline-block;height:7px;border-radius:3px;vertical-align:middle}
+.mgr>table>thead>tr>th:last-child,.mgr>table>tbody>tr:not(.d)>td:last-child{padding-right:56px}
 tr.hs td{border-bottom:0;padding-bottom:2px}
 tr.sub td{text-align:left;white-space:normal;padding:0 12px 10px;font-size:12px;color:var(--muted)}
 tr.d td{background:var(--panel);text-align:left;white-space:normal;padding:10px 12px 14px}
@@ -97,7 +98,7 @@ svg text{font:11px var(--mono);fill:var(--muted)}
 .stip .n{font-family:var(--mono);color:var(--text)}
 .vdet summary{cursor:pointer;color:var(--amber);font-size:12px;margin:4px 0}
 sup.dim{font-size:9px;margin-left:1px}
-@media (max-width:560px){h1{font-size:17px} th,td{padding:6px 8px} td.name{max-width:120px} input[type=search]{width:130px} td.w{min-width:260px}}
+@media (max-width:560px){.mgr>table>thead>tr>th:last-child,.mgr>table>tbody>tr:not(.d)>td:last-child{padding-right:24px} h1{font-size:17px} th,td{padding:6px 8px} td.name{max-width:120px} input[type=search]{width:130px} td.w{min-width:260px}}
 </style>
 </head>
 <body>
@@ -226,7 +227,7 @@ function teamDetail(r,teams){
 /* ---------- 2. Manager Leaderboard ---------- */
 async function vMgr(){
   const m=await get("managers");const [strip,wrap]=layout();
-  strip.remove();
+  strip.remove();wrap.classList.add("mgr");
   /* plain average over the team's counted ETFs that have a number */
   const x1=r=>{const v=Object.values(r.perf||{}).map(p=>p.x1).filter(x=>x!=null);return v.length?{avg:v.reduce((a,b)=>a+b,0)/v.length,n:v.length}:null};
   const cell=(v,r,why)=>v?`<span class="${cls(v.avg)}" title="Average of ${v.n} of ${r.funds.length} ETF${r.funds.length>1?"s":""}${v.n<r.funds.length?". "+why:""}">${pct(v.avg,1,1)}</span>`:`<span class="dim" title="${why}">–</span>`;
