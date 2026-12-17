@@ -229,7 +229,7 @@ async function vMgr(){
   strip.remove();
   const h=r=>r.buy&&r.buy["20"];const sl=r=>r.sell&&r.sell["20"];
   const perfAvg=(r,f)=>{const v=Object.values(r.perf||{}).map(p=>p[f]).filter(x=>x!=null);return v.length?v.reduce((a,b)=>a+b,0)/v.length:null};
-  const cols=[{k:"name",l:"Team",c:"k"},{k:"co",l:"Company",c:"l"},{k:"style",l:"Style",c:"l"},
+  const cols=[{k:"name",l:"Team",c:"k"},{k:"co",l:"Company",c:"l"},
     {k:"nf",l:"ETFs",c:"n",v:r=>r.funds.length,f:r=>r.funds.length},
     {k:"obs",l:"Trades tracked",c:"n"},{k:"n20",l:"Scored (20D)",c:"n",v:r=>h(r)?h(r).n:0,f:r=>h(r)?h(r).n:0},
     {k:"a20",l:"Buys vs SPY, 20D",c:"n",v:r=>h(r)?h(r).mean:null,f:r=>h(r)?`<span class="${cls(h(r).mean)}">${pct(h(r).mean,1,1)}</span>`:"–"},
