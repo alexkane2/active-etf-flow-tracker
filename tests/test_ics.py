@@ -508,5 +508,17 @@ class AlgerFileTests(unittest.TestCase):
             self.read('ATFV,12/15/2026,MSFT,594918104,MICROSOFT COM,9.0000,"3,800.00",1 %\n')
 
 
+
+class Quotes(unittest.TestCase):
+    def test_parse_maps_share_classes_and_skips_bad_quotes(self):
+        import quotes
+        meta = lambda **k: [{"meta": dict({"regularMarketPrice": 10.0, "regularMarketChangePercent": -1.25, "regularMarketTime": 5}, **k)}]
+        doc = {"spark": {"result": [
+            {"symbol": "BRK-B", "response": meta()}, {"symbol": "AAA", "response": meta(regularMarketChangePercent=0)},
+            {"symbol": "BBB", "response": meta(regularMarketChangePercent=None)}, {"symbol": "CCC", "response": []},
+            {"symbol": "ZZZ", "response": meta()}]}}
+        self.assertEqual(quotes.parse(doc, ["BRK/B", "AAA", "BBB", "CCC"]), {"BRK/B": [10.0, -0.0125, 5], "AAA": [10.0, 0.0, 5]})
+
+
 if __name__ == "__main__":
     unittest.main()

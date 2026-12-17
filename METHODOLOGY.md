@@ -187,6 +187,13 @@ used and labelled as such), EPS revisions over 90 days until our own weekly reco
 they can be checked against 30, 90, 180 and 365 day forward returns once enough history exists; they should change
 only after that evidence, with a new version number.
 
+## 7a. 1-day price change (`api/quotes.js`, `pipeline/quotes.py`)
+
+Shown in Stock Rankings for convenience only; it never affects a score, the ranking or the tracked strategy. It is the
+change from the previous close in regular trading, from Yahoo Finance's public quote feed. The public site reads it live
+(refreshed each minute). Each daily update also saves the prices to `data/ics/quotes.json`, which is shown, with its
+time, wherever the live feed is not available (such as the Claude artifact copy).
+
 ## 7c. Sector ETF flows (`pipeline/sectorflows.py`, `ics/build.py`)
 
 The Sector Rotation chart and the flow columns of its table come from a public source, not from the tracked

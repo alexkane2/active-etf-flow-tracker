@@ -18,6 +18,7 @@ import pipeline as P                                    # noqa: E402
 from ics import build as B                              # noqa: E402
 import valuedata as V                                   # noqa: E402
 import sectorflows as SF                                # noqa: E402
+import quotes as Q                                      # noqa: E402
 
 STATE = os.path.join(ROOT, "state")
 
@@ -40,6 +41,11 @@ def main():
     P.build(STATE)                                       # legacy Favor Score (unchanged method)
     shutil.copy(os.path.join(STATE, "agg.json"), os.path.join(ROOT, "data", "agg.json"))
     B.build(STATE, os.path.join(ROOT, "data", "ics"))
+    if "--no-fetch" not in sys.argv:
+        try:                                             # 1-day price change shown in Stock Rankings (display only)
+            Q.update(ROOT)
+        except Exception as e:
+            print("stock prices skipped: %s" % str(e)[:80])
     r = subprocess.run([sys.executable, "-W", "ignore", "-m", "unittest", "discover", "-s", os.path.join(ROOT, "tests"), "-q"], cwd=ROOT)
     if r.returncode:
         print("TESTS FAILED: do not publish this build")

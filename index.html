@@ -147,12 +147,22 @@ function seg(opts,cur,on){const d=document.createElement("div");d.className="seg
 function layout(){const m=$("#main");m.innerHTML=`<div class="strip" id="strip"></div><div class="wrap" id="wrap"></div>`;return[$("#strip"),$("#wrap")]}
 const mini=(head,rows)=>`<div class="mini-wrap"><table class="mini"><thead><tr>${head.map(h=>`<th class="${h[1]||""}">${h[0]}</th>`).join("")}</tr></thead><tbody>${rows.join("")}</tbody></table></div>`;
 
+/* ---------- 1-day price change: saved prices first, then the site's live feed, refreshed each minute ---------- */
+let Q={},QT=0,QLIVE=false,qTimer;
+const ctDay=t=>new Date(t*1000).toLocaleDateString("en-US",{timeZone:"America/Chicago",month:"short",day:"numeric"});
+const ctTime=t=>new Date(t*1000).toLocaleString("en-US",{timeZone:"America/Chicago",month:"short",day:"numeric",hour:"numeric",minute:"2-digit"});
+function setQ(d){const q={};for(const k in d.q)if(d.q[k])q[k]=d.q[k];Q=Object.assign({},Q,q);QT=Math.max(0,...Object.values(Q).map(x=>x[2]));QLIVE=!!d.live}
+function pxCell(k){const x=Q[k];if(!x)return'<span class="dim">–</span>';const old=ctDay(x[2])!=ctDay(QT);
+  return`<span class="${old?"dim":cls(x[1])}" title="$${x[0].toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2})} at ${ctTime(x[2])} CT${old?". No trades since then.":""}">${pct(x[1],2,1)}</span>`}
+function showQ(){document.querySelectorAll("[data-q]").forEach(e=>{e.innerHTML=pxCell(e.dataset.q)});const n=$("#qnote");if(n)n.textContent=QT?`${QLIVE?"Live prices":"Saved prices"}, ${ctTime(QT)} CT`:""}
+async function liveQ(){if(document.hidden)return;try{const r=await fetch("api/quotes");if(!r.ok)throw 0;const d=await r.json();if(!d.q)throw 0;setQ(d)}catch(e){QLIVE=false}showQ()}
+
 /* ---------- 1. Stock Rankings ---------- */
 async function vRank(){
-  const [R,Dt,Sm]=await Promise.all([get("rankings"),get("detail"),get("summary").catch(()=>({}))]);VCFG=R.meta.value_cfg||null;const [strip,wrap]=layout();const st=S.rk||(S.rk={});
+  const [R,Dt,Sm]=await Promise.all([get("rankings"),get("detail"),get("summary").catch(()=>({}))]);VCFG=R.meta.value_cfg||null;if(!QT)setQ(await get("quotes").catch(()=>({q:{}})));const [strip,wrap]=layout();const st=S.rk||(S.rk={});
   const hd=R.meta.history_days;
   const r1=document.createElement("div");r1.className="row";
-  r1.innerHTML=`<input type="search" id="rq" placeholder="Ticker or name" aria-label="Search" value="${esc(st.q||"")}">`;
+  r1.innerHTML=`<input type="search" id="rq" placeholder="Ticker or name" aria-label="Search" value="${esc(st.q||"")}"><span class="dim" id="qnote" style="font-size:12px"></span>`;
   strip.appendChild(r1);
   const W=["1","5","20","30","60"];
   /* top 10 changes since the previous trading day: In = joined, Out = dropped */
@@ -161,6 +171,7 @@ async function vRank(){
   const mvTag=k=>mv[k]?`<span class="mv ${cls(mv[k])}" title="${mvText(k)}">${mv[k]>0?"In":"Out"}</span>`:"";
   const mvNote=k=>mv[k]?`<p class="msg ${cls(mv[k])}">${mvText(k)}</p>`:"";
   const cols=[{k:"rank",l:"#",c:"n",v:r=>r.rank},{k:"k",l:"Ticker",c:"k",f:r=>esc(r.k)+mvTag(r.k)},{k:"n",l:"Company",c:"l name"},
+    {k:"px",l:"Price, 1 day",c:"n",t:"Stock price change since the previous day's close. Before the market opens it shows the last trading day's change. Does not affect the score.",v:r=>Q[r.k]?Q[r.k][1]:null,f:r=>`<span data-q="${esc(r.k)}">${pxCell(r.k)}</span>`},
     {k:"comp",l:"Score",c:"n",f:r=>scoreBar(r.comp)},
     ...W.map(w=>({k:"i"+w,l:w+"D"+(+w>hd?"*":""),c:"n",t:+w>hd?`Only ${hd} days of history so far`:`Score over the last ${w} trading days`,v:r=>r.ics[w],f:r=>r.ics[w]==null?'<span class="dim">50</span>':`<span class="${+w>hd?"inc":cls(r.ics[w]-50)}">${r.ics[w].toFixed(0)}</span>`})),
     {k:"vs",l:"Value Score",c:"n",t:"Value Score 0 to 100: a quality, undervalued company in the early stage of a recovery. 30% undervaluation, 20% bottom proximity, 20% recovery momentum, 15% financial quality, 15% earnings recovery. 85+ exceptional, 70+ strong, 55+ moderate, 40+ limited. * = partial data or capped for weak finances.",v:r=>r.vs,f:valCell},
@@ -171,7 +182,7 @@ async function vRank(){
   const draw=()=>{const q=(st.q||"").trim().toUpperCase();const rows=R.rows.filter(r=>(!q||r.k.includes(q)||(r.n||"").toUpperCase().includes(q)));
     table(wrap,cols,rows,"t_rank",{sort:"rank",dir:1,limit:200,expand:r=>mvNote(r.k)+valDetail(r)+teamDetail(r,Dt[r.k])})};
   $("#rq").oninput=e=>{st.q=e.target.value;save();draw()};
-  draw();
+  draw();showQ();liveQ();clearInterval(qTimer);qTimer=setInterval(()=>{if($("#qnote"))liveQ();else clearInterval(qTimer)},60000);
 }
 function valCell(r){if(r.vs==null)return`<span class="dim" title="${esc(r.vl||"No data")}">–</span>`;const c=r.vs>=70?"pos":r.vs<40?"neg":"";return`<span class="${c}" title="${esc(r.vl)}${r.vpartial?" (partial data)":""}">${r.vs.toFixed(0)}${r.vpartial||r.vcap?'<sup class="dim">*</sup>':""}</span>`}
 const VFMT={fpe:(v,r)=>v==null?"loss expected":v.toFixed(1)+"x",
