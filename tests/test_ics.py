@@ -510,6 +510,19 @@ class AlgerFileTests(unittest.TestCase):
 
 
 
+
+class DimensionalFiles(unittest.TestCase):
+    def test_one_stock_gets_one_label_in_every_fund(self):
+        import pipeline as P
+        row = lambda t, isin, sh=10, mv=100, d="X INC COMMON STOCK USD.01": dict(ticker=t, isin=isin, shares=str(sh), market_value=str(mv), description=d)
+        clean = [row("LIN", "IE1"), row("J", "US1"), row("DEC", "US2"), row("BRK.B", "US3")]
+        messy = [row("LIN U", "IE1"), row("2138301D", "US1"), row("DE", "US2"), row("BRK/B US", "US3"), row("DE US", "US4"),
+                 row("", "", 0, 50, "CASH AND CASH EQUIVALENTS"), row("ESZ26", "", 5, 60, "S+P500 EMINI FUT"), row("", "US9CVR", 5, 1)]
+        out, tna = P.dim_parse(messy, P.dim_labels([clean, clean, messy]))
+        self.assertEqual([r["t"] for r in out], ["LIN", "J", "DEC", "BRK.B", "DE"])      # no cash, futures or leftovers
+        self.assertEqual((tna, out[0]["n"]), (611, "X INC"))
+
+
 class OneOff(unittest.TestCase):
     def test_one_off_rebalance_trades_but_is_not_a_new_week(self):
         days = ["2026-12-15", "2026-12-16", "2026-12-17", "2026-12-18", "2026-12-21", "2026-12-22", "2026-12-23"]

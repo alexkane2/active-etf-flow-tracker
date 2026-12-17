@@ -61,7 +61,7 @@ def buy_time_utc(R):
     return t.astimezone(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
-UNIVERSE = "diversified"          # which funds vote (saved with each daily list)
+UNIVERSE = "diversified+dimensional"          # which funds vote (saved with each daily list)
 
 
 def make_week(D, R, cfg, teams, prev, one_off_at=None):

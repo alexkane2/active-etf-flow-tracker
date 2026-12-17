@@ -23,7 +23,7 @@ run every day as Strategy A.
 
 | Data | Source | Notes |
 |---|---|---|
-| Daily holdings | Each issuer's public holdings file (iShares CSV, JPMorgan XLSX, Capital Group, ARK CSV, Thrivent, Fundstrat, Baron CSV, Gotham CSV, Avantis page data, Alger CSV) | Read once per weekday night |
+| Daily holdings | Each issuer's public holdings file (iShares CSV, JPMorgan XLSX, Capital Group, ARK CSV, Thrivent, Fundstrat, Baron CSV, Gotham CSV, Avantis page data, Alger CSV, Dimensional CSV) | Read once per weekday night |
 | ETF shares outstanding, NAV, net assets | iShares file header, JPMorgan product data, Baron price file, Avantis page data | Used for the inflow adjustment |
 | Market cap, listing type, sector, name, close, volume | Nasdaq stock screener | US-listed names only |
 | Benchmarks and fund histories | Nasdaq historical prices | SPY, QQQ, style and sector ETFs; up to 10 years per fund |
@@ -32,7 +32,7 @@ No private site connections, logins or paid feeds are used. No API keys are need
 
 ## 3. ETF universe
 
-81 diversified ETFs, 25 independent teams, 10 companies vote in the rankings and the strategy
+94 diversified ETFs, 26 independent teams, 11 companies vote in the rankings and the strategy
 (`pipeline/funds_config.json`, `pipeline/teams.json`). Another 19 single-theme ETFs are saved but do not vote.
 
 **Single-theme funds do not count.** A sector or theme fund can only buy its own theme, so its purchase does not say the
@@ -48,7 +48,7 @@ file that can be read automatically. Excluded by design: leveraged, inverse, cov
 passive index, fund-of-funds and bond ETFs.
 
 Each team is labelled discretionary, quant or factor. Quant and factor teams (BlackRock Systematic, JPMorgan Research
-Enhanced Index and Disciplined, Fundstrat, Gotham, Avantis) are included but can be filtered out (Strategy E1 uses
+Enhanced Index and Disciplined, Fundstrat, Gotham, Avantis, Dimensional) are included but can be filtered out (Strategy E1 uses
 discretionary teams only).
 
 Funds researched but not added:
@@ -62,7 +62,9 @@ Funds researched but not added:
 | Alpha Architect QVAL, ROE, ITAN | Holdings table loads through a private site request |
 | Harbor WINN | Daily file has weights only, no share counts |
 | ALPS RFDA | Download needs a browser script |
-| Dimensional | Holdings only through an API |
+| Dimensional DLCU | Aims to match the S&P 500 |
+| Dimensional DFUS, DFAU, DFAL | Close to owning the whole market, so trades say little about stock choice |
+| Dimensional international, emerging, world, real estate and bond ETFs | Foreign-listed shares, other funds, a single sector, or no stocks |
 | AB HIDV | Monthly holdings |
 | Principal BCHP, PY, USMC, PSC, BYRE | Site blocks automated downloads (removed at the owner's request) |
 | Brandes, Davis, SEI, PGIM, GMO, Eagle | No daily holdings file found |
@@ -202,7 +204,7 @@ XLB, XLU, XLRE), the largest sector funds. Each file gives every trading day's N
 assets. A day's flow = (shares outstanding today − yesterday) × today's NAV; share splits are detected from the NAV
 and not counted as flows. The chart shows the year-to-date total flow for each fund as a share of its net assets on
 the last trading day of the previous year. These are flows into one family of sector funds, a common public gauge of
-sector demand, not all money moving into a sector. The "Tracked managers" column still comes from the 81 diversified active ETFs.
+sector demand, not all money moving into a sector. The "Tracked managers" column still comes from the 94 diversified active ETFs.
 
 ## 8. Manager Quality (`ics/quality.py`)
 
@@ -300,6 +302,12 @@ python3 -m unittest discover -s tests     # tests only
 
 ## 14. Version history
 
+* **Dimensional added (Dec 17, 2026).** 13 U.S. equity ETFs (DFAC, DCOR, DFVX, DXUV, DFUV, DFLV, DUHP, DFAT, DFSV, DFAS,
+  DUSG, DFMC, DFSU), grouped as one factor team, with files loaded back to Nov 30 (marked `backfilled`, with their true
+  fetch time, so they can never enter a list locked earlier). Daily scores already saved and lists already locked,
+  including the Dec 17 one-off, are unchanged. Their files name some stocks inconsistently (LIN, LIN U; J, 2138301D), so
+  stocks are matched by ISIN across all 13 files. The files carry no ETF shares outstanding, so inflows are removed with
+  the median method.
 * **One-off rebalance (Dec 17, 2026).** At the owner's request the tracked strategy made one extra switch on a Thursday,
   to that morning's top 10 at 9:35 AM Central prices (`rebalance.py --one-off`, prices from Yahoo Finance in one batch).
   It is saved like any other list (`state/weekly/2026-12-17.json`, marked `one_off`), pays normal trading costs, and does

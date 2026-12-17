@@ -420,6 +420,29 @@
     "FRTY",
     "ALAI"
    ]
+  },
+  {
+   "id": "dimensional",
+   "company": "Dimensional",
+   "name": "Dimensional",
+   "style": "factor",
+   "basis": "documented",
+   "note": "All Dimensional funds apply one systematic process (size, relative price, profitability), so they count as one team.",
+   "funds": [
+    "DFAC",
+    "DCOR",
+    "DFVX",
+    "DXUV",
+    "DFUV",
+    "DFLV",
+    "DUHP",
+    "DFAT",
+    "DFSV",
+    "DFAS",
+    "DUSG",
+    "DFMC",
+    "DFSU"
+   ]
   }
  ]
 }

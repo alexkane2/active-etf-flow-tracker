@@ -704,6 +704,87 @@
    "file": "Daily_Holdings_Alger_AI_Enablers_%26_Adopters_ETF.csv",
    "conv": "close",
    "themed": "Technology"
+  },
+  {
+   "id": "DFAC",
+   "issuer": "Dimensional",
+   "name": "Dimensional US Core Equity 2 ETF",
+   "conv": "close"
+  },
+  {
+   "id": "DCOR",
+   "issuer": "Dimensional",
+   "name": "Dimensional US Core Equity 1 ETF",
+   "conv": "close"
+  },
+  {
+   "id": "DFVX",
+   "issuer": "Dimensional",
+   "name": "Dimensional US Large Cap Vector ETF",
+   "conv": "close"
+  },
+  {
+   "id": "DXUV",
+   "issuer": "Dimensional",
+   "name": "Dimensional US Vector Equity ETF",
+   "conv": "close"
+  },
+  {
+   "id": "DFUV",
+   "issuer": "Dimensional",
+   "name": "Dimensional US Marketwide Value ETF",
+   "conv": "close"
+  },
+  {
+   "id": "DFLV",
+   "issuer": "Dimensional",
+   "name": "Dimensional US Large Cap Value ETF",
+   "conv": "close"
+  },
+  {
+   "id": "DUHP",
+   "issuer": "Dimensional",
+   "name": "Dimensional US High Profitability ETF",
+   "conv": "close"
+  },
+  {
+   "id": "DFAT",
+   "issuer": "Dimensional",
+   "name": "Dimensional US Targeted Value ETF",
+   "bench": "IWN",
+   "conv": "close"
+  },
+  {
+   "id": "DFSV",
+   "issuer": "Dimensional",
+   "name": "Dimensional US Small Cap Value ETF",
+   "conv": "close"
+  },
+  {
+   "id": "DFAS",
+   "issuer": "Dimensional",
+   "name": "Dimensional US Small Cap ETF",
+   "conv": "close"
+  },
+  {
+   "id": "DUSG",
+   "issuer": "Dimensional",
+   "name": "Dimensional US Small Cap Growth ETF",
+   "bench": "IWO",
+   "conv": "close"
+  },
+  {
+   "id": "DFMC",
+   "issuer": "Dimensional",
+   "name": "Dimensional US Micro Cap ETF",
+   "bench": "IWM",
+   "conv": "close"
+  },
+  {
+   "id": "DFSU",
+   "issuer": "Dimensional",
+   "name": "Dimensional US Sustainability Core 1 ETF",
+   "conv": "close"
   }
  ]
 }

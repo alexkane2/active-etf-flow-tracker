@@ -288,9 +288,72 @@ def f_alger(f):
     return asof, f["name"], out
 
 
+DIM_URL = "https://tools-blob.dimensional.com/etf/%s/%s.csv"
+DIM_FILES = {}                                         # (day, fund) -> rows, so each file is downloaded once per run
+
+
+def dim_file(day, fid):
+    """Rows of one Dimensional daily file, or None if that day's file is not posted."""
+    if (day, fid) not in DIM_FILES:
+        r = None
+        for i in range(3):
+            r = subprocess.run(["curl", "-s", "-m", "60", "-A", UA, "-w", "\n%{http_code}", DIM_URL % (day.replace("-", ""), fid)],
+                               capture_output=True).stdout.decode("utf-8-sig", "replace").rsplit("\n", 1)
+            if r[-1] in ("200", "404"):
+                break
+            time.sleep(2 + 2 * i)
+        if r[-1] not in ("200", "404"):
+            raise RuntimeError("fetch failed: Dimensional %s %s (%s)" % (fid, day, r[-1]))
+        DIM_FILES[(day, fid)] = list(csv.DictReader(io.StringIO(r[0]))) if r[-1] == "200" else None
+    return DIM_FILES[(day, fid)]
+
+
+def dim_labels(files):
+    """{ISIN: ticker}. Dimensional's files label one stock differently (LIN, LIN US, LIN U; J, 2138301D; CRH, CRHCF U), so
+    every fund uses the same label: the most common plain ticker, else the most common one with an exchange suffix."""
+    cnt = {}
+    for rows in files:
+        for r in rows:
+            raw = (r["ticker"] or "").strip().upper()
+            t = re.sub(r" U?S?$", "", raw)
+            if r["isin"] and t and not re.match(r"\d", t):
+                c = cnt.setdefault(r["isin"], {})
+                c[t] = c.get(t, 0) + (1000 if t == raw else 1)
+    return {i: max(sorted(c), key=c.get) for i, c in cnt.items()}
+
+
+def dim_parse(rows, labels):
+    """Equity rows and net assets (every line, cash included). Lines without an ISIN are cash, futures and leftovers."""
+    out = []
+    for r in rows:
+        t = labels.get(r["isin"]) if r["isin"] else None
+        if t:
+            nm = re.sub(r"\s+(COMMON STOCK|ADR|REIT|TRACKING STK)\b.*$", "", re.sub(r"\s+", " ", r["description"] or ""))
+            out.append(dict(t=t, n=clean_name(nm), sh=num(r["shares"]), mv=num(r["market_value"]), c="United States", s="", i=""))
+    return out, round(sum(num(r["market_value"]) for r in rows))
+
+
+def f_dimensional(f, day=None):
+    """U.S. funds only (every stock is the U.S. listing). Takes the newest posted file, or the given day's."""
+    d = et_now().date()
+    for _ in range(1 if day else 8):
+        asof = day or d.isoformat()
+        rows = dim_file(asof, f["id"])
+        if rows:
+            break
+        d -= datetime.timedelta(days=1)
+    if not rows or rows[0]["etf_ticker"] != f["id"]:
+        raise RuntimeError("no %s file posted" % f["id"])
+    sibs = [dim_file(asof, x["id"]) for x in CFG["funds"] if x["issuer"] == "Dimensional"]
+    out, tna = dim_parse(rows, dim_labels([x for x in sibs if x]))
+    f["_meta"] = {"tna": tna}
+    return rows[0]["date"], f["name"], out
+
+
 ADAPTERS = {"Capital Group": f_capital, "JPMorgan": f_jpm, "BlackRock": f_ishares, "ARK": f_ark,
             "Thrivent": f_thrivent, "Fundstrat": f_fundstrat,
-            "Baron": f_baron, "Gotham": f_gotham, "Avantis": f_avantis, "Alger": f_alger}
+            "Baron": f_baron, "Gotham": f_gotham, "Avantis": f_avantis, "Alger": f_alger,
+            "Dimensional": f_dimensional}
 
 
 def load(p, default):
