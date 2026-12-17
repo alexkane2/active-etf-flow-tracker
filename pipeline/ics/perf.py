@@ -63,6 +63,7 @@ def simulate(U, bench, weeks, sid, last_day, fills=None):
                 cash = val - sum(n * tp(k) for k, n in sh.items())
                 log.append({"R": d, "picks": good, "missing": [k for k in picks if k not in good], "turnover": round(turn, 3),
                             "cost": round(c, 2), "recon": w.get("reconstructed", False),
+                            **({"one_off": True} if w.get("one_off") else {}),
                             "at": (fills.get(d) or {}).get("local") or "close",
                             "prices": {k: round(tp(k), 4) for k in good}})
                 prev_w = tgt
@@ -100,15 +101,18 @@ def stats(sim, spy, U, bench):
     beat = tot_picks = 0
     turns = []
     vals = dict((d, x) for d, x in sim["values"])
+    weeks = [L["R"] for L in logs if not L.get("one_off")]     # a one-off rebalance does not start a new week
+    for a, b in zip(weeks, weeks[1:] + [sim["values"][-1][0]]):
+        if b > a:
+            pr = vals[b] / vals[a] - 1
+            sr = s.get(b, 0) / s.get(a, 1) - 1 if s.get(a) else 0
+            win += pr > sr
+            lose += pr <= sr
     for i, L in enumerate(logs):
         a = L["R"]
         b = logs[i + 1]["R"] if i + 1 < len(logs) else sim["values"][-1][0]
         if b <= a:
             continue
-        pr = vals[b] / vals[a] - 1
-        sr = s.get(b, 0) / s.get(a, 1) - 1 if s.get(a) else 0
-        win += pr > sr
-        lose += pr <= sr
         if i:
             turns.append(L["turnover"])
         s0, s1 = bench_px(bench, "SPY", a), bench_px(bench, "SPY", b)

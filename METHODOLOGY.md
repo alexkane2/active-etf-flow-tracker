@@ -300,6 +300,10 @@ python3 -m unittest discover -s tests     # tests only
 
 ## 14. Version history
 
+* **One-off rebalance (Dec 17, 2026).** At the owner's request the tracked strategy made one extra switch on a Thursday,
+  to that morning's top 10 at 9:35 AM Central prices (`rebalance.py --one-off`, prices from Yahoo Finance in one batch).
+  It is saved like any other list (`state/weekly/2026-12-17.json`, marked `one_off`), pays normal trading costs, and does
+  not count as a separate week in "weeks beat / lagged". The Tuesday schedule continues unchanged from Dec 22, 2026.
 * **Diversified funds only (Dec 16, 2026).** 19 single-theme ETFs no longer count in the rankings, manager results,
   sector table or tracked strategy (section 3). Scoring formulas are unchanged. Weekly lists locked before this change
   are unchanged; the first list locked under it is Dec 22, 2026. The legacy Favor Score keeps its original funds.

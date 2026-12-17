@@ -64,14 +64,19 @@ def buy_time_utc(R):
 UNIVERSE = "diversified"          # which funds vote (saved with each daily list)
 
 
-def make_week(D, R, cfg, teams, prev):
-    """Build the recommendation for rebalance day R from data available before R's open. Never called twice for R."""
+def make_week(D, R, cfg, teams, prev, one_off_at=None):
+    """Build the recommendation for rebalance day R from data available before R's open. Never called twice for R.
+
+    one_off_at: UTC time of an extra rebalance the owner asked for outside the Tuesday schedule (rebalance.py --one-off).
+    The list is then the top 10 as it stands at that moment."""
     E = cal.prev_td(R)
-    cutoff = buy_time_utc(R)                                 # 9:00 AM Central on the buy (Tuesday) morning
+    cutoff = one_off_at or buy_time_utc(R)                   # 9:00 AM Central on the buy (Tuesday) morning
     U = data.Universe(D, cfg, teams, cutoff=cutoff, max_date=E)
-    created = now_iso()
+    created = one_off_at or now_iso()
     rec = {"R": R, "signal_date": E, "created": created, "cutoff": cutoff, "method": METHOD_VERSION,
            "reconstructed": created > cutoff, "strategies": {}, "notes": []}
+    if one_off_at:
+        rec["one_off"] = True
     if not U.dates or U.dates[-1] < E or len(U.dates) < 2:
         rec["withheld"] = "Not enough holdings history before %s to measure trades." % R
         return rec, None

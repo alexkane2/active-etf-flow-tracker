@@ -509,6 +509,26 @@ class AlgerFileTests(unittest.TestCase):
 
 
 
+
+class OneOff(unittest.TestCase):
+    def test_one_off_rebalance_trades_but_is_not_a_new_week(self):
+        days = ["2026-12-15", "2026-12-16", "2026-12-17", "2026-12-18", "2026-12-21", "2026-12-22", "2026-12-23"]
+
+        class FakeU:
+            def price(self, k, d, back=5):
+                return 100.0 + (days.index(d) if k.startswith("N") else 0)
+        bench = {"SPY": {d: 500.0 for d in days}}
+        old, new = ["T%d" % i for i in range(10)], ["N%d" % i for i in range(10)]
+        wk = lambda R, p, **x: dict({"R": R, "strategies": {"C": p, "SPY": ["SPY"]}}, **x)
+        weeks = [wk(days[0], old), wk(days[2], new, one_off=True), wk(days[5], old)]
+        sim, spy = (perf.simulate(FakeU(), bench, weeks, s, days[-1]) for s in ("C", "SPY"))
+        self.assertEqual([L["R"] for L in sim["log"]], [days[0], days[2], days[5]])
+        self.assertGreater(sim["values"][4][1], sim["values"][2][1])          # holds the new list after the one-off
+        st = perf.stats(sim, spy, FakeU(), bench)
+        self.assertEqual(st["weeks_beat"] + st["weeks_lag"], 2)               # two Tuesdays, not three periods
+        self.assertEqual(cal.rebalance_dates("2026-12-18", "2026-12-29")[1:], ["2026-12-22", "2026-12-29"])
+
+
 class Quotes(unittest.TestCase):
     def test_parse_maps_share_classes_and_skips_bad_quotes(self):
         import quotes
