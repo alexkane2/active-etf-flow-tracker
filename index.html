@@ -231,7 +231,6 @@ async function vMgr(){
   const perfAvg=(r,f)=>{const v=Object.values(r.perf||{}).map(p=>p[f]).filter(x=>x!=null);return v.length?v.reduce((a,b)=>a+b,0)/v.length:null};
   const cols=[{k:"name",l:"Team",c:"k"},{k:"co",l:"Company",c:"l"},{k:"style",l:"Style",c:"l"},
     {k:"nf",l:"ETFs",c:"n",v:r=>r.funds.length,f:r=>r.funds.length},
-    {k:"mult",l:"Weight",c:"n",v:r=>r.quality.mult,f:r=>r.quality.mult.toFixed(2)+"x"},{k:"label",l:"Quality",c:"l",v:r=>r.quality.q,f:r=>`<span class="${r.quality.mult>1?"pos":r.quality.mult<1?"neg":"dim"}">${esc(r.quality.label)}</span>`},
     {k:"obs",l:"Trades tracked",c:"n"},{k:"n20",l:"Scored (20D)",c:"n",v:r=>h(r)?h(r).n:0,f:r=>h(r)?h(r).n:0},
     {k:"a20",l:"Buys vs SPY, 20D",c:"n",v:r=>h(r)?h(r).mean:null,f:r=>h(r)?`<span class="${cls(h(r).mean)}">${pct(h(r).mean,1,1)}</span>`:"–"},
     {k:"w20",l:"Buys that beat SPY",c:"n",v:r=>h(r)?h(r).win:null,f:r=>h(r)?pct(h(r).win,0):"–"},
