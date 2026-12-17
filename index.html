@@ -171,9 +171,9 @@ async function vRank(){
   const mvTag=k=>mv[k]?`<span class="mv ${cls(mv[k])}" title="${mvText(k)}">${mv[k]>0?"In":"Out"}</span>`:"";
   const mvNote=k=>mv[k]?`<p class="msg ${cls(mv[k])}">${mvText(k)}</p>`:"";
   const cols=[{k:"rank",l:"#",c:"n",v:r=>r.rank},{k:"k",l:"Ticker",c:"k",f:r=>esc(r.k)+mvTag(r.k)},{k:"n",l:"Company",c:"l name"},
-    {k:"px",l:"Price, 1 day",c:"n",t:"Stock price change since the previous day's close. Before the market opens it shows the last trading day's change. Does not affect the score.",v:r=>Q[r.k]?Q[r.k][1]:null,f:r=>`<span data-q="${esc(r.k)}">${pxCell(r.k)}</span>`},
     {k:"comp",l:"Score",c:"n",f:r=>scoreBar(r.comp)},
     ...W.map(w=>({k:"i"+w,l:w+"D"+(+w>hd?"*":""),c:"n",t:+w>hd?`Only ${hd} days of history so far`:`Score over the last ${w} trading days`,v:r=>r.ics[w],f:r=>r.ics[w]==null?'<span class="dim">50</span>':`<span class="${+w>hd?"inc":cls(r.ics[w]-50)}">${r.ics[w].toFixed(0)}</span>`})),
+    {k:"px",l:"Price, 1 day",c:"n",t:"Stock price change since the previous day's close. Before the market opens it shows the last trading day's change. Does not affect the score.",v:r=>Q[r.k]?Q[r.k][1]:null,f:r=>`<span data-q="${esc(r.k)}">${pxCell(r.k)}</span>`},
     {k:"vs",l:"Value Score",c:"n",t:"Value Score 0 to 100: a quality, undervalued company in the early stage of a recovery. 30% undervaluation, 20% bottom proximity, 20% recovery momentum, 15% financial quality, 15% earnings recovery. 85+ exceptional, 70+ strong, 55+ moderate, 40+ limited. * = partial data or capped for weak finances.",v:r=>r.vs,f:valCell},
     {k:"sec",l:"Sector",c:"l"},{k:"mc",l:"Size",c:"l",f:r=>`<span title="${usd(r.mc)}">${cap(r.mc)}</span>`},
     {k:"tb",l:"Teams buy / sell",c:"n",f:r=>bs(r.tb,r.ts)},{k:"cb",l:"Firms buying",c:"n"},{k:"fb",l:"ETFs buy / sell",c:"n",f:r=>bs(r.fb,r.fs)},
