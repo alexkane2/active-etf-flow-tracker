@@ -218,7 +218,7 @@ async function vMgr(){
   strip.remove();
   const h=r=>r.buy&&r.buy["20"];const sl=r=>r.sell&&r.sell["20"];
   const perfAvg=(r,f)=>{const v=Object.values(r.perf||{}).map(p=>p[f]).filter(x=>x!=null);return v.length?v.reduce((a,b)=>a+b,0)/v.length:null};
-  const cols=[{k:"name",l:"Team",c:"k"},{k:"co",l:"Company",c:"l"},{k:"style",l:"Style",c:"l"},{k:"basis",l:"Grouping",c:"l",f:r=>r.basis=="documented"?"Verified":"Assumed"},
+  const cols=[{k:"name",l:"Team",c:"k"},{k:"co",l:"Company",c:"l"},{k:"style",l:"Style",c:"l"},
     {k:"nf",l:"ETFs",c:"n",v:r=>r.funds.length,f:r=>r.funds.length},
     {k:"mult",l:"Weight",c:"n",v:r=>r.quality.mult,f:r=>r.quality.mult.toFixed(2)+"x"},{k:"label",l:"Quality",c:"l",v:r=>r.quality.q,f:r=>`<span class="${r.quality.mult>1?"pos":r.quality.mult<1?"neg":"dim"}">${esc(r.quality.label)}</span>`},
     {k:"obs",l:"Trades tracked",c:"n"},{k:"n20",l:"Scored (20D)",c:"n",v:r=>h(r)?h(r).n:0,f:r=>h(r)?h(r).n:0},
