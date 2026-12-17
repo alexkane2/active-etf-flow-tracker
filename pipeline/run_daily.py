@@ -27,6 +27,10 @@ def main():
     if "--no-fetch" not in sys.argv:
         P.fetch(STATE)
         P.fundperf(STATE)
+        try:                                             # year-to-date return of each ETF (Manager Leaderboard)
+            Q.fund_ytd(STATE)
+        except Exception as e:
+            print("fund YTD returns skipped: %s" % str(e)[:80])
         try:                                             # sector ETF flows (State Street SPDR daily data)
             SF.update(STATE)
         except Exception as e:

@@ -570,22 +570,29 @@ def clean_name(nm):
 
 
 def fundperf(D, force=False):
-    """Weekly: each fund's daily closes (up to 10 years) against a style benchmark -> state/fundperf.json."""
+    """Weekly: each fund's daily closes (up to 10 years) against a style benchmark -> state/fundperf.json.
+    Between refreshes only funds with no saved history (newly added ones) are looked up."""
     sys.path.insert(0, HERE)
     from ics import quality
+    import quotes
     cur = load(D + "/fundperf.json", {})
     stamp = cur.get("_updated", "")
     if not force and stamp and (datetime.date.today() - datetime.date.fromisoformat(stamp)).days < 6:
-        print("fund history is fresh (%s)" % stamp)
-        return
+        todo, out = [f for f in CFG["funds"] if f["id"] not in cur], dict(cur)
+        print("fund history is fresh (%s), %d new funds to look up" % (stamp, len(todo)))
+    else:
+        todo, out = CFG["funds"], {"_updated": datetime.date.today().isoformat()}
     names = load(D + "/funds.json", {})
-    cache, out, bad = {}, {"_updated": datetime.date.today().isoformat()}, []
+    cache, bad = {}, []
 
     def hist(s):
         if s not in cache:
-            cache[s] = nasdaq_history(s, 3700)
+            try:
+                cache[s] = quotes.history(s)[0]
+            except Exception:
+                cache[s] = nasdaq_history(s, 3700)
         return cache[s]
-    for f in CFG["funds"]:
+    for f in todo:
         nm = (names.get(f["id"]) or {}).get("name") or f.get("name") or f["id"]
         b = f.get("bench") or quality.fund_benchmark(nm)
         try:
@@ -595,7 +602,9 @@ def fundperf(D, force=False):
                 out[f["id"]] = st
         except Exception as e:
             bad.append("%s: %s" % (f["id"], str(e)[:50]))
-        time.sleep(0.3)
+            if f["id"] in cur:
+                out[f["id"]] = cur[f["id"]]              # keep last week's numbers
+        time.sleep(0.1)
     save(D + "/fundperf.json", out)
     print("fund history: %d funds, %d failed %s" % (len(out) - 1, len(bad), bad[:5]))
 

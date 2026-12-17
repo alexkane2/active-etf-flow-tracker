@@ -304,6 +304,10 @@ python3 -m unittest discover -s tests     # tests only
 
 ## 14. Version history
 
+* **Manager Leaderboard columns (Dec 17, 2026).** Shows ETFs, trades tracked, 1-year return vs benchmark (price only) and
+  YTD performance: the plain average of the team's counted ETFs, at market prices with dividends included, updated every run
+  (`state/fundytd.json`). ETFs too new for a number are left out of that average. Fund price history now comes from Yahoo
+  Finance, with Nasdaq as the fallback. Manager quality is still calculated.
 * **TGLR added (Dec 17, 2026).** Wedbush Laffer Tengler New Era Value ETF, its own team. No earlier daily files are
   available, so its history starts with the Dec 16 file and its first trades appear with the next one.
 * **Dimensional added (Dec 17, 2026).** 13 U.S. equity ETFs (DFAC, DCOR, DFVX, DXUV, DFUV, DFLV, DUHP, DFAT, DFSV, DFAS,

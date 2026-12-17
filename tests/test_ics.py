@@ -543,6 +543,21 @@ class WedbushFeed(unittest.TestCase):
         self.assertIsNone(self.read("2026-12-15")[3])       # share count from another day is not used
 
 
+
+class FundYtd(unittest.TestCase):
+    def test_ytd_uses_last_close_of_previous_year_and_skips_new_funds(self):
+        import quotes
+        self.assertEqual(quotes.ytd({"2025-12-30": 9.0, "2025-12-31": 10.0, "2026-01-02": 10.5, "2026-12-16": 12.0})["ytd"], 0.2)
+        self.assertIsNone(quotes.ytd({"2026-03-20": 10.0, "2026-12-16": 12.0})["ytd"])
+
+    def test_history_drops_the_unfinished_day(self):
+        import quotes
+        ts = [1765895400, 1765981800]                    # 9:30 AM New York on Dec 16 and 17, 2025
+        doc = {"chart": {"result": [{"meta": {"gmtoffset": -18000}, "timestamp": ts,
+                                     "indicators": {"quote": [{"close": [10.0, 11.0]}], "adjclose": [{"adjclose": [9.9, 11.0]}]}}]}}
+        self.assertEqual(quotes.parse_history(doc, "2025-12-16"), ({"2025-12-16": 10.0}, {"2025-12-16": 9.9}))
+
+
 class OneOff(unittest.TestCase):
     def test_one_off_rebalance_trades_but_is_not_a_new_week(self):
         days = ["2026-12-15", "2026-12-16", "2026-12-17", "2026-12-18", "2026-12-21", "2026-12-22", "2026-12-23"]

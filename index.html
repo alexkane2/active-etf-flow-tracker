@@ -227,16 +227,14 @@ function teamDetail(r,teams){
 async function vMgr(){
   const m=await get("managers");const [strip,wrap]=layout();
   strip.remove();
-  const h=r=>r.buy&&r.buy["20"];const sl=r=>r.sell&&r.sell["20"];
-  const perfAvg=(r,f)=>{const v=Object.values(r.perf||{}).map(p=>p[f]).filter(x=>x!=null);return v.length?v.reduce((a,b)=>a+b,0)/v.length:null};
-  const cols=[{k:"name",l:"Team",c:"k"},{k:"co",l:"Company",c:"l"},
+  /* plain average over the team's counted ETFs that have a number */
+  const x1=r=>{const v=Object.values(r.perf||{}).map(p=>p.x1).filter(x=>x!=null);return v.length?{avg:v.reduce((a,b)=>a+b,0)/v.length,n:v.length}:null};
+  const cell=(v,r,why)=>v?`<span class="${cls(v.avg)}" title="Average of ${v.n} of ${r.funds.length} ETF${r.funds.length>1?"s":""}${v.n<r.funds.length?". "+why:""}">${pct(v.avg,1,1)}</span>`:`<span class="dim" title="${why}">–</span>`;
+  const cols=[{k:"name",l:"Team",c:"k"},
     {k:"nf",l:"ETFs",c:"n",v:r=>r.funds.length,f:r=>r.funds.length},
-    {k:"obs",l:"Trades tracked",c:"n"},{k:"n20",l:"Scored (20D)",c:"n",v:r=>h(r)?h(r).n:0,f:r=>h(r)?h(r).n:0},
-    {k:"a20",l:"Buys vs SPY, 20D",c:"n",v:r=>h(r)?h(r).mean:null,f:r=>h(r)?`<span class="${cls(h(r).mean)}">${pct(h(r).mean,1,1)}</span>`:"–"},
-    {k:"w20",l:"Buys that beat SPY",c:"n",v:r=>h(r)?h(r).win:null,f:r=>h(r)?pct(h(r).win,0):"–"},
-    {k:"s20",l:"Sells that lagged SPY",c:"n",v:r=>sl(r)?sl(r).win:null,f:r=>sl(r)?pct(sl(r).win,0):"–"},
-    {k:"x1",l:"ETFs vs benchmark, 1Y",c:"n",v:r=>perfAvg(r,"x1"),f:r=>{const v=perfAvg(r,"x1");return`<span class="${cls(v)}">${pct(v,1,1)}</span>`}},
-    {k:"x3",l:"3Y",c:"n",v:r=>perfAvg(r,"x3"),f:r=>{const v=perfAvg(r,"x3");return`<span class="${cls(v)}">${pct(v,1,1)}</span>`}}];
+    {k:"obs",l:"Trades tracked",c:"n"},
+    {k:"x1",l:"ETFs vs benchmark, 1Y",c:"n",t:"Average 1-year price return of the team's ETFs minus each one's benchmark",v:r=>x1(r)?.avg,f:r=>cell(x1(r),r,"ETFs less than a year old are left out")},
+    {k:"ytd",l:"YTD performance",c:"n",t:"Average return of the team's ETFs since the end of last year, dividends included",v:r=>r.ytd?.avg,f:r=>cell(r.ytd,r,"ETFs that started this year are left out")}];
   table(wrap,cols,m.rows,"t_mgr",{sort:"obs",expand:mgrDetail});
 }
 function mgrDetail(r){

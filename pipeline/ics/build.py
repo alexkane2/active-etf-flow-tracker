@@ -401,13 +401,18 @@ def build(D, out):
             f = {h: quality.forward(U, bench, o, h, U.dates[-1]) for h in (5, 20)}
             lst.append({"k": o["k"], "d": o["d"], "side": o["side"], "pct": round(o["pct"], 5),
                         "ex": {str(h): (round(v["ex"], 4) if v else None) for h, v in f.items()}})
+    fy = {f: v for f, v in load(D + "/fundytd.json", {}).items() if v["asof"][:4] == E[:4]}     # this year's returns only
     for t, tm in U.teams.items():
         st = tstats.get(t, {})
+        ys = [fy[f]["ytd"] for f in tm["funds"] if f in fy and fy[f]["ytd"] is not None]
         managers.append({"t": t, "name": tm["name"], "co": tm["company"], "style": tm["style"], "basis": tm["basis"],
                          "note": tm.get("note", ""), "funds": tm["funds"], "quality": q[t],
                          "buy": {str(h): v for h, v in st.get("buy", {}).items()},
                          "sell": {str(h): v for h, v in st.get("sell", {}).items()},
                          "perf": {f: fundperf.get(f) for f in tm["funds"] if fundperf.get(f)},
+                         "ytd": {"avg": round(sum(ys) / len(ys), 5), "n": len(ys)} if ys else None,
+                         "ytd_f": {f: fy[f]["ytd"] for f in tm["funds"] if f in fy},
+                         "ytd_asof": max((fy[f]["asof"] for f in tm["funds"] if f in fy), default=None),
                          "obs": sum(1 for o in obs if o["t"] == t), "recent": recent_obs.get(t, [])})
 
     # ---- ETF universe -----------------------------------------------------------------------------------------------
