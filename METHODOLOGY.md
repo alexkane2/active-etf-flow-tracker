@@ -23,7 +23,7 @@ run every day as Strategy A.
 
 | Data | Source | Notes |
 |---|---|---|
-| Daily holdings | Each issuer's public holdings file (iShares CSV, JPMorgan XLSX, Capital Group, ARK CSV, Thrivent, Fundstrat, Baron CSV, Gotham CSV, Avantis page data, Alger CSV, Dimensional CSV) | Read once per weekday night |
+| Daily holdings | Each issuer's public holdings file (iShares CSV, JPMorgan XLSX, Capital Group, ARK CSV, Thrivent, Fundstrat, Baron CSV, Gotham CSV, Avantis page data, Alger CSV, Dimensional CSV, Wedbush page feed) | Read once per weekday night |
 | ETF shares outstanding, NAV, net assets | iShares file header, JPMorgan product data, Baron price file, Avantis page data | Used for the inflow adjustment |
 | Market cap, listing type, sector, name, close, volume | Nasdaq stock screener | US-listed names only |
 | Benchmarks and fund histories | Nasdaq historical prices | SPY, QQQ, style and sector ETFs; up to 10 years per fund |
@@ -32,7 +32,7 @@ No private site connections, logins or paid feeds are used. No API keys are need
 
 ## 3. ETF universe
 
-94 diversified ETFs, 26 independent teams, 11 companies vote in the rankings and the strategy
+95 diversified ETFs, 27 independent teams, 12 companies vote in the rankings and the strategy
 (`pipeline/funds_config.json`, `pipeline/teams.json`). Another 19 single-theme ETFs are saved but do not vote.
 
 **Single-theme funds do not count.** A sector or theme fund can only buy its own theme, so its purchase does not say the
@@ -62,6 +62,8 @@ Funds researched but not added:
 | Alpha Architect QVAL, ROE, ITAN | Holdings table loads through a private site request |
 | Harbor WINN | Daily file has weights only, no share counts |
 | ALPS RFDA | Download needs a browser script |
+| Wedbush EXEQ, IVES, IVEP, AECO | Follow an index (all but EXEQ are also single-theme) |
+| Wedbush IVEA | Swaps on an AI index, no stocks |
 | Dimensional DLCU | Aims to match the S&P 500 |
 | Dimensional DFUS, DFAU, DFAL | Close to owning the whole market, so trades say little about stock choice |
 | Dimensional international, emerging, world, real estate and bond ETFs | Foreign-listed shares, other funds, a single sector, or no stocks |
@@ -204,7 +206,7 @@ XLB, XLU, XLRE), the largest sector funds. Each file gives every trading day's N
 assets. A day's flow = (shares outstanding today − yesterday) × today's NAV; share splits are detected from the NAV
 and not counted as flows. The chart shows the year-to-date total flow for each fund as a share of its net assets on
 the last trading day of the previous year. These are flows into one family of sector funds, a common public gauge of
-sector demand, not all money moving into a sector. The "Tracked managers" column still comes from the 94 diversified active ETFs.
+sector demand, not all money moving into a sector. The "Tracked managers" column still comes from the 95 diversified active ETFs.
 
 ## 8. Manager Quality (`ics/quality.py`)
 
@@ -302,6 +304,8 @@ python3 -m unittest discover -s tests     # tests only
 
 ## 14. Version history
 
+* **TGLR added (Dec 17, 2026).** Wedbush Laffer Tengler New Era Value ETF, its own team. No earlier daily files are
+  available, so its history starts with the Dec 16 file and its first trades appear with the next one.
 * **Dimensional added (Dec 17, 2026).** 13 U.S. equity ETFs (DFAC, DCOR, DFVX, DXUV, DFUV, DFLV, DUHP, DFAT, DFSV, DFAS,
   DUSG, DFMC, DFSU), grouped as one factor team, with files loaded back to Nov 30 (marked `backfilled`, with their true
   fetch time, so they can never enter a list locked earlier). Daily scores already saved and lists already locked,

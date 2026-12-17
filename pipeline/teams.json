@@ -443,6 +443,17 @@
     "DFMC",
     "DFSU"
    ]
+  },
+  {
+   "id": "laffer-tengler",
+   "company": "Laffer Tengler",
+   "name": "Laffer Tengler",
+   "style": "discretionary",
+   "basis": "documented",
+   "note": "Wedbush is the fund company; Laffer Tengler Investments picks the stocks.",
+   "funds": [
+    "TGLR"
+   ]
   }
  ]
 }

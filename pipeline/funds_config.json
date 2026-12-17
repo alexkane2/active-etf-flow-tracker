@@ -785,6 +785,12 @@
    "issuer": "Dimensional",
    "name": "Dimensional US Sustainability Core 1 ETF",
    "conv": "close"
+  },
+  {
+   "id": "TGLR",
+   "issuer": "Wedbush",
+   "name": "Wedbush Laffer Tengler New Era Value ETF",
+   "conv": "close"
   }
  ]
 }

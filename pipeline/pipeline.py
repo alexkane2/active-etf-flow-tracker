@@ -350,10 +350,23 @@ def f_dimensional(f, day=None):
     return rows[0]["date"], f["name"], out
 
 
+def f_wedbush(f):
+    """Fund page feed: [ticker, name, SEDOL, shares, market value, weight] rows, shares outstanding and net assets."""
+    d = json.loads(get("https://wedbushfunds.com/assets/feeds/feeds.php?fund=" + f["id"]).decode("utf-8-sig"))
+    if d.get("ticker") != f["id"]:
+        raise RuntimeError("feed does not belong to " + f["id"])
+    h, s = d["holdings"], d.get("summary") or {}
+    out = [dict(t=r[0], n=clean_name(re.sub(r" (USD ?[\d.]+|NPV)$", "", r[1] or "")), sh=num(r[3]), mv=num(r[4]), c="United States", s="", i="")
+           for r in h["rows"] if r[0] and not re.match(r"[A-Z]{3}XX$", r[0])]           # five letters ending in XX: money market fund
+    if s.get("asof") == h["asof"]:                       # only when both describe the same day
+        f["_meta"] = {k: v for k, v in (("so", num(s.get("shares"))), ("tna", round(num(s.get("netAssets"))))) if v}
+    return pdate(h["asof"]), f["name"], out
+
+
 ADAPTERS = {"Capital Group": f_capital, "JPMorgan": f_jpm, "BlackRock": f_ishares, "ARK": f_ark,
             "Thrivent": f_thrivent, "Fundstrat": f_fundstrat,
             "Baron": f_baron, "Gotham": f_gotham, "Avantis": f_avantis, "Alger": f_alger,
-            "Dimensional": f_dimensional}
+            "Dimensional": f_dimensional, "Wedbush": f_wedbush}
 
 
 def load(p, default):

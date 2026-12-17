@@ -523,6 +523,26 @@ class DimensionalFiles(unittest.TestCase):
         self.assertEqual((tna, out[0]["n"]), (611, "X INC"))
 
 
+
+class WedbushFeed(unittest.TestCase):
+    def read(self, summary_date):
+        import pipeline as P
+        doc = {"ticker": "TGLR", "summary": {"asof": summary_date, "shares": 860000, "netAssets": 1000.4},
+               "holdings": {"asof": "2026-12-16", "rows": [["AXP", "AMERICAN EXPRESS CO USD 0.2", "1", 5, 900.0, 90], ["DTRXX", "DREYFUS", "2", 99, 99.0, 9]]}}
+        old, P.get = P.get, lambda url, tries=3: json.dumps(doc).encode()
+        f = {"id": "TGLR", "name": "x"}
+        try:
+            return P.f_wedbush(f) + (f.get("_meta"),)
+        finally:
+            P.get = old
+
+    def test_rows_and_matching_dates(self):
+        asof, _, rows, meta = self.read("2026-12-16")
+        self.assertEqual((asof, [(r["t"], r["n"], r["sh"]) for r in rows]), ("2026-12-16", [("AXP", "AMERICAN EXPRESS CO", 5.0)]))
+        self.assertEqual(meta, {"so": 860000.0, "tna": 1000})
+        self.assertIsNone(self.read("2026-12-15")[3])       # share count from another day is not used
+
+
 class OneOff(unittest.TestCase):
     def test_one_off_rebalance_trades_but_is_not_a_new_week(self):
         days = ["2026-12-15", "2026-12-16", "2026-12-17", "2026-12-18", "2026-12-21", "2026-12-22", "2026-12-23"]
