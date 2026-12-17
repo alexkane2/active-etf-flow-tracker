@@ -174,51 +174,6 @@ def ensure_weeks(D, cfg, teams, U_now):
     return made
 
 
-# ---- sector ETF flows (State Street Select Sector SPDRs, see pipeline/sectorflows.py) -----------------------------
-SECTOR_ETFS = {"XLK": "Information Technology", "XLV": "Health Care", "XLF": "Financials", "XLI": "Industrials",
-               "XLC": "Communication Services", "XLY": "Consumer Discretionary", "XLE": "Energy", "XLP": "Consumer Staples",
-               "XLB": "Materials", "XLU": "Utilities", "XLRE": "Real Estate"}
-KEEP_SERIES = 300
-SPLITS = (2, 3, 4, 5, 10, 1 / 2, 1 / 3, 1 / 4, 1 / 5, 1 / 10)
-
-
-def etf_flow(a, b):
-    """Flow on day b: change in shares outstanding x NAV, with the previous count adjusted for a split."""
-    k = 1.0
-    r = a[0] / b[0] if b[0] else 1.0
-    if not 0.8 <= r <= 1.25:
-        k = min(SPLITS, key=lambda x: abs(x - r))
-    return (b[1] - a[1] * k) * b[0]
-
-
-def sector_etf_flows(D):
-    """Year-to-date daily flows per sector ETF, plus 1, 5 and 30 trading day totals. None if there is no data."""
-    raw = load(D + "/sector_flows.json", {})
-    if not raw:
-        return None
-    dates = sorted(set().union(*[set(h) for h in raw.values()]))
-    if len(dates) < 2:
-        return None
-    start = max(1, len(dates) - KEEP_SERIES)            # about 14 months: enough for year to date in any month
-    out = {"dates": dates[start:], "source": "State Street Select Sector SPDR ETFs, daily shares outstanding and NAV",
-           "sectors": {}}
-    for t, sname in SECTOR_ETFS.items():
-        h = raw.get(t)
-        if not h:
-            continue
-        flows, aum, prev = [], [], None
-        for d in dates:
-            if d in h and prev is not None:
-                flows.append(etf_flow(h[prev], h[d]))
-            else:
-                flows.append(0.0)
-            if d in h:
-                prev = d
-            aum.append(h[prev][2] if prev else 0.0)        # net assets at that day's close (carried over a missing day)
-        out["sectors"][sname] = {"etf": t, "flow": [round(x) for x in flows[start:]], "aum": [round(x) for x in aum[start - 1:]]}
-    return out
-
-
 # ---- main build --------------------------------------------------------------------------------------------------
 def build(D, out):
     cfg, teams = cfg_teams()
@@ -306,7 +261,8 @@ def build(D, out):
 
     # ---- sector rotation --------------------------------------------------------------------------------------------
     sectors = {}
-    sec_windows = {"1": 1, "5": 5, "21": 21, "63": 63, "ytd": max(1, cal.count_between("%d-12-31" % (int(E[:4]) - 1), E))}
+    sec_windows = {"1": 1, "5": 5, "21": 21, "63": 63, "ytd": max(1, cal.count_between("%d-12-31" % (int(E[:4]) - 1), E)),
+                   "all": max(1, len([d for d in U.dates[1:] if d <= E]))}
     for key, n in sec_windows.items():
         Wr = score.window_scores(U, by, E, n, qmap, raw=True) if n != 5 else W[5]
         agg = {}
@@ -346,8 +302,6 @@ def build(D, out):
     sector_series = {"dates": sdates,
                      "sectors": {s: {"net": [round(x) for x in s_net.get(s, [0.0] * len(sdates))], "hold": [round(x) for x in h]}
                                  for s, h in s_hold.items() if s not in ("Unclassified", "Other") and max(h) > 0}}
-
-    etf_flows = sector_etf_flows(D)
 
     # ---- weekly recommendations and performance ---------------------------------------------------------
     wdir = D + "/weekly"
@@ -448,7 +402,7 @@ def build(D, out):
     save(out + "/rankings.json", {"meta": meta, "rows": rows})
     save(out + "/detail.json", detail)
     save(out + "/managers.json", {"meta": meta, "rows": managers})
-    save(out + "/sectors.json", {"meta": meta, "windows": sectors, "series": sector_series, "etf": etf_flows})
+    save(out + "/sectors.json", {"meta": meta, "windows": sectors, "series": sector_series})
     perf_out = {"meta": meta, "labels": {"C": "Top 10 by score", "SPY": "S&P 500 (SPY)"}, "stats": stats,
                 "series": {sid: (s["values"] if s else []) for sid, s in sims.items()},
                 "logs": {sid: (s["log"] if s else []) for sid, s in sims.items()},

@@ -198,15 +198,13 @@ change from the previous close in regular trading, from Yahoo Finance's public q
 (refreshed each minute). Each daily update also saves the prices to `data/ics/quotes.json`, which is shown, with its
 time, wherever the live feed is not available (such as the Claude artifact copy).
 
-## 7c. Sector ETF flows (`pipeline/sectorflows.py`, `ics/build.py`)
+## 7c. Sector Rotation (`ics/build.py`)
 
-The Sector Rotation chart and the flow columns of its table come from a public source, not from the tracked
-managers: State Street's daily history for the 11 Select Sector SPDR ETFs (XLK, XLV, XLF, XLI, XLC, XLY, XLE, XLP,
-XLB, XLU, XLRE), the largest sector funds. Each file gives every trading day's NAV, shares outstanding and net
-assets. A day's flow = (shares outstanding today − yesterday) × today's NAV; share splits are detected from the NAV
-and not counted as flows. The chart shows the year-to-date total flow for each fund as a share of its net assets on
-the last trading day of the previous year. These are flows into one family of sector funds, a common public gauge of
-sector demand, not all money moving into a sector. The "Tracked managers" column still comes from the 95 diversified active ETFs.
+Uses only the ETFs that vote in this tracker (95 today), no outside sector data. For each sector and day, net buying is
+the sum of the estimated discretionary trades from section 5 (investor money moving in or out of the ETFs is removed).
+The chart adds up each day's net buying as a share of what the ETFs held in that sector at that day's close, so a newly
+added ETF does not distort the line. Periods longer than the history collected (from Nov 30, 2026) are not offered.
+Until Dec 17, 2026 this page showed investor flows into the 11 Select Sector SPDR ETFs instead.
 
 ## 8. Manager Quality (`ics/quality.py`)
 

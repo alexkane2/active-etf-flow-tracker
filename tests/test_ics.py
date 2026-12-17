@@ -366,15 +366,6 @@ class ValueTests(unittest.TestCase):
         self.assertNotIn("lev", V["BANK"]["vm"])
 
 
-class SectorEtfFlowTests(unittest.TestCase):
-    def test_flow_is_share_change_times_nav(self):
-        self.assertAlmostEqual(build.etf_flow([100.0, 1000.0, 0], [101.0, 1010.0, 0]), 10 * 101.0)
-
-    def test_split_is_not_a_flow(self):
-        self.assertAlmostEqual(build.etf_flow([200.0, 1000.0, 0], [100.0, 2000.0, 0]), 0.0)          # 2-for-1
-        self.assertAlmostEqual(build.etf_flow([200.0, 1000.0, 0], [101.0, 2010.0, 0]), 10 * 101.0)   # split plus inflow
-
-
 class PointInTimeTests(unittest.TestCase):
     def test_cutoff_hides_files_fetched_later(self):
         st = Store(["X"], {"t1": ("Co1", ["X"])})

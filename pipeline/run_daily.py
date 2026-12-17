@@ -17,7 +17,6 @@ sys.path.insert(0, os.path.join(ROOT, "pipeline"))
 import pipeline as P                                    # noqa: E402
 from ics import build as B                              # noqa: E402
 import valuedata as V                                   # noqa: E402
-import sectorflows as SF                                # noqa: E402
 import quotes as Q                                      # noqa: E402
 
 STATE = os.path.join(ROOT, "state")
@@ -31,10 +30,6 @@ def main():
             Q.fund_ytd(STATE)
         except Exception as e:
             print("fund YTD returns skipped: %s" % str(e)[:80])
-        try:                                             # sector ETF flows (State Street SPDR daily data)
-            SF.update(STATE)
-        except Exception as e:
-            print("sector ETF flows skipped: %s" % str(e)[:80])
         try:                                             # Value Score data; time-boxed, short on Tuesday mornings
             import datetime
             from zoneinfo import ZoneInfo

@@ -257,39 +257,38 @@ const SEC_SHORT={"Information Technology":"Tech","Communication Services":"Comm.
 const secName=s=>SEC_SHORT[s]||s;
 const pp=v=>v==null||isNaN(v)?"–":(v>0?"+":"")+(v*100).toFixed(Math.abs(v)>=.01?1:2)+"%";
 
-const SEC_TF=[["1","1D"],["5","5D"],["21","1M"],["63","3M"],["ytd","YTD"]];
 const SEC_TF_LAB={"1":"1 day","5":"5 days","21":"1 month","63":"3 months","ytd":"year to date"};
 async function vSector(){
-  const s=await get("sectors");const [strip,wrap]=layout();const st=S.sec||(S.sec={});
-  if(!SEC_TF_LAB[st.tf])st.tf="ytd";st.on=st.on||[];
+  const s=await get("sectors");const [strip,wrap]=layout();const st=S.sec||(S.sec={});st.on=st.on||[];
   strip.style.maxHeight="none";strip.style.overflow="visible";
-  const E=s.etf;
-  if(!E||!E.dates||E.dates.length<2){strip.innerHTML=`<p class="msg dim">Sector ETF flow data is not available yet.</p>`;return}
-  const D=E.dates,N=D.length,tf=st.tf;
-  const a=tf=="ytd"?Math.max(0,D.findIndex(d=>d>=D[N-1].slice(0,4)+"-01-01")):Math.max(0,N-(+tf));
-  const secs=Object.keys(E.sectors).filter(x=>SEC_ORDER.includes(x)).sort((p,q)=>SEC_ORDER.indexOf(p)-SEC_ORDER.indexOf(q));
-  // each line starts at 0 on the close before the window; value = money in since then / fund size at that close
+  const E=s.series;
+  if(!E||!E.dates||!E.dates.length){strip.innerHTML=`<p class="msg dim">No trades tracked yet.</p>`;return}
+  const D=E.dates,N=D.length,since="since "+dt(D[0]),jan=D[N-1].slice(0,4)+"-01-01";
+  /* a period is offered once the tracker has that much history; "Since" is everything it has */
+  const tfs=[["1","1D"],["5","5D"],["21","1M"],["63","3M"]].filter(x=>+x[0]<N);if(D[0]<jan)tfs.push(["ytd","YTD"]);tfs.push(["all","Since "+dt(D[0])]);
+  const tf=tfs.some(x=>x[0]==st.tf)?st.tf:(N>5?"5":"all"),lab=tf=="all"?since:SEC_TF_LAB[tf];
+  const a=tf=="all"?0:tf=="ytd"?D.findIndex(d=>d>=jan):N-(+tf);
+  const secs=SEC_ORDER.filter(x=>E.sectors[x]);
+  /* each line starts at 0 before the period; every day adds that day's net buying, in dollars and as a share of what the ETFs hold in the sector */
   const days=[a>0?D[a-1]:null,...D.slice(a)];const pct={},cash={};
-  secs.forEach(x=>{const f=E.sectors[x].flow,base=E.sectors[x].aum[a];let cum=0;
-    cash[x]=[0,...f.slice(a).map(v=>cum+=v)];pct[x]=cash[x].map(v=>base?v/base:null)});
+  secs.forEach(x=>{const f=E.sectors[x];let c=0,p=0;cash[x]=[0];pct[x]=[0];
+    for(let i=a;i<N;i++){c+=f.net[i];p+=f.hold[i]?f.net[i]/f.hold[i]:0;cash[x].push(c);pct[x].push(p)}});
   const top=document.createElement("div");top.className="row";top.style.justifyContent="space-between";
-  top.innerHTML=`<div><b style="font:600 13px var(--display);letter-spacing:.06em;text-transform:uppercase">Sector ETF flows, ${SEC_TF_LAB[tf]}</b>
-    <div class="dim" style="font-size:12px">Money investors put into (above 0) or pulled from each sector's SPDR ETF ${tf=="ytd"?"since Jan 1":"over the last "+SEC_TF_LAB[tf]}, as a share of the fund's size at the start.</div></div>`;
-  top.appendChild(seg(SEC_TF,tf,v=>{st.tf=v;save();vSector()}));strip.appendChild(top);
+  top.innerHTML=`<div><b style="font:600 13px var(--display);letter-spacing:.06em;text-transform:uppercase">What the tracked ETFs bought and sold, ${lab}</b>
+    <div class="dim" style="font-size:12px">Net buying (above 0) or selling by the ${s.meta.funds} ETFs in this tracker, as a share of what they hold in each sector.</div></div>`;
+  top.appendChild(seg(tfs,tf,v=>{st.tf=v;save();vSector()}));strip.appendChild(top);
   const box=document.createElement("div");box.className="schart";strip.appendChild(box);
   const draw=()=>sectorChart(box,{days,pct,cash,secs},st);draw();
   let t;const ro=new ResizeObserver(()=>{clearTimeout(t);t=setTimeout(draw,120)});ro.observe(box);
   const mg={};(s.windows[tf]||[]).forEach(x=>mg[x.sector]=x);
-  const rows=secs.map(x=>{const n=cash[x].length-1;return{sector:x,etf:E.sectors[x].etf,flow:cash[x][n],fp:pct[x][n],mnet:mg[x]?mg[x].net:0,top:mg[x]?mg[x].top:[]}});
-  const mx=Math.max(1,...rows.map(x=>Math.abs(x.flow)));const lab=SEC_TF_LAB[tf];
-  const since=s.series&&s.series.dates&&s.series.dates[0];const partial=since&&tf!="1"&&tf!="5";
+  const rows=secs.map(x=>{const n=cash[x].length-1,w=mg[x]||{};return{sector:x,net:cash[x][n],p:pct[x][n],tb:w.tb||0,ts:w.ts||0,top:w.top||[],bot:w.bot||[]}});
+  const mx=Math.max(1,...rows.map(x=>Math.abs(x.net)));
   table(wrap,[{k:"sector",l:"Sector",c:"k",f:x=>{const y=secStyle(x.sector);return`<svg width="16" height="8" aria-hidden="true" style="margin-right:6px"><line x1="1" y1="4" x2="15" y2="4" stroke="${y.c}" stroke-width="2.5"${y.dash?' stroke-dasharray="4 3"':""}/></svg>${esc(x.sector)}`}},
-    {k:"etf",l:"ETF",c:"l"},
-    {k:"flow",l:"Flow, "+lab,c:"n",f:x=>`<span class="${cls(x.flow)}">${usd(x.flow,1)}</span> <span class="bar" style="width:${Math.round(70*Math.abs(x.flow)/mx)}px;background:${x.flow>=0?"var(--buy)":"var(--sell)"}"></span>`},
-    {k:"fp",l:"% of fund",c:"n",f:x=>`<span class="${cls(x.fp)}">${pp(x.fp)}</span>`},
-    {k:"mnet",l:"Tracked managers"+(partial?"*":""),c:"n",t:"Net buying in this sector by the active ETFs this tracker follows"+(partial?", since tracking began "+dt(since):""),f:x=>`<span class="${cls(x.mnet)}">${usd(x.mnet,1)}</span>`},
-    {k:"top",l:"Managers bought most",c:"l",v:false,f:x=>esc(x.top.join(", "))||"–"}],rows,"t_sec2",{sort:"flow"});
-  if(partial)wrap.insertAdjacentHTML("beforeend",`<p class="dim" style="font-size:11px;margin:8px 16px">* Tracked managers' numbers only go back to ${dt(since)} ${since.slice(0,4)}, when tracking began.</p>`);
+    {k:"net",l:"Net bought, "+lab,c:"n",f:x=>`<span class="${cls(x.net)}">${usd(x.net,1)}</span> <span class="bar" style="width:${Math.round(70*Math.abs(x.net)/mx)}px;background:${x.net>=0?"var(--buy)":"var(--sell)"}"></span>`},
+    {k:"p",l:"% of holdings",c:"n",t:"Net buying as a share of what the tracked ETFs hold in this sector",f:x=>`<span class="${cls(x.p)}">${pp(x.p)}</span>`},
+    {k:"tb",l:"Teams buying / selling",c:"n",t:"Teams that bought at least one stock in the sector / teams that sold at least one. A team can be in both.",f:x=>bs(x.tb,x.ts)},
+    {k:"top",l:"Bought most",c:"l",v:false,f:x=>esc(x.top.join(", "))||"–"},
+    {k:"bot",l:"Sold most",c:"l",v:false,f:x=>esc(x.bot.join(", "))||"–"}],rows,"t_sec3",{sort:"net"});
 }
 
 function sectorChart(box,M,st){
@@ -301,12 +300,12 @@ function sectorChart(box,M,st){
   const W=Math.max(300,box.clientWidth||600),H=W<560?220:280,L=52,R=12,T=10,B=24;
   let lo=0,hi=0;secs.forEach(x=>pct[x].forEach(v=>{if(v!=null){lo=Math.min(lo,v);hi=Math.max(hi,v)}}));
   const pad=(hi-lo)*.08||.001;lo-=pad;hi+=pad;
-  const step=niceStep((hi-lo)/4);const ticks=[];for(let v=Math.ceil(lo/step)*step;v<=hi+1e-12;v+=step)ticks.push(+v.toFixed(10));
+  const step=niceStep((hi-lo)/6);const ticks=[];for(let v=Math.ceil(lo/step)*step;v<=hi+1e-12;v+=step)ticks.push(+v.toFixed(10));
   const X=i=>L+i*(W-L-R)/Math.max(1,N-1);const Y=v=>T+(hi-v)/(hi-lo)*(H-T-B);
   const nlab=Math.min(N,W<560?4:7);const xl=[...new Set([...Array(nlab).keys()].map(k=>Math.round(k*(N-1)/Math.max(1,nlab-1))))].filter(i=>days[i]);
   const path=x=>pct[x].map((v,i)=>(i?"L":"M")+X(i).toFixed(1)+","+Y(v??0).toFixed(1)).join("");
   const drawOrder=[...secs.filter(x=>!lit(x)),...secs.filter(lit)];
-  const svg=`<svg class="sgraph" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="Sector ETF flows">
+  const svg=`<svg class="sgraph" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="Net buying by sector">
     ${ticks.map(v=>`<line x1="${L}" x2="${W-R}" y1="${Y(v)}" y2="${Y(v)}" stroke="${v==0?"#5b6573":"#232a33"}" stroke-width="1"${v==0?"":' stroke-dasharray="2 4"'}/><text x="${L-8}" y="${Y(v)+4}" text-anchor="end">${(v>0?"+":"")+(v*100).toFixed(step*100<.1?2:step*100<1?1:0)}%</text>`).join("")}
     ${xl.map((i,n)=>`<text x="${X(i)}" y="${H-6}" text-anchor="${xl.length>1&&n==0?"start":xl.length>1&&n==xl.length-1?"end":"middle"}">${dt(days[i])}</text>`).join("")}
     ${drawOrder.map(x=>{const y=secStyle(x),l=lit(x),v=pct[x][N-1];
@@ -314,11 +313,11 @@ function sectorChart(box,M,st){
     <line id="sc-x" y1="${T}" y2="${H-B}" stroke="#8d97a5" stroke-width="1" visibility="hidden"/>
     <rect x="${L}" y="${T}" width="${W-L-R}" height="${H-T-B}" fill="transparent" id="sc-hit"/></svg>`;
   box.innerHTML=legend+`<div style="position:relative">${svg}<div class="stip" id="sc-tip" hidden></div></div>
-    <p class="dim" style="font-size:11px;margin:4px 0 0">Source: State Street's daily data for the 11 Select Sector SPDR ETFs (XLK, XLF, XLV and others), the largest sector funds. Flow = change in fund shares × price that day. Tap a sector to focus it.</p>`;
+    <p class="dim" style="font-size:11px;margin:4px 0 0">Estimated from the holdings files these ETFs post each night. Money investors add to or pull from the ETFs is removed, so this shows only what the managers chose to trade. Tap a sector to focus it.</p>`;
   box.querySelectorAll(".schip").forEach(b=>{b.onclick=()=>{const x=b.dataset.s;const a=new Set(st.on);a.has(x)?a.delete(x):a.add(x);st.on=[...a];save();sectorChart(box,M,st)};
     b.onmouseenter=()=>{if(!on.size)box.querySelectorAll("g[data-s]").forEach(g=>g.setAttribute("opacity",g.dataset.s==b.dataset.s?1:.15))};
     b.onmouseleave=()=>{if(!on.size)box.querySelectorAll("g[data-s]").forEach(g=>g.setAttribute("opacity",1))}});
-  const hit=box.querySelector("#sc-hit"),cx=box.querySelector("#sc-x"),tip=box.querySelector("#sc-tip"),sv=box.querySelector("svg");
+  const hit=box.querySelector("#sc-hit"),cx=box.querySelector("#sc-x"),tip=box.querySelector("#sc-tip"),sv=box.querySelector("svg.sgraph");
   const move=e=>{const r=sv.getBoundingClientRect();const px=(e.clientX-r.left)*W/r.width;
     const bi=Math.max(0,Math.min(N-1,Math.round((px-L)/((W-L-R)/Math.max(1,N-1)))));
     cx.setAttribute("x1",X(bi));cx.setAttribute("x2",X(bi));cx.setAttribute("visibility","visible");
