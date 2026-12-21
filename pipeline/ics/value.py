@@ -1,21 +1,19 @@
-"""Value Score (VS-2.0): high-quality, undervalued companies at the early stage of a recovery.
+"""Value Score (VS-3.0): a good business at a good price, with a smaller nudge from the share price itself.
 
-Five categories, each 0..100, blended with the weights in pipeline/value_config.json:
+  Business value    70%  free cash flow yield 45%, return on invested capital 35%, net debt / EBITDA 20%
+  Price opportunity 30%  half: a real sell-off from the 52-week high while still near the 52-week low;
+                         half: recovery momentum (short-term changes, averages, higher lows, strength vs the S&P 500)
 
-  Fundamental undervaluation 30%  forward P/E (absolute and vs industry), trailing P/E vs its own ~3-year median,
-                                  free cash flow yield, EV/EBITDA vs industry (price/book for financials)
-  Bottom proximity           20%  a real sell-off from the 52-week high, while still near (not at) the 52-week low
-  Recovery momentum          20%  5-day and 1-month change, price vs 20/50-day averages, 20-day average slope,
-                                  higher lows, 1-month strength vs the S&P 500
-  Financial quality          15%  margins, free cash flow, leverage, interest coverage, ROIC, operating margin vs
-                                  industry (ROE and steady profits for financials)
-  Earnings recovery          15%  analyst revisions, expected EPS growth, actual revenue growth, earnings surprises,
-                                  operating margin trend
+Cash flow yield and ROIC blend the last 4 quarters (half) with the average of up to 3 fiscal years (half), so one boom
+year cannot carry a stock. Cash flow is limited to EBITDA, so customer deposits do not count as earnings. The three business metrics are scored half against industry peers and half on a fixed scale
+(value_config.json), so the best of a poor group does not look cheap. A negative reading gets
+no credit for beating its peers. For banks, insurers and other financials these metrics do not apply, so the nearest
+equivalents take the same weights: earnings yield, return on equity, and equity as a share of assets.
 
-Every metric maps its raw value to 0..100 by straight lines between fixed points (value_config.json). Missing data is
-never filled with a neutral score: a category is scored from the metrics it has, and the share of weight that had
-data is reported as coverage. Below the minimum coverage a stock gets no Value Score. Weak financial quality caps the
-final score so a distressed company cannot rank as exceptional value just because it is cheap.
+With these weights a business score under about 57 can never reach 70 ("Strong") however good the price action is.
+Missing data is never filled with a neutral score: the rest is re-weighted, coverage is reported, and below the
+minimum coverage a stock gets no Value Score. The weights are a judgement, not a fitted result: a rough test on
+2024-2026 prices could not tell the candidate blends apart.
 
 Independent of ETF buying, conviction and manager activity. Data: Nasdaq (see pipeline/valuedata.py) and SPY closes.
 """
@@ -61,6 +59,25 @@ def _days(a, b):
 def _sum4(vals):
     v = vals[:4]
     return sum(v) if len(v) == 4 and all(x is not None for x in v) else None
+
+
+def _blend(now, years):
+    """Half the last 4 quarters, half the average fiscal year (all of it now when there is no yearly history)."""
+    return now if not years else (now + sum(years) / len(years)) / 2
+
+
+def _own_cash(fcf, ebitda):
+    """Free cash flow, limited to EBITDA: anything above that is customers' or suppliers' money (deposits, prepayments)
+    or pay in shares, not cash the business earned for its owners."""
+    return fcf if ebitda is None else min(fcf, max(ebitda, 0))
+
+
+def _roic(ebit, ic):
+    """After-tax operating profit over invested capital, held to -100%..100%. When cash exceeds the capital invested
+    the ratio has no meaning, so only the sign of the profit counts."""
+    if ic <= 0:
+        return 1.0 if ebit > 0 else -1.0
+    return max(-1.0, min(1.0, ebit * (1 - CFG["tax_rate"]) / ic))
 
 
 # ---- raw measurements for one stock -------------------------------------------------------------------------------
@@ -132,20 +149,16 @@ def raw_metrics(k, px, eps, fund, hist, mcap, spy, kind):
     fcf = ocf + capex if ocf is not None and capex is not None else None
     ebitda = ebit + dep if ebit is not None and dep is not None else (ebit if ebit is not None and dep is None and kind == "fin" else None)
     if mcap and fcf is not None:
-        R["fcfy"] = fcf * 1000 / mcap
+        ys = []
+        for i in range(min(3, len(a.get("d") or []))):
+            g = lambda key: (a.get(key) or [None] * 4)[i]
+            if g("ocf") is not None:
+                ys.append(_own_cash(g("ocf") + (g("capex") or 0), None if g("ebit") is None else g("ebit") + (g("dep") or 0)))
+        fcf = _own_cash(fcf, ebitda)
+        R["_fcfy_now"] = fcf * 1000 / mcap
+        R["fcfy"] = _blend(R["_fcfy_now"], [f * 1000 / mcap for f in ys])
     else:
         why["fcfy"] = why_fin if mcap else "no market value"
-    if mcap and ebitda is not None and debt is not None and cash is not None:
-        R["_ev_ebitda"] = (mcap + (debt - cash) * 1000) / (ebitda * 1000) if ebitda > 0 else None
-        R["_ebitda_neg"] = ebitda <= 0
-    else:
-        why["ev_ind"] = why_fin
-    if mcap and eq and eq > 0:
-        R["_pb"] = mcap / (eq * 1000)
-    elif eq is not None and eq <= 0:
-        R["_pb_negeq"] = True
-    else:
-        why["pb_ind"] = why_fin
     if rev and rev > 0:
         if ni is not None:
             R["npm"] = ni / rev
@@ -169,22 +182,29 @@ def raw_metrics(k, px, eps, fund, hist, mcap, spy, kind):
     else:
         why["cov"] = why_fin
     if ebit is not None and debt is not None and cash is not None and eq is not None:
-        ic = debt + eq - cash
-        if ic > 0:
-            R["roic"] = ebit * (1 - CFG["tax_rate"]) / ic
-        else:
-            why["roic"] = "invested capital is negative"
+        ys = []
+        for i in range(min(3, len(a.get("d") or []))):
+            g = lambda key: (a.get(key) or [None] * 4)[i]
+            if None not in (g("ebit"), g("eq"), g("cash")):
+                ys.append(_roic(g("ebit"), (g("std") or 0) + (g("ltd") or 0) + g("eq") - g("cash") - (g("sti") or 0)))
+        R["_roic_now"] = _roic(ebit, debt + eq - cash)
+        R["roic"] = _blend(R["_roic_now"], ys)
     else:
         why["roic"] = why_fin
+    yr_ni = (a.get("ni") or [])[:3]
+    if ni is not None and mcap:
+        R["ey"] = _blend(ni * 1000 / mcap, [x * 1000 / mcap for x in yr_ni if x is not None])
+    else:
+        why["ey"] = why_fin if mcap else "no market value"
     if ni is not None and eq and eq > 0:
-        R["roe"] = ni / eq
+        clip = lambda x: max(-1.0, min(1.0, x))
+        R["roe"] = _blend(clip(ni / eq), [clip(n / e) for n, e in zip(yr_ni, (a.get("eq") or [])[:3]) if n is not None and e and e > 0])
     else:
         why["roe"] = why_fin
-    nis = (q.get("ni") or [])[:4]
-    if len(nis) == 4 and all(x is not None for x in nis):
-        R["profq"] = float(sum(1 for x in nis if x > 0))
+    if eq is not None and B("ta"):
+        R["cushion"] = eq / B("ta")
     else:
-        why["profq"] = why_fin
+        why["cushion"] = why_fin
     # operating margin now vs a fiscal year that ended about a year before the latest quarter
     ad, ar, ao = a.get("d") or [], a.get("rev") or [], a.get("op") or []
     qd = (q.get("d") or [None])[0]
@@ -268,48 +288,36 @@ def raw_metrics(k, px, eps, fund, hist, mcap, spy, kind):
 
 
 # ---- score -----------------------------------------------------------------------------------------------------------
+def _peer_rank(vals, groups, high):
+    """{k: (0..100 rank, "industry" | "sector" | "all stocks")}; ties share the middle rank. Peers: the industry if it has enough
+    scored stocks, else the sector, else everyone."""
+    by = [{}, {}]
+    for k, v in vals.items():
+        for n in (0, 1):
+            by[n].setdefault(groups[k][n], []).append(v)
+    out = {}
+    for k, v in vals.items():
+        x, scope = list(vals.values()), "all stocks"
+        for n, name in ((0, "industry"), (1, "sector")):
+            if len(by[n][groups[k][n]]) >= CFG["peer_min"]:
+                x, scope = by[n][groups[k][n]], name
+                break
+        p = 100 * (sum(y < v for y in x) + .5 * sum(y == v for y in x)) / len(x)
+        out[k] = (p if high else 100 - p, scope)
+    return out
+
+
 def score_all(raw, groups):
     """raw: {k: (R, why, kind)}; groups: {k: (industry, sector)}. Returns {k: row} with categories and breakdown."""
-    # industry medians for the relative metrics (industry if it has enough peers, else sector, else everyone)
-    rel = {"fpe_ind": "fpe", "ev_ind": "_ev_ebitda", "pb_ind": "_pb", "opm_ind": "_opm"}
-    med = {}
-    for m, src in rel.items():
-        vals = {k: R.get(src) for k, (R, _, kind) in raw.items() if R.get(src) and R.get(src) > 0
-                and not (m in ("ev_ind",) and kind == "fin") and not (m == "pb_ind" and kind != "fin")}
-        by_i, by_s = {}, {}
-        for k, v in vals.items():
-            by_i.setdefault(groups[k][0], []).append(v)
-            by_s.setdefault(groups[k][1], []).append(v)
-        allm = _median(list(vals.values()))
-        for k in raw:
-            i, s = groups[k]
-            if len(by_i.get(i, [])) >= CFG["peer_min"]:
-                med[(m, k)] = (_median(by_i[i]), "industry")
-            elif len(by_s.get(s, [])) >= CFG["peer_min"]:
-                med[(m, k)] = (_median(by_s[s]), "sector")
-            else:
-                med[(m, k)] = (allm, "all stocks")
-    out = {}
     M = CFG["metrics"]
+    _skip = lambda kind: CFG["financials_skip"] if kind == "fin" else CFG["nonfinancials_skip"]
+    rank = {m: _peer_rank({k: R[m] for k, (R, _, kind) in raw.items()
+                             if m not in _skip(kind) and R.get(m) is not None}, groups,
+                          spec["peer"] == "high") for m, spec in M.items() if spec.get("peer")}
+    out = {}
     for k, (R, why, kind) in raw.items():
-        skip = set(CFG["financials_skip"] if kind == "fin" else CFG["nonfinancials_skip"])
-        if kind == "reit":
-            skip |= set(CFG["reit_skip"])
+        skip = _skip(kind)
         val, notes = {}, dict(why)
-        # relative metrics
-        if "fpe" in R:
-            if R.get("fpe_score0"):
-                val["fpe_ind"] = None
-            elif R["fpe"] and med.get(("fpe_ind", k), (None,))[0]:
-                val["fpe_ind"] = R["fpe"] / med[("fpe_ind", k)][0]
-        if "_ev_ebitda" in R:
-            val["ev_ind"] = None if R["_ev_ebitda"] is None else (R["_ev_ebitda"] / med[("ev_ind", k)][0] if med.get(("ev_ind", k), (None,))[0] else None)
-        if "_pb" in R and med.get(("pb_ind", k), (None,))[0]:
-            val["pb_ind"] = R["_pb"] / med[("pb_ind", k)][0]
-        elif R.get("_pb_negeq"):
-            val["pb_ind"] = None
-        if "_opm" in R and med.get(("opm_ind", k), (None,))[0]:
-            val["opm_ind"] = max(0.0, R["_opm"]) / med[("opm_ind", k)][0]
         for m in M:
             if m in R and m not in val and not m.startswith("_"):
                 val[m] = R[m]
@@ -324,9 +332,13 @@ def score_all(raw, groups):
             v = val[m]
             # a loss or negative base is real data and scores 0, never neutral
             s = 0.0 if v is None else interp(spec["points"], v)
-            if m == "fpe" and R.get("fpe_score0"):
-                s = 0.0
-            parts[m] = {"s": round(s, 1), "v": None if v is None else round(v, 4)}
+            parts[m] = {"v": None if v is None else round(v, 4)}
+            if k in rank.get(m, {}):
+                pr, scope = rank[m][k]
+                parts[m].update(p=round(pr, 1), scope=scope)
+                if v > 0 or M[m]["peer"] == "low":          # losing money is not made good by peers losing more
+                    s = CFG["peer_share"] * pr + (1 - CFG["peer_share"]) * s
+            parts[m]["s"] = round(s, 1)
         for c, cs in CFG["categories"].items():
             ms = [m for m in parts if M[m]["cat"] == c]
             tot = sum(M[m]["weight"] for m in ms)
@@ -339,20 +351,16 @@ def score_all(raw, groups):
         cov = sum(CFG["categories"][c]["weight"] * cats[c]["cov"] for c in cats)
         row = {"vs": None, "vl": "Insufficient data", "vcov": round(cov, 2), "vc": cats, "vm": parts,
                "vkind": kind, "vasof": R.get("_asof"), "vinfo": {x: (round(R[x], 4) if isinstance(R.get(x), float) else R.get(x))
-                                                                   for x in ("_price", "_hi", "_lo", "_pe_ttm", "_pe_med", "_ev_ebitda", "_pb", "_opm") if R.get(x) is not None}}
-        row["vinfo"]["peers"] = {m: [round(med[(m, k)][0], 3), med[(m, k)][1]] for m in rel if med.get((m, k), (None,))[0]}
-        if cov >= CFG["min_coverage"]:
+                                                                   for x in ("_price", "_hi", "_lo", "_pe_ttm", "_pe_med", "_fcfy_now", "_roic_now") if R.get(x) is not None}}
+        for g in CFG["groups"]:
+            cs = [c for c in cats if CFG["categories"][c]["group"] == g and cats[c]["s"] is not None]
+            w = sum(CFG["categories"][c]["weight"] for c in cs)
+            row.setdefault("vg", {})[g] = round(sum(CFG["categories"][c]["weight"] * cats[c]["s"] for c in cs) / w, 1) if w else None
+        # the cash-flow (or book value) reading is what makes this a value score: without it there is no score
+        if cov >= CFG["min_coverage"] and cats["under"]["s"] is not None:
             w = sum(CFG["categories"][c]["weight"] for c in cats if cats[c]["s"] is not None)
             v = sum(CFG["categories"][c]["weight"] * cats[c]["s"] for c in cats if cats[c]["s"] is not None) / w
             cap = None
-            qs = cats["quality"]["s"]
-            if qs is not None:
-                for lim, mx in CFG["distress_caps"]:
-                    if qs < lim and v > mx:
-                        v, cap = mx, "Capped at %d: financial quality %d is below %d" % (mx, qs, lim)
-                        break
-            elif v > CFG["no_quality_cap"]:
-                v, cap = CFG["no_quality_cap"], "Capped at %d: no financial statements to confirm the company is healthy" % CFG["no_quality_cap"]
             if cov < CFG["partial_coverage"] and v > CFG["partial_cap"]:
                 v, cap = CFG["partial_cap"], "Capped at %d: only %d%% of the data is available" % (CFG["partial_cap"], round(cov * 100))
             row["vs"], row["vl"] = round(v, 1), label(v)
@@ -378,9 +386,10 @@ def load_and_score(D, keys, sector, industry, mcap):
     ld = lambda n: json.load(open("%s/%s" % (D, n))) if os.path.exists("%s/%s" % (D, n)) else {}
     px, eps, fund, hist = ld("value_px.json"), ld("value_eps.json"), ld("value_fund.json"), ld("value_eps_hist.json")
     spy = (ld("bench.json") or {}).get("SPY", {})
+    us = ld("us.json")
     raw, groups = {}, {}
     for k in keys:
-        if not px.get(k):
+        if not px.get(k) or (us.get(k) or [0, 0, "c"])[2] == "p":      # preferred shares are not a claim on the business
             continue
         kind = kind_of(sector(k), industry(k))
         R, why = raw_metrics(k, px[k], eps.get(k), fund.get(k), hist.get(k), mcap(k), spy, kind)

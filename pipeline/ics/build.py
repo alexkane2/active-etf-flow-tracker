@@ -397,7 +397,7 @@ def build(D, out):
             "fresh": nf, "active": na, "funds": len(U.cfg), "teams": len(U.teams), "history_days": len(U.dates),
             "first_date": U.dates[0], "windows": list(score.WINDOWS), "weeks_made": made, "live_from": live_from,
             "weights": score.WEIGHTS, "composite": score.COMPOSITE,
-            "value_cfg": {"version": value.CFG["version"], "categories": value.CFG["categories"],
+            "value_cfg": {"version": value.CFG["version"], "groups": value.CFG["groups"], "categories": value.CFG["categories"],
                           "metrics": {m: {"cat": v["cat"], "label": v["label"], "weight": v["weight"]} for m, v in value.CFG["metrics"].items()}}}
     save(out + "/rankings.json", {"meta": meta, "rows": rows})
     save(out + "/detail.json", detail)

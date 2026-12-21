@@ -104,6 +104,7 @@ svg text{font:11px var(--mono);fill:var(--muted)}
 .vb .t{position:relative;height:8px;background:var(--chip);border-radius:4px;overflow:hidden}
 .vb .t b{position:absolute;left:0;top:0;bottom:0;border-radius:4px}
 .vb .w{font-size:12px}
+.vb .vh{grid-column:1/-1;margin-top:6px;font-size:13px;font-weight:600} .vh b{font:600 13px var(--mono);margin:0 6px} .vh small{font-weight:400;color:var(--muted)}
 .vb .km{font-size:12px;color:var(--muted)}
 .tl{display:grid;grid-template-columns:minmax(150px,auto) auto minmax(60px,140px) auto;gap:5px 12px;align-items:center;font-size:13px}
 .tl small{color:var(--muted);font-size:11px;margin-left:6px}
@@ -189,7 +190,7 @@ async function vRank(){
     {k:"comp",l:"Score",c:"n",f:r=>scoreBar(r.comp)},
     ...W.map(w=>({k:"i"+w,l:w+"D"+(+w>hd?"*":""),c:"n",t:+w>hd?`Only ${hd} days of history so far`:`Score over the last ${w} trading days`,v:r=>r.ics[w],f:r=>r.ics[w]==null?'<span class="dim">50</span>':`<span class="${+w>hd?"inc":cls(r.ics[w]-50)}">${r.ics[w].toFixed(0)}</span>`})),
     {k:"px",l:"Price, 1 day",c:"n",t:"Stock price change since the previous day's close. Before the market opens it shows the last trading day's change. Does not affect the score.",v:r=>Q[r.k]?Q[r.k][1]:null,f:r=>`<span data-q="${esc(r.k)}">${pxCell(r.k)}</span>`},
-    {k:"vs",l:"Value Score",c:"n",t:"Value Score 0 to 100: a quality, undervalued company in the early stage of a recovery. 30% undervaluation, 20% bottom proximity, 20% recovery momentum, 15% financial quality, 15% earnings recovery. 85+ exceptional, 70+ strong, 55+ moderate, 40+ limited. * = partial data or capped for weak finances.",v:r=>r.vs,f:valCell},
+    {k:"vs",l:"Value Score",c:"n",t:"Value Score 0 to 100. 70% business value: free cash flow yield, return on invested capital, debt. 30% price opportunity: beaten down and starting to recover. 85+ exceptional, 70+ strong, 55+ moderate, 40+ limited. * = partial data.",v:r=>r.vs,f:valCell},
     {k:"sec",l:"Sector",c:"l"},{k:"mc",l:"Size",c:"l",f:r=>`<span title="${usd(r.mc)}">${cap(r.mc)}</span>`},
     {k:"tb",l:"Teams buy / sell",c:"n",f:r=>bs(r.tb,r.ts)},{k:"cb",l:"Firms buying",c:"n"},{k:"fb",l:"ETFs buy / sell",c:"n",f:r=>bs(r.fb,r.fs)},
     {k:"net",l:"Net bought, 5D",c:"n",f:r=>`<span class="${cls(r.net)}">${usd(r.net,1)}</span>`},
@@ -200,7 +201,7 @@ async function vRank(){
   draw();showQ();liveQ();clearInterval(qTimer);qTimer=setInterval(()=>{if($("#qnote"))liveQ();else clearInterval(qTimer)},60000);
 }
 function valCell(r){if(r.vs==null)return`<span class="dim" title="${esc(r.vl||"No data")}">–</span>`;const c=r.vs>=70?"pos":r.vs<40?"neg":"";return`<span class="${c}" title="${esc(r.vl)}${r.vpartial?" (partial data)":""}">${r.vs.toFixed(0)}${r.vpartial||r.vcap?'<sup class="dim">*</sup>':""}</span>`}
-const VFMT={fpe:(v,r)=>v==null?"loss expected":v.toFixed(1)+"x",
+const VFMT={ey:v=>pct(v,1),cushion:v=>pct(v,1),fpe:(v,r)=>v==null?"loss expected":v.toFixed(1)+"x",
   fpe_ind:(v,r)=>v==null?"loss expected":v.toFixed(2)+"× industry"+peer(r,"fpe_ind","x"),
   pe_hist:(v,r)=>v==null||v>=99?"losing money (last 4 quarters)":`${(r.vinfo._pe_ttm||0).toFixed(1)}x vs own median ${(r.vinfo._pe_med||0).toFixed(1)}x`,
   fcfy:v=>pct(v,1),ev_ind:(v,r)=>v==null?"EBITDA negative":`${(r.vinfo._ev_ebitda||0).toFixed(1)}x`+peer(r,"ev_ind","x"),
@@ -212,13 +213,13 @@ const VFMT={fpe:(v,r)=>v==null?"loss expected":v.toFixed(1)+"x",
   roe:v=>pct(v,1),profq:v=>v.toFixed(0)+" of 4",rev30:v=>(v>0?"+":"")+v.toFixed(2)+" net up per estimate",rev90:v=>pct(v,1,1),
   epsg:v=>pct(v,1,1),revg:v=>pct(v,1,1),sur:v=>pct(v,1,1),opm_trend:v=>(v>0?"+":"")+(v*100).toFixed(1)+" pts"};
 function peer(r,m,u){const p=r.vinfo&&r.vinfo.peers&&r.vinfo.peers[m];return p?` vs ${p[0].toFixed(1)}${u} ${p[1]} median`:""}
-const VSHORT={fpe:v=>v==null?"loss expected":"Fwd P/E "+v.toFixed(1)+"x",fpe_ind:(v,r)=>v==null?null:v.toFixed(2)+"× industry P/E",
-  fcfy:v=>"FCF yield "+pct(v,1),pb_ind:(v,r)=>v==null?"negative equity":"P/B "+(r.vinfo._pb||0).toFixed(2)+"x",
+const VSHORT={ey:v=>"Earnings yield "+pct(v,1),cushion:v=>"Equity "+pct(v,1)+" of assets",fpe:v=>v==null?"loss expected":"Fwd P/E "+v.toFixed(1)+"x",fpe_ind:(v,r)=>v==null?null:v.toFixed(2)+"× industry P/E",
+  fcfy:(v,r)=>"FCF yield "+pct(v,1)+(r.vinfo._fcfy_now!=null?" (last 4 quarters "+pct(r.vinfo._fcfy_now,1)+")":""),roic:(v,r)=>"ROIC "+pct(v,1)+(r.vinfo._roic_now!=null?" (last 4 quarters "+pct(r.vinfo._roic_now,1)+")":""),profq:v=>v+" of 4 quarters profitable",pb_ind:(v,r)=>v==null?"negative equity":"P/B "+(r.vinfo._pb||0).toFixed(2)+"x",
   dd:v=>pct(v,1)+" below 52-wk high",up:v=>pct(v,1)+" above 52-wk low",r21:v=>"1 month "+pct(v,1,1),ma50:v=>pct(v,1,1)+" vs 50-day avg",
   rs:v=>pct(v,1,1)+" vs S&P 500",npm:v=>"Net margin "+pct(v,1),lev:v=>v>=99?"EBITDA negative":v<=0?"Net cash":"Net debt "+v.toFixed(1)+"x EBITDA",
   cov:v=>v>=100?"No interest cost":"Interest covered "+v.toFixed(1)+"x",roe:v=>"ROE "+pct(v,1),
   epsg:v=>"EPS growth next yr "+pct(v,1,1),rev30:v=>"Revisions (4 wks) "+(v>0?"+":"")+v.toFixed(2),sur:v=>"Avg surprise "+pct(v,1,1)};
-const VKEY={under:["fpe","fpe_ind","fcfy","pb_ind"],bottom:["dd","up"],momentum:["r21","ma50","rs"],quality:["npm","lev","cov","roe"],earnings:["epsg","rev30","sur"]};
+const VKEY={under:["fcfy","ey"],quality:["roic","roe"],debt:["lev","cushion"],bottom:["dd","up"],momentum:["r21","ma50","rs"]};
 let VCFG=null;
 /* plain company name for sentences: "TEXAS INSTRUMENTS INC" -> "Texas Instruments" */
 function plainName(r){let n=String(r.n||r.k).replace(/\/THE$/i,"").replace(/\+/g,"&").replace(/\s+/g," ").trim();
@@ -227,20 +228,20 @@ function plainName(r){let n=String(r.n||r.k).replace(/\/THE$/i,"").replace(/\+/g
 const joinAnd=a=>a.length<2?a.join(""):a.slice(0,-1).join(", ")+" and "+a[a.length-1];
 /* each Value Score part: plain label, words for good / middle / weak, and a phrase for the summary */
 const VPLAIN={
-  under:{l:"Price vs. profits",w:["Cheap","Fairly priced","Expensive"],g:r=>"the stock is cheap for the profits it makes",b:r=>"the stock is pricey for the profits it makes"},
+  under:{l:"Price vs. cash profits",lf:"Price vs. profits",w:["Cheap","Fairly priced","Expensive"],g:r=>r.vkind=="fin"?"the stock is cheap for the profit it makes":"the stock is cheap for the cash it makes",b:r=>r.vkind=="fin"?"the stock is pricey for the profit it makes":"the stock is pricey for the cash it makes"},
+  quality:{l:"Business quality",w:["Strong","OK","Weak"],g:r=>"the business earns strong returns on its money",b:r=>"the business earns weak returns on its money"},
+  debt:{l:"Debt safety",lf:"Financial cushion",wf:["Thick","OK","Thin"],w:["Safe","Manageable","Risky"],g:r=>r.vkind=="fin"?"it has a thick financial cushion":r.vm.lev&&r.vm.lev.v<=0?"it has more cash than debt":"its debt is low compared with similar companies",b:r=>r.vkind=="fin"?"its financial cushion is thin":"its debt is heavy compared with similar companies"},
   bottom:{l:"Room to recover",w:["Still beaten down","Partly rebounded","Already rebounded"],
     g:r=>{const d=r.vm.dd&&r.vm.dd.v;return d!=null?`it trades ${Math.round(d*100)}% below its yearly high (room to bounce back)`:"it trades well below its yearly high"},
     b:r=>{const u=r.vm.up&&r.vm.up.v;return u!=null?`it has already climbed ${pc0(u)} off its low for the year`:"it has already rebounded"}},
-  momentum:{l:"Price trend",w:["Turning up","Mixed","Still falling"],g:r=>"the price is turning up",b:r=>"the price is still falling"},
-  quality:{l:"Financial health",w:["Strong","OK","Weak"],g:r=>"the business is financially strong",b:r=>"its finances are weak (thin profits or heavy debt)"},
-  earnings:{l:"Profit outlook",w:["Improving","Steady","Getting worse"],g:r=>"profits are growing",b:r=>"profits are expected to shrink"}};
+  momentum:{l:"Price trend",w:["Turning up","Mixed","Still falling"],g:r=>"the price is turning up",b:r=>"the price is still falling"}};
 const pc0=v=>Math.round(Math.abs(v)*100)+"%",pc1=v=>(Math.abs(v)*100).toFixed(1)+"%";
 const updn=(v,u,d)=>v>=0?u:d;
-const VPL={
+const VPL={ey:v=>v<0?"Losing money":`Makes $${(v*100).toFixed(2)} of profit a year per $100 of stock`,cushion:v=>`Owns $${(v*100).toFixed(0)} free and clear per $100 of assets`,
   fpe:v=>v==null?"Expected to lose money next year":`Price is ${v.toFixed(0)}x next year's expected profit`,
   fpe_ind:v=>v==null?"Expected to lose money next year":`Priced ${pc0(v-1)} ${updn(v-1,"above","below")} similar companies for its profits`,
   pe_hist:v=>v==null||v>=99?"Lost money over the last year":`Priced ${pc0(v-1)} ${updn(v-1,"above","below")} its usual level for its profits`,
-  fcfy:v=>`Cash profit equals ${pc1(v)} of the stock price each year`,
+  fcfy:v=>v<0?"Spends more cash than it brings in":`Makes $${(v*100).toFixed(2)} of cash a year per $100 of stock`,
   ev_ind:v=>v==null?"No operating earnings yet":`Valued ${pc0(v-1)} ${updn(v-1,"above","below")} similar companies (debt included)`,
   pb_ind:v=>v==null?"Owes more than it owns":`Priced ${pc0(v-1)} ${updn(v-1,"above","below")} typical for its book value`,
   dd:v=>`${Math.max(1,Math.round(v*100))}% below its yearly high`,up:v=>`${pc0(v)} above its low for the year`,
@@ -252,9 +253,9 @@ const VPL={
   npm:v=>`Keeps ${Math.round(v*100)}¢ of every sales dollar as profit`,fcfm:v=>`Turns ${pc0(v)} of sales into spare cash`,
   lev:v=>v>=99?"Not earning enough to cover its debt":v<=0?"Has more cash than debt":`Debt equals ${v.toFixed(1)} years of earnings`,
   cov:v=>v>=100?"Pays almost no interest":`Earns ${v.toFixed(0)}x its interest bill`,
-  roic:v=>`Earns ${pc0(v)} a year on the money invested in it`,
+  roic:v=>v<0?"Loses money on what is invested in it":v>=1?"Earns 100% or more a year on the money invested in it":`Earns ${pc0(v)} a year on the money invested in it`,
   opm_ind:(v,r)=>`Profit margin ${pc0(r.vinfo._opm||0)} vs ${pc0(r.vinfo.peers&&r.vinfo.peers.opm_ind?r.vinfo.peers.opm_ind[0]:0)} for its industry`,
-  roe:v=>`Earns ${pc0(v)} a year on shareholders' money`,profq:v=>`Profitable in ${v.toFixed(0)} of the last 4 quarters`,
+  roe:v=>v<0?"Loses money for shareholders":`Earns ${pc0(v)} a year on shareholders' money`,profq:v=>`Profitable in ${v.toFixed(0)} of the last 4 quarters`,
   rev30:v=>v>0?"Analysts raised profit forecasts this month":v<0?"Analysts cut profit forecasts this month":"Analysts' profit forecasts unchanged this month",
   rev90:v=>`Profit forecast ${updn(v,"up","down")} ${pc1(v)} in 3 months`,
   epsg:v=>`Profit expected to ${updn(v,"grow","shrink")} ${pc0(v)} next year`,revg:v=>`Sales ${updn(v,"up","down")} ${pc0(v)} from a year ago`,
@@ -273,25 +274,27 @@ function keyMetric(r,c,L){let best=null,bv=-Infinity;
 const lvl=x=>x==null?-1:x>=65?0:x>=40?1:2;
 function valDetail(r){
   const C=VCFG;if(!C)return"";
-  if(!r.vc)return`<div class="ex"><h4>Value Score</h4><p class="plain dim">No price history for this stock yet, so there is no Value Score.</p></div>`;
+  if(!r.vc)return`<div class="ex"><h4>Value Score</h4><p class="plain dim">There is no Value Score for this one: either it has no price history yet or it is not a common stock.</p></div>`;
   const name=plainName(r),good=[],bad=[];
-  const bars=Object.keys(C.categories).map(c=>{const P=VPLAIN[c],v=(r.vc[c]||{}).s,L=lvl(v);
+  const bar=c=>{const P=VPLAIN[c],v=(r.vc[c]||{}).s,L=lvl(v);
     if(L===0)good.push(P.g(r));if(L===2)bad.push(P.b(r));
     const col=L===0?"var(--buy)":L===2?"var(--sell)":"var(--amber)";
-    return`<span>${P.l}</span><span class="t">${v==null?"":`<b style="width:${Math.max(3,v)}%;background:${col}"></b>`}</span><span class="w ${L===0?"pos":L===2?"neg":L===1?"":"dim"}">${v==null?"No data":P.w[L]}</span><span class="km">${v==null?"":esc(keyMetric(r,c,L))}</span>`}).join("");
+    const W=r.vkind=="fin"&&P.wf||P.w;return`<span>${r.vkind=="fin"&&P.lf||P.l}</span><span class="t">${v==null?"":`<b style="width:${Math.max(3,v)}%;background:${col}"></b>`}</span><span class="w ${L===0?"pos":L===2?"neg":L===1?"":"dim"}">${v==null?"No data":W[L]}</span><span class="km">${v==null?"":esc(keyMetric(r,c,L))}</span>`};
+  const bars=Object.entries(C.groups).map(([g,G])=>{const v=(r.vg||{})[g];
+    return`<span class="vh">${esc(G.label)} <b>${v==null?"–":v.toFixed(0)}</b> <small>${Math.round(G.weight*100)}% of the score</small></span>`+Object.keys(C.categories).filter(c=>C.categories[c].group==g).map(bar).join("")}).join("");
   let txt;
   if(r.vs==null)txt=`There is not enough data on ${esc(name)} to score it yet.`;
   else{const ans=r.vs>=85?"fits very well":r.vs>=70?"fits well":r.vs>=55?"partly fits":r.vs>=40?"mostly doesn't fit":"doesn't fit";
     const parts=[];if(good.length)parts.push(joinAnd(good));if(bad.length)parts.push((good.length?"but ":"")+joinAnd(bad));
-    txt=`The Value Score looks for solid companies whose stock is on sale and starting to recover. ${esc(name)} <b>${ans}</b>`+(parts.length?`: ${esc(parts.join(", "))}.`:`: nothing stands out strongly either way.`)+(r.vcap?` ${esc(r.vcap)}.`.replace(/\.\.$/,"."):"")}
+    txt=`The Value Score looks for good businesses at a good price, with a boost if the stock is beaten down and starting to recover. ${esc(name)} <b>${ans}</b>`+(parts.length?`: ${esc(parts.join(", "))}.`:`: nothing stands out strongly either way.`)+(r.vcap?` ${esc(r.vcap)}.`.replace(/\.\.$/,"."):"")}
   /* the full numbers stay one click away */
   const sc=x=>x==null?'<span class="dim">–</span>':`<span class="${x>=70?"pos":x<40?"neg":""}">${x.toFixed(0)}</span>`;
   const read=(m)=>{const p=r.vm[m];if(!p||p.s==null)return null;const f=VSHORT[m];return f?f(p.v,r):null};
   const rows=Object.entries(C.categories).map(([c,cc])=>{const v=r.vc[c]||{};const keys=(VKEY[c]||[]).map(read).filter(Boolean).slice(0,3);
     return`<tr><td class="l">${esc(cc.label)}</td><td class="n">${sc(v.s)}</td><td class="l dim">${keys.join(" · ")||"no data"}</td><td class="n dim">${Math.round((v.cov||0)*100)}%</td></tr>`});
-  const all=Object.entries(r.vm).map(([m,p])=>`<tr><td class="l dim">${esc(C.categories[C.metrics[m].cat].label)}</td><td class="l">${esc(C.metrics[m].label)}</td><td class="l">${p.s==null?'<span class="dim">not available: '+esc(p.note||"")+"</span>":(VFMT[m]?VFMT[m](p.v,r):p.v)}</td><td class="n">${sc(p.s)}</td></tr>`);
+  const all=Object.entries(r.vm).map(([m,p])=>`<tr><td class="l dim">${esc(C.categories[C.metrics[m].cat].label)}</td><td class="l">${esc(C.metrics[m].label)}</td><td class="l">${p.s==null?'<span class="dim">not available: '+esc(p.note||"")+"</span>":(VFMT[m]?VFMT[m](p.v,r):p.v)}</td><td class="n dim">${p.p==null?"":Math.round(p.p)+"% of "+p.scope}</td><td class="n">${sc(p.s)}</td></tr>`);
   return`<div class="ex"><h4><b>${r.vs==null?"–":r.vs.toFixed(0)}</b>/100 Value Score · ${esc(r.vl||"")}</h4><p class="plain">${txt}</p><div class="vb">${bars}</div>
-    <details class="vdet"><summary>Show the numbers</summary><p class="msg dim">Data coverage ${Math.round(r.vcov*100)}%${r.vpartial?" (partial)":""} · prices as of ${dt(r.vasof)}</p>${mini([["Category","l"],["Score",""],["Key readings","l"],["Data",""]],rows)}${mini([["Category","l"],["Metric","l"],["Reading","l"],["Score",""]],all)}</details></div>`;
+    <details class="vdet"><summary>Show the numbers</summary><p class="msg dim">Data coverage ${Math.round(r.vcov*100)}%${r.vpartial?" (partial)":""} · prices as of ${dt(r.vasof)}</p>${mini([["Category","l"],["Score",""],["Key readings","l"],["Data",""]],rows)}${mini([["Category","l"],["Metric","l"],["Reading","l"],["Beats peers",""],["Score",""]],all)}</details></div>`;
 }
 
 const STYLE_WORD={quant:"computer-model",factor:"rules-based",discretionary:"stock-picking"};
