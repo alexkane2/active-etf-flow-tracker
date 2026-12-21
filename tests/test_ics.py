@@ -578,6 +578,83 @@ class Quotes(unittest.TestCase):
             {"symbol": "ZZZ", "response": meta()}]}}
         self.assertEqual(quotes.parse(doc, ["BRK/B", "AAA", "BBB", "CCC"]), {"BRK/B": [10.0, -0.0125, 5], "AAA": [10.0, 0.0, 5]})
 
+    def spark(self, sym, closes, latest, vol):
+        ts = [1765895400, 1765981800, 1766068200]        # 9:30 AM New York on Dec 16, 17 and 18, 2025
+        return {"symbol": sym, "response": [{"meta": {"gmtoffset": -18000, "regularMarketTime": ts[latest] + 23400, "regularMarketVolume": vol},
+                                             "timestamp": ts, "indicators": {"quote": [{"close": closes}]}}]}
+
+    def test_closes_skip_the_unfinished_day_and_give_volume_for_the_latest_only(self):
+        import quotes
+        doc = {"spark": {"result": [self.spark("BRK-B", [10.0, None, 12.0], 2, 900), {"symbol": "CCC", "response": []}]}}
+        self.assertEqual(quotes.parse_closes(doc, ["BRK/B", "CCC"], "2025-12-17"), {"BRK/B": {"2025-12-16": [10.0, 0]}})
+        self.assertEqual(quotes.parse_closes(doc, ["BRK/B"], "2025-12-18")["BRK/B"]["2025-12-18"], [12.0, 900])
+
+    def test_saved_closes_are_kept_and_missed_days_filled(self):
+        import pipeline as P
+        import quotes
+        D = tempfile.mkdtemp()
+        os.makedirs(D + "/market")
+        json.dump({"AAA": [9.5, 7]}, open(D + "/market/2025-12-16.json", "w"))
+        json.dump({"AAA": [11.5, 0]}, open(D + "/market/2025-12-18.json", "w"))
+        doc = {"spark": {"result": [self.spark("AAA", [10.0, 11.0, 12.0], 2, 900), self.spark("BBB", [1.0, 2.0, 3.0], 2, 50)]}}
+        old = P.session_date, quotes.subprocess.run
+        P.session_date = lambda: "2025-12-18"
+        quotes.subprocess.run = lambda *a, **k: type("R", (), {"stdout": json.dumps(doc).encode()})
+        try:
+            self.assertEqual(quotes.save_market(D, ["AAA", "BBB"], back=3), 2)
+            got = {d: json.load(open("%s/market/2025-12-%s.json" % (D, d))) for d in ("16", "17", "18")}
+            self.assertEqual(got["16"], {"AAA": [9.5, 7]})
+            self.assertEqual(got["17"], {"AAA": [11.0, 0], "BBB": [2.0, 0]})
+            self.assertEqual(got["18"], {"AAA": [11.5, 900], "BBB": [3.0, 50]})
+            quotes.subprocess.run = lambda *a, **k: type("R", (), {"stdout": b""})
+            quotes.time.sleep, keep = (lambda s: None), quotes.time.sleep
+            self.assertEqual(quotes.save_market(D, ["AAA", "BBB"]), 0)       # source down: nothing written
+            quotes.time.sleep = keep
+        finally:
+            P.session_date, quotes.subprocess.run = old
+            shutil.rmtree(D)
+
+
+class BuyPrices(unittest.TestCase):
+    def test_old_trades_are_refused_and_the_backup_fills_gaps(self):
+        import time
+        import rebalance as RB
+        old = RB.Q.batch, RB.quote
+        RB.Q.batch = lambda ks: {k: v for k, v in {"AAA": [10.0, 0, time.time() - 5], "BBB": [20.0, 0, time.time() - 5000]}.items() if k in ks}
+        RB.quote = lambda s: (21.0, "x", None) if s == "BBB" else (None, None, None)
+        try:
+            prices, _, missing, backup = RB.snapshot(["AAA", "BBB", "CCC"], tries=1)
+            self.assertEqual((prices, missing, backup), ({"AAA": 10.0, "BBB": 21.0}, ["CCC"], ["BBB"]))
+        finally:
+            RB.Q.batch, RB.quote = old
+
+
+class ValueDataOutage(unittest.TestCase):
+    def test_a_dead_source_keeps_saved_estimates_and_stops_early(self):
+        import valuedata as V
+        root = tempfile.mkdtemp()
+        D = root + "/state"
+        os.makedirs(D + "/market"), os.makedirs(root + "/data/ics")
+        keys = ["K%d" % i for i in range(100)]
+        put = lambda p, x: json.dump(x, open(p, "w"))
+        put(root + "/data/ics/rankings.json", {"rows": [{"k": k} for k in keys]})
+        put(D + "/us.json", {k: [] for k in keys}), put(D + "/value_px.json", {k: {"2025-12-16": 1.0} for k in keys})
+        put(D + "/value_eps.json", {k: {"at": "2025-01-01", "fwd": 5.0, "ttm": 4.0} for k in keys})
+
+        def dead(k):
+            raise RuntimeError("fetch failed")
+        old = dict(V.JOBS)
+        V.JOBS.update({j: dead for j in V.JOBS})
+        try:
+            V.update(D, root, budget=60)
+            eps = json.load(open(D + "/value_eps.json"))
+            self.assertTrue(all(e["fwd"] == 5.0 for e in eps.values() if isinstance(e, dict) and "fwd" in e))
+            tried = sum("err" in e for e in eps.values())
+            self.assertLess(tried, 40)
+        finally:
+            V.JOBS.update(old)
+            shutil.rmtree(root)
+
 
 if __name__ == "__main__":
     unittest.main()

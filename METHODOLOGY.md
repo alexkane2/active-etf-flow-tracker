@@ -25,8 +25,9 @@ run every day as Strategy A.
 |---|---|---|
 | Daily holdings | Each issuer's public holdings file (iShares CSV, JPMorgan XLSX, Capital Group, ARK CSV, Thrivent, Fundstrat, Baron CSV, Gotham CSV, Avantis page data, Alger CSV, Dimensional CSV, Wedbush page feed) | Read once per weekday night |
 | ETF shares outstanding, NAV, net assets | iShares file header, JPMorgan product data, Baron price file, Avantis page data | Used for the inflow adjustment |
-| Market cap, listing type, sector, name, close, volume | Nasdaq stock screener | US-listed names only |
-| Benchmarks and fund histories | Nasdaq historical prices | SPY, QQQ, style and sector ETFs; up to 10 years per fund |
+| Market cap, listing type, sector, name | Nasdaq stock screener | US-listed names only; the last saved values are kept when it is down |
+| Daily close and volume of every US-listed stock | Yahoo Finance, Nasdaq as the backup | Fills any of the last 5 sessions that were missed (without volume) |
+| Benchmarks and fund histories | Yahoo Finance, Nasdaq as the backup | SPY, QQQ, style and sector ETFs; up to 10 years per fund |
 
 No private site connections, logins or paid feeds are used. No API keys are needed, so none are stored anywhere.
 
@@ -172,7 +173,7 @@ A stock with partial data (under 75% coverage) is capped at 84, so it cannot be 
 Labels: 85 to 100 Exceptional Value, 70 to 84 Strong Value, 55 to 69 Moderate Value, 40 to 54 Limited Value, under 40
 Poor Value. Each row in Stock Rankings opens a breakdown of the five categories and every metric with its reading.
 
-**Data** (all from Nasdaq's public quote pages; refreshed within a time limit each run):
+**Data** (closes as in section 2, the rest from Nasdaq's public quote pages; refreshed within a time limit each run):
 
 | Data | Refresh | Used for |
 |---|---|---|
@@ -254,7 +255,7 @@ Two lines only: the top 10 by score (manager-quality weighted) against the S&P 5
 starting with $10,000.
 
 * The strategy rebalances once a week, on Tuesday at 9:00 AM Central, to that Tuesday's locked list. A scheduled task
-  takes one snapshot of live Nasdaq prices at 9:00 AM for every stock bought or sold and SPY
+  takes one snapshot of live prices (Yahoo Finance, Nasdaq as the backup) at 9:00 AM for every stock bought or sold and SPY
   (`pipeline/rebalance.py`, saved once to `state/fills/R.json`). If a price is missing, the close of R is used.
 * Each day is then valued at the close. 0.10% cost per side on turnover; cash earns nothing; price returns only.
 * Tracking starts with the first live list (Dec 15, 2026). Lists made after their buy time are never counted.
@@ -302,6 +303,10 @@ python3 -m unittest discover -s tests     # tests only
 
 ## 14. Version history
 
+* **Prices now come from Yahoo Finance (Dec 21, 2026).** Nasdaq's feed stopped answering after Dec 16. Benchmarks, daily
+  stock closes and the Tuesday 9:00 AM buy prices now use Yahoo Finance, with Nasdaq as the backup. Before the switch the
+  two agreed within about 0.01% on all 25 benchmarks. Closes for Dec 15, 17 and 18, which were never saved, were filled in.
+  Prices and lists already recorded are unchanged. Company size, sectors and Value Score fundamentals still come from Nasdaq.
 * **Manager Leaderboard columns (Dec 17, 2026).** Shows ETFs, trades tracked, 1-year return vs benchmark (price only) and
   YTD performance: the plain average of the team's counted ETFs, at market prices with dividends included, updated every run
   (`state/fundytd.json`). ETFs too new for a number are left out of that average. Fund price history now comes from Yahoo

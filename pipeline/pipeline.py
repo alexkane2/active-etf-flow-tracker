@@ -405,11 +405,20 @@ def session_date():
     return cal.prev_td(d)
 
 
-def nasdaq_history(sym, days):
+def bench_closes(sym):
+    """About six months of daily closes for one ETF: Yahoo Finance, else Nasdaq."""
+    import quotes
+    try:
+        return {d: round(p, 4) for d, p in quotes.history(sym, "6mo")[0].items()}
+    except Exception:
+        return nasdaq_history(sym, 130, tries=1)
+
+
+def nasdaq_history(sym, days, tries=3):
     frm = (datetime.date.today() - datetime.timedelta(days=days)).isoformat()
     url = "https://api.nasdaq.com/api/quote/%s/historical?assetclass=etf&fromdate=%s&todate=%s&limit=9999" % (
         sym, frm, datetime.date.today().isoformat())
-    rows = json.loads(get(url))["data"]["tradesTable"]["rows"]
+    rows = json.loads(get(url, tries))["data"]["tradesTable"]["rows"]
     return {pdate(r["date"]): num(r["close"]) for r in rows if num(r["close"]) > 0}
 
 
@@ -511,7 +520,8 @@ def fetch(D):
     for f, err in failed:
         h = hf.setdefault(f["id"], {})
         h.update(fails=h.get("fails", 0) + 1, last_error=err, last_fail=now)
-    # market data: cap, sector, industry for US-listed names; closing price and volume when the market is closed
+    # market data: cap, sector, industry for US-listed names (Nasdaq; when it is down the last saved values stay)
+    sess, mk = session_date(), {}
     try:
         nd = json.loads(get("https://api.nasdaq.com/api/screener/stocks?tableonly=true&limit=25&download=true"))["data"]["rows"]
         us = {}
@@ -521,8 +531,6 @@ def fetch(D):
             us[r["symbol"].strip().upper().replace("^", "/")] = [round(num(r.get("marketCap"))), country(r.get("country")), kind,
                                                                  NQ_SECTOR.get((r.get("sector") or "").strip(), ""), clean_name(nm)]
         save(D + "/us.json", us)
-        sess = session_date()
-        mk = {}
         for r in nd:
             k = r["symbol"].strip().upper().replace("^", "/")
             m = sec.get(k)
@@ -533,15 +541,22 @@ def fetch(D):
             if not m["i"] and r.get("industry"): m["i"] = r["industry"].split(":")[0][:40]
             if sess:
                 mk[k] = [num(r.get("lastsale")), round(num(r.get("volume")))]
-        if sess and mk:
-            save("%s/market/%s.json" % (D, sess), mk)
     except Exception as e:
         bad.append("nasdaq market data: " + str(e)[:60])
+    # closing price and volume of every US-listed stock: Yahoo Finance, else the Nasdaq prices read above
+    import quotes
+    try:
+        got = quotes.save_market(D, [k for k in load(D + "/us.json", {}) if k in sec])
+    except Exception as e:
+        got = 0
+        bad.append("yahoo closing prices: " + str(e)[:60])
+    if not got and sess and mk:
+        save("%s/market/%s.json" % (D, sess), mk)
     # benchmark ETF closes (SPY, sectors, styles): last ~4 months each run, merged into one file
     bench = load(D + "/bench.json", {})
     for s in BENCH:
         try:
-            bench.setdefault(s, {}).update(nasdaq_history(s, 130))
+            bench.setdefault(s, {}).update(bench_closes(s))
         except Exception as e:
             bad.append("benchmark %s: %s" % (s, str(e)[:40]))
     save(D + "/bench.json", bench)

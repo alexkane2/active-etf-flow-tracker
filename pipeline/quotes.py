@@ -2,7 +2,8 @@
 
 Writes data/ics/quotes.json: {"q": {ticker: [price, change as a fraction, time of last trade (unix seconds)] or null}}.
 The site's live feed (api/quotes.js) uses the same source and takes its stock list from this file; the saved prices are
-shown when the live feed is not available. Display only: never read by any score, ranking or recorded trade price.
+shown when the live feed is not available. That file is display only: never read by any score or ranking.
+The same source also gives the daily closes (save_market), benchmark and fund histories, and the 9:00 AM buy prices.
 """
 import datetime
 import json
@@ -53,6 +54,64 @@ def update(root):
     P.save(ics + "/quotes.json", {"q": q})              # always rewritten, so the list matches the rankings
     print("stock prices: %d of %d" % (sum(v is not None for v in q.values()), len(keys)))
 
+
+# ---- closing prices of every US-listed stock (state/market/) -----------------------------------------------------------
+def parse_closes(doc, keys, last):
+    """{ticker: {date: [close, volume]}} through `last`, the last finished trading day. The source gives the volume of
+    the latest session only; for earlier days it is 0, which the liquidity average leaves out."""
+    back = {k.replace("/", "-"): k for k in keys}
+    day = lambda t, m: datetime.datetime.fromtimestamp(t + m.get("gmtoffset", -18000), datetime.timezone.utc).date().isoformat()
+    out = {}
+    for x in doc["spark"].get("result") or []:
+        r = (x.get("response") or [{}])[0] or {}
+        m, k = r.get("meta") or {}, back.get(x.get("symbol"))
+        closes = ((r.get("indicators") or {}).get("quote") or [{}])[0].get("close") or []
+        if not k or not closes:
+            continue
+        latest = day(m["regularMarketTime"], m) if m.get("regularMarketTime") else ""
+        for t, c in zip(r.get("timestamp") or [], closes):
+            d = day(t, m)
+            if c and d <= last:
+                out.setdefault(k, {})[d] = [round(c, 4), (m.get("regularMarketVolume") or 0) if d == latest else 0]
+    return out
+
+
+def save_market(D, keys, back=5):
+    """Save the last finished session's closes, and fill any of the `back` latest sessions that were never saved.
+    A price already saved is kept. Returns the number of stocks priced, or 0 (nothing saved) if most lookups failed."""
+    from ics import cal
+    last = P.session_date() or cal.prev_td(P.et_now().date().isoformat())
+
+    def one(b):
+        url = URL.replace("range=1d", "range=1mo") + ",".join(urllib.parse.quote(k.replace("/", "-")) for k in b)
+        for i in range(2):
+            try:
+                return parse_closes(json.loads(subprocess.run(["curl", "-s", "-m", "20", "-A", UA, url], capture_output=True).stdout), b, last)
+            except Exception:
+                time.sleep(1 - i)
+        return {}
+    got = {}
+    with ThreadPoolExecutor(6) as ex:
+        for g in ex.map(one, [keys[i:i + SIZE] for i in range(0, len(keys), SIZE)]):
+            got.update(g)
+    n = sum(last in h for h in got.values())
+    if n < len(keys) / 2 or not n:
+        return 0
+    d, added = last, []
+    for _ in range(back):
+        path = "%s/market/%s.json" % (D, d)
+        if d == last or not os.path.exists(path):
+            cur = P.load(path, {})
+            if not cur:
+                added.append(d)
+            for k, h in got.items():
+                if d in h:
+                    old = cur.get(k)
+                    cur[k] = [old[0], old[1] or h[d][1]] if old and old[0] > 0 else h[d]
+            P.save(path, cur)
+        d = cal.prev_td(d)
+    print("closing prices: %d of %d stocks for %s; days added %s" % (n, len(keys), last, sorted(added) or "none"))
+    return n
 
 
 # ---- fund price history (Manager Leaderboard returns) ------------------------------------------------------------------

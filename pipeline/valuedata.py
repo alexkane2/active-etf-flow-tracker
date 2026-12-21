@@ -11,7 +11,9 @@ state/value_fund.json      {ticker: {"at": {job: date}, "q": last 4 quarters' st
                            (about 3 fiscal years), "qend": {quarter-end date: close} for about 3 years}}
 
 Work is time-boxed so a slow day never delays the holdings update; what is not done is picked up on the next run.
-A failed download is retried the next day; "no data" answers wait a week. Errors never stop the pipeline.
+A failed download is retried the next day and keeps the last good numbers; "no data" answers wait a week. After
+STOP failed downloads in a row the source is taken to be down and the rest waits for the next run. Errors never stop
+the pipeline.
 """
 import datetime
 import json
@@ -27,6 +29,7 @@ from ics import cal
 REFRESH = {"eps": 7, "fin": 7, "fc": 7, "rev": 14, "hist": 3650}   # days between refreshes per job
 KEEP = 300            # trading days of daily prices kept per stock
 THREADS = 8
+STOP = 16             # failed downloads in a row before giving up for this run
 API = "https://api.nasdaq.com/api"
 
 
@@ -234,7 +237,7 @@ def update(D, root, budget=180):
     jobs = sorted(((j, k) for j in order for k in keys if due(k, j)),
                   key=lambda jk: (order.index(jk[0]) if jk[0] == "px" else 1,
                                   (eps.get(jk[1], {}).get("at") if jk[0] == "eps" else (fund.get(jk[1], {}).get("at") or {}).get(jk[0])) or ""))
-    done = fails = 0
+    done = fails = streak = 0
     with ThreadPoolExecutor(THREADS) as ex:
         it = iter(jobs)
         pending = {_submit(ex, j) for j in (next(it, None) for _ in range(THREADS)) if j}
@@ -261,18 +264,20 @@ def update(D, root, budget=180):
                     else:
                         f[kind] = res
                 done += 1
+                streak = 0
             except Exception as e:
                 fails += 1
                 soft = any(w in str(e) for w in ("no estimates", "no statements", "no history", "no prices", "no data"))
+                streak = 0 if soft else streak + 1
                 wait = (today if soft else today - datetime.timedelta(days=max(1, REFRESH.get(kind, 7)) - 1)).isoformat()
                 if kind == "px":
                     eps.setdefault("_nopx", {})[k] = wait if soft else (today - datetime.timedelta(days=6)).isoformat()
                 elif kind == "eps":
-                    eps[k] = {"at": wait, "fwd": None, "err": str(e)[:60]}
+                    eps[k] = dict({"fwd": None} if soft else eps.get(k) or {"fwd": None}, at=wait, err=str(e)[:60])
                 else:
                     fund.setdefault(k, {}).setdefault("at", {})[kind] = wait
                     fund[k].setdefault("err", {})[kind] = str(e)[:60]
-            if time.time() - t0 < budget:
+            if time.time() - t0 < budget and streak < STOP:
                 j = next(it, None)
                 if j:
                     pending.add(_submit(ex, j))
