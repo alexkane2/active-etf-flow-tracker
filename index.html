@@ -96,6 +96,19 @@ svg text{font:11px var(--mono);fill:var(--muted)}
 .stip b{display:block;margin-bottom:4px;font-weight:600}
 .stip div{display:grid;grid-template-columns:16px 1fr auto;gap:6px;align-items:center;line-height:1.6}
 .stip .n{font-family:var(--mono);color:var(--text)}
+.ex{display:flex;flex-direction:column;gap:6px;max-width:720px}
+.ex h4{margin:0;font:600 12px var(--display);letter-spacing:.07em;text-transform:uppercase;color:var(--muted)}
+.ex h4 b{color:var(--text);font:600 15px var(--mono);letter-spacing:0;margin-right:4px}
+.plain{margin:0;font-size:14px;line-height:1.5;color:var(--text);max-width:80ch}
+.vb{display:grid;grid-template-columns:minmax(120px,150px) minmax(80px,180px) auto;gap:5px 12px;align-items:center;font-size:13px}
+.vb .t{position:relative;height:8px;background:var(--chip);border-radius:4px;overflow:hidden}
+.vb .t b{position:absolute;left:0;top:0;bottom:0;border-radius:4px}
+.vb .w{font-size:12px}
+.tl{display:grid;grid-template-columns:minmax(150px,auto) auto minmax(60px,140px) auto;gap:5px 12px;align-items:center;font-size:13px}
+.tl small{color:var(--muted);font-size:11px;margin-left:6px}
+.tl .t{height:8px;border-radius:4px}
+.tl .a{font:500 12px var(--mono);text-align:right}
+@media (max-width:560px){.tl{grid-template-columns:1fr auto auto} .tl .t{display:none} .vb{grid-template-columns:110px 1fr auto}}
 .vdet summary{cursor:pointer;color:var(--amber);font-size:12px;margin:4px 0}
 sup.dim{font-size:9px;margin-left:1px}
 @media (max-width:560px){.mgr>table>thead>tr>th:last-child,.mgr>table>tbody>tr:not(.d)>td:last-child{padding-right:24px} h1{font-size:17px} th,td{padding:6px 8px} td.name{max-width:120px} input[type=search]{width:130px} td.w{min-width:260px}}
@@ -206,22 +219,65 @@ const VSHORT={fpe:v=>v==null?"loss expected":"Fwd P/E "+v.toFixed(1)+"x",fpe_ind
   epsg:v=>"EPS growth next yr "+pct(v,1,1),rev30:v=>"Revisions (4 wks) "+(v>0?"+":"")+v.toFixed(2),sur:v=>"Avg surprise "+pct(v,1,1)};
 const VKEY={under:["fpe","fpe_ind","fcfy","pb_ind"],bottom:["dd","up"],momentum:["r21","ma50","rs"],quality:["npm","lev","cov","roe"],earnings:["epsg","rev30","sur"]};
 let VCFG=null;
+/* plain company name for sentences: "TEXAS INSTRUMENTS INC" -> "Texas Instruments" */
+function plainName(r){let n=String(r.n||r.k).replace(/\/THE$/i,"").replace(/\+/g,"&").replace(/\s+/g," ").trim();
+  n=n.replace(/\b(INC|CORP|CORPORATION|CO|LTD|PLC|AG|NV|SA|LP|CL [A-C]|[A-C])\.?$/i,"").replace(/\b(INC|CORP|CO|LTD|PLC)\.?$/i,"").trim().replace(/^THE /i,"");
+  if(n===n.toUpperCase())n=n.toLowerCase().replace(/\b[a-z]/g,c=>c.toUpperCase());return n||r.k}
+const joinAnd=a=>a.length<2?a.join(""):a.slice(0,-1).join(", ")+" and "+a[a.length-1];
+/* each Value Score part: plain label, words for good / middle / weak, and a phrase for the summary */
+const VPLAIN={
+  under:{l:"Price vs. profits",w:["Cheap","Fairly priced","Expensive"],g:r=>"the stock is cheap for the profits it makes",b:r=>"the stock is pricey for the profits it makes"},
+  bottom:{l:"Room to recover",w:["Well off its high","Middle of its range","Near its yearly high"],
+    g:r=>{const d=r.vm.dd&&r.vm.dd.v;return d!=null?`it trades ${Math.round(d*100)}% below its yearly high (room to bounce back)`:"it trades well below its yearly high"},
+    b:r=>{const d=r.vm.dd&&r.vm.dd.v;return d!=null?`it is already within ${Math.max(1,Math.round(d*100))}% of its yearly high`:"it is already near its yearly high"}},
+  momentum:{l:"Price trend",w:["Turning up","Flat","Still falling"],g:r=>"the price is turning up",b:r=>"the price is still falling"},
+  quality:{l:"Financial health",w:["Strong","OK","Weak"],g:r=>"the business is financially strong",b:r=>"its finances are weak (thin profits or heavy debt)"},
+  earnings:{l:"Profit outlook",w:["Improving","Steady","Getting worse"],g:r=>"profits are growing",b:r=>"profits are expected to shrink"}};
+const lvl=x=>x==null?-1:x>=65?0:x>=40?1:2;
 function valDetail(r){
   const C=VCFG;if(!C)return"";
-  if(!r.vc)return`<p class="msg dim">Value Score: no price history for this stock yet.</p>`;
+  if(!r.vc)return`<div class="ex"><h4>Value Score</h4><p class="plain dim">No price history for this stock yet, so there is no Value Score.</p></div>`;
+  const name=plainName(r),good=[],bad=[];
+  const bars=Object.keys(C.categories).map(c=>{const P=VPLAIN[c],v=(r.vc[c]||{}).s,L=lvl(v);
+    if(L===0)good.push(P.g(r));if(L===2)bad.push(P.b(r));
+    const col=L===0?"var(--buy)":L===2?"var(--sell)":"var(--amber)";
+    return`<span>${P.l}</span><span class="t">${v==null?"":`<b style="width:${Math.max(3,v)}%;background:${col}"></b>`}</span><span class="w ${L===0?"pos":L===2?"neg":L===1?"":"dim"}">${v==null?"No data":P.w[L]}</span>`}).join("");
+  let txt;
+  if(r.vs==null)txt=`There is not enough data on ${esc(name)} to score it yet.`;
+  else{const ans=r.vs>=85?"fits very well":r.vs>=70?"fits well":r.vs>=55?"partly fits":r.vs>=40?"mostly doesn't fit":"doesn't fit";
+    const parts=[];if(good.length)parts.push(joinAnd(good));if(bad.length)parts.push((good.length?"but ":"")+joinAnd(bad));
+    txt=`The Value Score looks for solid companies whose stock is on sale and starting to recover. ${esc(name)} <b>${ans}</b>`+(parts.length?`: ${esc(parts.join(", "))}.`:`: nothing stands out strongly either way.`)+(r.vcap?` ${esc(r.vcap)}.`.replace(/\.\.$/,"."):"")}
+  /* the full numbers stay one click away */
   const sc=x=>x==null?'<span class="dim">–</span>':`<span class="${x>=70?"pos":x<40?"neg":""}">${x.toFixed(0)}</span>`;
   const read=(m)=>{const p=r.vm[m];if(!p||p.s==null)return null;const f=VSHORT[m];return f?f(p.v,r):null};
-  const head=`<p class="msg"><b>Value Score ${r.vs==null?"–":r.vs.toFixed(0)}: ${esc(r.vl)}</b> <span class="dim">· data coverage ${Math.round(r.vcov*100)}%${r.vpartial?" (partial)":""} · prices as of ${dt(r.vasof)}</span>${r.vcap?`<br><span class="neg">${esc(r.vcap)}</span>`:""}</p>`;
   const rows=Object.entries(C.categories).map(([c,cc])=>{const v=r.vc[c]||{};const keys=(VKEY[c]||[]).map(read).filter(Boolean).slice(0,3);
     return`<tr><td class="l">${esc(cc.label)}</td><td class="n">${sc(v.s)}</td><td class="l dim">${keys.join(" · ")||"no data"}</td><td class="n dim">${Math.round((v.cov||0)*100)}%</td></tr>`});
   const all=Object.entries(r.vm).map(([m,p])=>`<tr><td class="l dim">${esc(C.categories[C.metrics[m].cat].label)}</td><td class="l">${esc(C.metrics[m].label)}</td><td class="l">${p.s==null?'<span class="dim">not available: '+esc(p.note||"")+"</span>":(VFMT[m]?VFMT[m](p.v,r):p.v)}</td><td class="n">${sc(p.s)}</td></tr>`);
-  return head+mini([["Category","l"],["Score",""],["Key readings","l"],["Data",""]],rows)+
-    `<details class="vdet"><summary>Every metric</summary>${mini([["Category","l"],["Metric","l"],["Reading","l"],["Score",""]],all)}</details>`;
+  return`<div class="ex"><h4><b>${r.vs==null?"–":r.vs.toFixed(0)}</b>/100 Value Score · ${esc(r.vl||"")}</h4><p class="plain">${txt}</p><div class="vb">${bars}</div>
+    <details class="vdet"><summary>Show the numbers</summary><p class="msg dim">Data coverage ${Math.round(r.vcov*100)}%${r.vpartial?" (partial)":""} · prices as of ${dt(r.vasof)}</p>${mini([["Category","l"],["Score",""],["Key readings","l"],["Data",""]],rows)}${mini([["Category","l"],["Metric","l"],["Reading","l"],["Score",""]],all)}</details></div>`;
 }
 
+const STYLE_WORD={quant:"computer-model",factor:"rules-based",discretionary:"stock-picking"};
 function teamDetail(r,teams){
-  if(!teams||!teams.length)return`<span class="dim">No team trades in 5 days.</span>`;
-  return mini([["Team","l"],["Company","l"],["Style","l"],["Action","l"],["% of team assets",""],["Dollars",""],["ETFs (dollars)","l"]],teams.map(t=>`<tr><td class="l">${esc(t.team)}</td><td class="l dim">${esc(t.co)}</td><td class="l dim">${esc(t.style)}</td><td class="l ${t.sign>0?"pos":t.sign<0?"neg":"dim"}">${t.new?"New position":t.exit?"Sold out":t.sign>0?"Bought":t.sign<0?"Sold":"Small change"}</td><td class="n">${pct(t.pct,2,1)}</td><td class="n ${cls(t.usd)}">${usd(t.usd,1)}</td><td class="l dim">${Object.entries(t.funds).map(([f,v])=>f+" "+usd(v,1)).join(", ")}</td></tr>`));
+  if(!teams||!teams.length)return`<div class="ex"><h4>Who is trading it</h4><p class="plain dim">No investment team bought or sold this stock in the last 5 days.</p></div>`;
+  const name=esc(plainName(r)),T=[...teams].filter(t=>t.sign).sort((a,b)=>Math.abs(b.usd)-Math.abs(a.usd));
+  const buy=T.filter(t=>t.sign>0),sell=T.filter(t=>t.sign<0);
+  const net=T.reduce((a,t)=>a+t.usd,0),gross=T.reduce((a,t)=>a+Math.abs(t.usd),0)||1;
+  const n=x=>x+" team"+(x===1?"":"s");
+  let s1=`${buy.length?n(buy.length)+" bought":"No team bought"} ${name} over the last 5 days and ${sell.length?n(sell.length)+" sold":"none sold"}`;
+  s1+=buy.length&&sell.length?`, for ${usd(Math.abs(net))} more ${net>=0?"bought than sold":"sold than bought"}.`:`, about ${usd(Math.abs(net))} in total.`;
+  const nw=T.filter(t=>t.new).map(t=>t.team),ex=T.filter(t=>t.exit).map(t=>t.team);
+  if(nw.length)s1+=` ${esc(joinAnd(nw))} ${nw.length>1?"are":"is"} buying it for the first time.`;
+  if(ex.length)s1+=` ${esc(joinAnd(ex))} sold ${ex.length>1?"their":"its"} entire stake.`;
+  const top=T[0],share=Math.abs(top.usd)/gross,mx=Math.max(...T.map(t=>Math.abs(t.pct)));
+  let s2=T.length>1&&share>=.6?`Most of the money (${usd(Math.abs(top.usd))}) came from one ${STYLE_WORD[top.style]||""} team, ${esc(top.team)}`:T.length>1?`The trading is spread across several teams`:`It is a ${STYLE_WORD[top.style]||""} team`;
+  s2+=mx>=.005?`, and for at least one team this is a sizable bet (${pct(mx,1)} of everything it manages).`
+     :mx>=.001?`. Each trade is a modest slice of what these teams manage (at most ${pct(mx,2)}), so it signals ${T.length>2?"broad agreement":"interest"} more than one big bet.`
+     :`. Each trade is tiny next to what these teams manage (under 0.1%), so it signals ${T.length>2?"agreement":"mild interest"} rather than a big bet.`;
+  const mxu=Math.max(...T.map(t=>Math.abs(t.usd)))||1;
+  const list=T.map(t=>`<span>${esc(t.team)}<small>${STYLE_WORD[t.style]||esc(t.style)}</small></span><span class="${t.sign>0?"pos":"neg"}" style="font-size:12px">${t.new?"New buy":t.exit?"Sold all":t.sign>0?"Bought":"Sold"}</span><span class="t" style="width:${Math.max(4,Math.round(100*Math.abs(t.usd)/mxu))}%;background:${t.sign>0?"var(--buy)":"var(--sell)"}"></span><span class="a ${cls(t.usd)}">${usd(t.usd,1)}</span>`).join("");
+  const full=mini([["Team","l"],["Company","l"],["Style","l"],["Action","l"],["% of team assets",""],["Dollars",""],["ETFs (dollars)","l"]],teams.map(t=>`<tr><td class="l">${esc(t.team)}</td><td class="l dim">${esc(t.co)}</td><td class="l dim">${esc(t.style)}</td><td class="l ${t.sign>0?"pos":t.sign<0?"neg":"dim"}">${t.new?"New position":t.exit?"Sold out":t.sign>0?"Bought":t.sign<0?"Sold":"Small change"}</td><td class="n">${pct(t.pct,2,1)}</td><td class="n ${cls(t.usd)}">${usd(t.usd,1)}</td><td class="l dim">${Object.entries(t.funds).map(([f,v])=>f+" "+usd(v,1)).join(", ")}</td></tr>`));
+  return`<div class="ex"><h4>Who is trading it · last 5 days</h4><p class="plain">${s1} ${s2}</p><div class="tl">${list}</div><details class="vdet"><summary>Show the numbers</summary>${full}</details></div>`;
 }
 
 /* ---------- 2. Manager Leaderboard ---------- */
