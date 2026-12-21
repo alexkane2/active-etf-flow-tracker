@@ -24,7 +24,7 @@ def eligibility(U, k, E, w5, comp):
     if us and us[0] < MIN_MCAP:
         why.append("market cap under $2B")
     if not r or r["tb"] < MIN_TEAMS:
-        why.append("fewer than 3 independent teams buying")
+        why.append("fewer than 3 ETFs buying")
     if not r or r["net"] <= 0:
         why.append("no net discretionary buying")
     if r and r["cl"] == "Low":
@@ -83,17 +83,17 @@ def plain_top(ctx, n=N_HOLD):
 def explain(U, k, r5, comp, quality):
     """One factual sentence on why a stock qualified."""
     if not r5:
-        return "No team trades in the last 5 trading days; the score comes from earlier activity."
+        return "No ETF trades in the last 5 trading days; the score comes from earlier activity."
     teams = sorted((t for t in r5.get("teams", []) if t["sign"] > 0), key=lambda t: -t["pct"])
-    names = [U.teams[t["t"]]["name"] for t in teams[:3]]
+    names = [t["t"] for t in teams[:3]]
     big = teams[0] if teams else None
-    s = "%d independent teams from %d %s bought over 5 trading days (%s%s), net $%s." % (
+    s = "%d ETFs from %d %s bought over 5 trading days (%s%s), net $%s." % (
         r5["tb"], r5["cb"], "company" if r5["cb"] == 1 else "companies", ", ".join(names),
         " and others" if len(teams) > 3 else "", _usd(r5["net"]))
     if big:
-        s += " Largest relative buyer: %s, %.2f%% of its assets." % (U.teams[big["t"]]["name"], big["pct"] * 100)
+        s += " Largest relative buyer: %s, %.2f%% of its assets." % (big["t"], big["pct"] * 100)
     if r5["ts"]:
-        s += " %d team%s sold." % (r5["ts"], "" if r5["ts"] == 1 else "s")
+        s += " %d ETF%s sold." % (r5["ts"], "" if r5["ts"] == 1 else "s")
     s += " Pattern: %s." % r5["pat"].lower()
     return s
 

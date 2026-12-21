@@ -1,5 +1,5 @@
 """Analyst estimates and EPS history from Nasdaq's public quote pages, kept for later use, plus Nasdaq statements as the
-backup for fundamentals.py. Nothing here is needed for a Value Score.
+backup for fundamentals.py. update() is no longer part of the daily run: no score uses estimates since VS-3.0.
 
 state/value_eps.json       {ticker: {"at", "fwd": next 4 quarters' consensus EPS, "ttm": last 4 reported quarters,
                            "sur": [[consensus, actual], ...] last 4 quarters}}

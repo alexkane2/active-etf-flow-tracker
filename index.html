@@ -127,7 +127,7 @@ sup.dim{font-size:9px;margin-left:1px}
 <main id="main"></main>
 <script>
 "use strict";
-const VIEWS=[["rank","Stock Rankings"],["mgr","Manager Leaderboard"],["sector","Sector Rotation"],["perf","Strategy Performance"]];
+const VIEWS=[["rank","Stock Rankings"],["mgr","ETF Leaderboard"],["sector","Sector Rotation"],["perf","Strategy Performance"]];
 const D={};const cache={};
 let S={};try{S=JSON.parse(localStorage.getItem("ics-ui")||"{}")}catch(e){S={}}
 const save=()=>{try{localStorage.setItem("ics-ui",JSON.stringify(S))}catch(e){}};
@@ -192,11 +192,11 @@ async function vRank(){
     {k:"px",l:"Price, 1 day",c:"n",t:"Stock price change since the previous day's close. Before the market opens it shows the last trading day's change. Does not affect the score.",v:r=>Q[r.k]?Q[r.k][1]:null,f:r=>`<span data-q="${esc(r.k)}">${pxCell(r.k)}</span>`},
     {k:"vs",l:"Value Score",c:"n",t:"Value Score 0 to 100. 70% business value: free cash flow yield, return on invested capital, debt. 30% price opportunity: beaten down and starting to recover. 85+ exceptional, 70+ strong, 55+ moderate, 40+ limited. * = partial data.",v:r=>r.vs,f:valCell},
     {k:"sec",l:"Sector",c:"l"},{k:"mc",l:"Size",c:"l",f:r=>`<span title="${usd(r.mc)}">${cap(r.mc)}</span>`},
-    {k:"tb",l:"Teams buy / sell",c:"n",f:r=>bs(r.tb,r.ts)},{k:"cb",l:"Firms buying",c:"n"},{k:"fb",l:"ETFs buy / sell",c:"n",f:r=>bs(r.fb,r.fs)},
+    {k:"tb",l:"ETFs buy / sell",c:"n",t:"ETFs that chose to buy / sell this stock over the last 5 trading days. Every ETF counts the same.",f:r=>bs(r.tb,r.ts)},{k:"cb",l:"Firms buying",c:"n",t:"How many different fund companies those buying ETFs belong to. For information only; it does not affect the score."},
     {k:"net",l:"Net bought, 5D",c:"n",f:r=>`<span class="${cls(r.net)}">${usd(r.net,1)}</span>`},
     {k:"pat",l:"Pattern",c:"l"}];
   const draw=()=>{const q=(st.q||"").trim().toUpperCase();const rows=R.rows.filter(r=>(!q||r.k.includes(q)||(r.n||"").toUpperCase().includes(q)));
-    table(wrap,cols,rows,"t_rank",{sort:"rank",dir:1,limit:200,expand:r=>mvNote(r.k)+valDetail(r)+teamDetail(r,Dt[r.k])})};
+    table(wrap,cols,rows,"t_rank",{sort:"rank",dir:1,limit:200,expand:r=>mvNote(r.k)+valDetail(r)+etfDetail(r,Dt[r.k])})};
   $("#rq").oninput=e=>{st.q=e.target.value;save();draw()};
   draw();showQ();liveQ();clearInterval(qTimer);qTimer=setInterval(()=>{if($("#qnote"))liveQ();else clearInterval(qTimer)},60000);
 }
@@ -274,7 +274,7 @@ function keyMetric(r,c,L){let best=null,bv=-Infinity;
 const lvl=x=>x==null?-1:x>=65?0:x>=40?1:2;
 function valDetail(r){
   const C=VCFG;if(!C)return"";
-  if(!r.vc)return`<div class="ex"><h4>Value Score</h4><p class="plain dim">There is no Value Score for this one: either it has no price history yet or it is not a common stock.</p></div>`;
+  if(!r.vc)return`<div class="ex"><h4>Value Score</h4><p class="plain dim">There is no Value Score for this one, because it is not a common stock.</p></div>`;
   const name=plainName(r),good=[],bad=[];
   const bar=c=>{const P=VPLAIN[c],v=(r.vc[c]||{}).s,L=lvl(v);
     if(L===0)good.push(P.g(r));if(L===2)bad.push(P.b(r));
@@ -283,7 +283,7 @@ function valDetail(r){
   const bars=Object.entries(C.groups).map(([g,G])=>{const v=(r.vg||{})[g];
     return`<span class="vh">${esc(G.label)} <b>${v==null?"–":v.toFixed(0)}</b> <small>${Math.round(G.weight*100)}% of the score</small></span>`+Object.keys(C.categories).filter(c=>C.categories[c].group==g).map(bar).join("")}).join("");
   let txt;
-  if(r.vs==null)txt=`There is not enough data on ${esc(name)} to score it yet.`;
+  if(r.vs==null)txt=`${esc(name)} has not published a full year of financial statements, so it cannot be scored.`;
   else{const ans=r.vs>=85?"fits very well":r.vs>=70?"fits well":r.vs>=55?"partly fits":r.vs>=40?"mostly doesn't fit":"doesn't fit";
     const parts=[];if(good.length)parts.push(joinAnd(good));if(bad.length)parts.push((good.length?"but ":"")+joinAnd(bad));
     txt=`The Value Score looks for good businesses at a good price, with a boost if the stock is beaten down and starting to recover. ${esc(name)} <b>${ans}</b>`+(parts.length?`: ${esc(parts.join(", "))}.`:`: nothing stands out strongly either way.`)+(r.vcap?` ${esc(r.vcap)}.`.replace(/\.\.$/,"."):"")}
@@ -298,48 +298,46 @@ function valDetail(r){
 }
 
 const STYLE_WORD={quant:"computer-model",factor:"rules-based",discretionary:"stock-picking"};
-function teamDetail(r,teams){
-  if(!teams||!teams.length)return`<div class="ex"><h4>Who is trading it</h4><p class="plain dim">No investment team bought or sold this stock in the last 5 days.</p></div>`;
-  const name=esc(plainName(r)),T=[...teams].filter(t=>t.sign).sort((a,b)=>Math.abs(b.usd)-Math.abs(a.usd));
-  const buy=T.filter(t=>t.sign>0),sell=T.filter(t=>t.sign<0);
+function etfDetail(r,etfs){
+  const T=[...(etfs||[])].filter(t=>t.sign).sort((a,b)=>Math.abs(b.usd)-Math.abs(a.usd));
+  if(!T.length)return`<div class="ex"><h4>Who is trading it</h4><p class="plain dim">No tracked ETF chose to buy or sell this stock in the last 5 days.</p></div>`;
+  const name=esc(plainName(r)),buy=T.filter(t=>t.sign>0),sell=T.filter(t=>t.sign<0);
   const net=T.reduce((a,t)=>a+t.usd,0),gross=T.reduce((a,t)=>a+Math.abs(t.usd),0)||1;
-  const n=x=>x+" team"+(x===1?"":"s");
-  let s1=`${buy.length?n(buy.length)+" bought":"No team bought"} ${name} over the last 5 days and ${sell.length?n(sell.length)+" sold":"none sold"}`;
+  const n=x=>x+" ETF"+(x===1?"":"s"),few=a=>a.length>3?a.slice(0,3).join(", ")+` and ${a.length-3} more`:joinAnd(a);
+  let s1=`${buy.length?n(buy.length)+" bought":"No ETF bought"} ${name} over the last 5 days and ${sell.length?n(sell.length)+" sold":"none sold"}`;
   s1+=buy.length&&sell.length?`, for ${usd(Math.abs(net))} more ${net>=0?"bought than sold":"sold than bought"}.`:`, about ${usd(Math.abs(net))} in total.`;
-  const nw=T.filter(t=>t.new).map(t=>t.team),ex=T.filter(t=>t.exit).map(t=>t.team);
-  if(nw.length)s1+=` ${esc(joinAnd(nw))} ${nw.length>1?"are":"is"} buying it for the first time.`;
-  if(ex.length)s1+=` ${esc(joinAnd(ex))} sold ${ex.length>1?"their":"its"} entire stake.`;
-  const top=T[0],share=Math.abs(top.usd)/gross,mx=Math.max(...T.map(t=>Math.abs(t.pct)));
-  let s2=T.length>1&&share>=.6?`Most of the money (${usd(Math.abs(top.usd))}) came from one ${STYLE_WORD[top.style]||""} team, ${esc(top.team)}`:T.length>1?`The trading is spread across several teams`:`It is a ${STYLE_WORD[top.style]||""} team`;
-  s2+=mx>=.005?`, and for at least one team this is a sizable bet (${pct(mx,1)} of everything it manages).`
-     :mx>=.001?`. Each trade is a modest slice of what these teams manage (at most ${pct(mx,2)}), so it signals ${T.length>2?"broad agreement":"interest"} more than one big bet.`
-     :`. Each trade is tiny next to what these teams manage (under 0.1%), so it signals ${T.length>2?"agreement":"mild interest"} rather than a big bet.`;
-  const mxu=Math.max(...T.map(t=>Math.abs(t.usd)))||1;
-  const list=T.map(t=>`<span>${esc(t.team)}<small>${STYLE_WORD[t.style]||esc(t.style)}</small></span><span class="${t.sign>0?"pos":"neg"}" style="font-size:12px">${t.new?"New buy":t.exit?"Sold all":t.sign>0?"Bought":"Sold"}</span><span class="t" style="width:${Math.max(4,Math.round(100*Math.abs(t.usd)/mxu))}%;background:${t.sign>0?"var(--buy)":"var(--sell)"}"></span><span class="a ${cls(t.usd)}">${usd(t.usd,1)}</span>`).join("");
-  const full=mini([["Team","l"],["Company","l"],["Style","l"],["Action","l"],["% of team assets",""],["Dollars",""],["ETFs (dollars)","l"]],teams.map(t=>`<tr><td class="l">${esc(t.team)}</td><td class="l dim">${esc(t.co)}</td><td class="l dim">${esc(t.style)}</td><td class="l ${t.sign>0?"pos":t.sign<0?"neg":"dim"}">${t.new?"New position":t.exit?"Sold out":t.sign>0?"Bought":t.sign<0?"Sold":"Small change"}</td><td class="n">${pct(t.pct,2,1)}</td><td class="n ${cls(t.usd)}">${usd(t.usd,1)}</td><td class="l dim">${Object.entries(t.funds).map(([f,v])=>f+" "+usd(v,1)).join(", ")}</td></tr>`));
-  return`<div class="ex"><h4>Who is trading it · last 5 days</h4><p class="plain">${s1} ${s2}</p><div class="tl">${list}</div><details class="vdet"><summary>Show the numbers</summary>${full}</details></div>`;
+  const nw=T.filter(t=>t.new).map(t=>t.t),ex=T.filter(t=>t.exit).map(t=>t.t);
+  if(nw.length)s1+=` It is a brand new holding for ${esc(few(nw))}.`;
+  if(ex.length)s1+=` ${esc(few(ex))} sold ${ex.length>1?"their":"its"} entire stake.`;
+  const top=T[0],share=Math.abs(top.usd)/gross,big=T.reduce((a,t)=>Math.abs(t.pct)>Math.abs(a.pct)?t:a),mx=Math.abs(big.pct);
+  const agree=Math.abs(buy.length-sell.length)>=3&&Math.max(buy.length,sell.length)>=2*Math.min(buy.length,sell.length);
+  let s2=T.length>1&&share>=.6?`Most of the money (${usd(Math.abs(top.usd))}) came from ${esc(top.t)}, a ${STYLE_WORD[top.style]||""} ETF from ${esc(top.co)}. `:"";
+  s2+=mx>=.005?`For ${esc(big.t)} this is a sizable bet: ${pct(mx,1)} of the whole ETF.`
+     :agree?`The trades are small next to each ETF's size (at most ${pct(mx,2)}), so the signal is how many ETFs agree, not one big bet.`
+     :buy.length&&sell.length?`The ETFs do not agree with each other, so this is a mixed signal.`
+     :`The trades are small next to each ETF's size (at most ${pct(mx,2)}), so treat it as mild interest.`;
+  const mxu=Math.max(...T.map(t=>Math.abs(t.usd)))||1,word=t=>t.new?"New buy":t.exit?"Sold all":t.sign>0?"Bought":"Sold";
+  const line=t=>`<span title="${esc(t.n)}"><b>${esc(t.t)}</b><small>${esc(t.co)}, ${STYLE_WORD[t.style]||esc(t.style)}</small></span><span class="${t.sign>0?"pos":"neg"}" style="font-size:12px">${word(t)}</span><span class="t" style="width:${Math.max(4,Math.round(100*Math.abs(t.usd)/mxu))}%;background:${t.sign>0?"var(--buy)":"var(--sell)"}"></span><span class="a ${cls(t.usd)}">${usd(t.usd,1)}</span>`;
+  const full=mini([["ETF","l"],["Name","l"],["Company","l"],["Style","l"],["Action","l"],["% of the ETF",""],["Dollars",""]],T.map(t=>`<tr><td class="l">${esc(t.t)}</td><td class="l dim">${esc(t.n)}</td><td class="l dim">${esc(t.co)}</td><td class="l dim">${esc(t.style)}</td><td class="l ${t.sign>0?"pos":"neg"}">${word(t)}</td><td class="n">${pct(t.pct,2,1)}</td><td class="n ${cls(t.usd)}">${usd(t.usd,1)}</td></tr>`));
+  return`<div class="ex"><h4>Who is trading it · last 5 days</h4><p class="plain">${s1} ${s2}</p><div class="tl">${T.slice(0,8).map(line).join("")}</div><details class="vdet"><summary>${T.length>8?`Show all ${T.length} ETFs`:"Show the numbers"}</summary>${full}</details></div>`;
 }
 
-/* ---------- 2. Manager Leaderboard ---------- */
+/* ---------- 2. ETF Leaderboard ---------- */
 async function vMgr(){
-  const m=await get("managers");const [strip,wrap]=layout();
+  const m=await get("etfs");const [strip,wrap]=layout();
   strip.remove();wrap.classList.add("mgr");
-  /* plain average over the team's counted ETFs that have a number */
-  const x1=r=>{const v=Object.values(r.perf||{}).map(p=>p.x1).filter(x=>x!=null);return v.length?{avg:v.reduce((a,b)=>a+b,0)/v.length,n:v.length}:null};
-  const cell=(v,r,why)=>v?`<span class="${cls(v.avg)}" title="Average of ${v.n} of ${r.funds.length} ETF${r.funds.length>1?"s":""}${v.n<r.funds.length?". "+why:""}">${pct(v.avg,1,1)}</span>`:`<span class="dim" title="${why}">–</span>`;
-  const cols=[{k:"name",l:"Team",c:"k"},
-    {k:"nf",l:"ETFs",c:"n",v:r=>r.funds.length,f:r=>r.funds.length},
-    {k:"obs",l:"Trades tracked",c:"n"},
-    {k:"x1",l:"ETFs vs benchmark, 1Y",c:"n",t:"Average 1-year price return of the team's ETFs minus each one's benchmark",v:r=>x1(r)?.avg,f:r=>cell(x1(r),r,"ETFs less than a year old are left out")},
-    {k:"ytd",l:"YTD performance",c:"n",t:"Average return of the team's ETFs since the end of last year, dividends included",v:r=>r.ytd?.avg,f:r=>cell(r.ytd,r,"ETFs that started this year are left out")}];
-  table(wrap,cols,m.rows,"t_mgr",{sort:"obs",expand:mgrDetail});
+  const cell=(v,why)=>v==null?`<span class="dim" title="${why}">–</span>`:`<span class="${cls(v)}">${pct(v,1,1)}</span>`;
+  const cols=[{k:"t",l:"ETF",c:"k"},{k:"name",l:"Name",c:"l name"},{k:"co",l:"Company",c:"l"},
+    {k:"obs",l:"Trades tracked",c:"n",t:"Meaningful buying and selling decisions by this ETF since tracking began"},
+    {k:"x1",l:"vs benchmark, 1Y",c:"n",t:"The ETF's 1-year price return minus its benchmark's",v:r=>r.perf?.x1,f:r=>cell(r.perf?.x1,"Less than a year old")},
+    {k:"ytd",l:"YTD performance",c:"n",t:"Return since the end of last year, dividends included",f:r=>cell(r.ytd,"Started this year")},
+    {k:"aum",l:"Stocks held",c:"n",t:"Value of the ETF's holdings in its latest file. Size does not give an ETF a bigger vote.",f:r=>usd(r.aum)}];
+  table(wrap,cols,m.rows,"t_etf",{sort:"ytd",expand:etfRecord});
 }
-function mgrDetail(r){
-  const H=["5","20","30","60","90"];
-  let h="";
-  h+=mini([["ETF","l"],["Benchmark","l"],["Since","l"],["1Y",""],["vs bench",""],["3Y/yr",""],["vs bench",""],["5Y/yr",""],["vs bench",""],["Sharpe",""],["Worst drop",""]],r.funds.map(f=>{const p=r.perf[f];if(!p)return`<tr><td class="l">${f}</td><td class="l dim" colspan="10">No price history</td></tr>`;
-    return`<tr><td class="l">${f}</td><td class="l dim">${p.bench}</td><td class="l dim">${dt(p.since)} ${(p.since||"").slice(0,4)}</td><td class="n">${pct(p.r1)}</td><td class="n ${cls(p.x1)}">${pct(p.x1,1,1)}</td><td class="n">${pct(p.r3)}</td><td class="n ${cls(p.x3)}">${pct(p.x3,1,1)}</td><td class="n">${pct(p.r5)}</td><td class="n ${cls(p.x5)}">${pct(p.x5,1,1)}</td><td class="n">${p.sharpe??"–"}</td><td class="n neg">${pct(p.maxdd,0)}</td></tr>`}));
-  h+=mini([["After buying","l"],...H.map(x=>[x+"D",""])],["buy","sell"].map(sd=>`<tr><td class="l">${sd=="buy"?"Buys: avg vs SPY (count)":"Sells: avg vs SPY (count)"}</td>${H.map(x=>{const v=(r[sd]||{})[x];return`<td class="n">${v?`<span class="${cls(v.mean)}">${pct(v.mean,1,1)}</span> <span class="dim">(${v.n})</span>`:"–"}</td>`}).join("")}</tr>`));
+function etfRecord(r){
+  const H=["5","20","30","60","90"],p=r.perf;
+  let h=p?mini([["Benchmark","l"],["Since","l"],["1Y",""],["vs bench",""],["3Y/yr",""],["vs bench",""],["5Y/yr",""],["vs bench",""],["Sharpe",""],["Worst drop",""]],[`<tr><td class="l dim">${p.bench}</td><td class="l dim">${dt(p.since)} ${(p.since||"").slice(0,4)}</td><td class="n">${pct(p.r1)}</td><td class="n ${cls(p.x1)}">${pct(p.x1,1,1)}</td><td class="n">${pct(p.r3)}</td><td class="n ${cls(p.x3)}">${pct(p.x3,1,1)}</td><td class="n">${pct(p.r5)}</td><td class="n ${cls(p.x5)}">${pct(p.x5,1,1)}</td><td class="n">${p.sharpe??"–"}</td><td class="n neg">${pct(p.maxdd,0)}</td></tr>`]):`<p class="msg dim">No price history yet.</p>`;
+  h+=mini([["After it trades","l"],...H.map(x=>[x+"D",""])],["buy","sell"].map(sd=>`<tr><td class="l">${sd=="buy"?"Buys: avg vs SPY (count)":"Sells: avg vs SPY (count)"}</td>${H.map(x=>{const v=(r[sd]||{})[x];return`<td class="n">${v?`<span class="${cls(v.mean)}">${pct(v.mean,1,1)}</span> <span class="dim">(${v.n})</span>`:"–"}</td>`}).join("")}</tr>`));
   if(r.recent.length)h+=mini([["Recent decisions","l"],["Date","l"],["Size",""],["5D vs SPY",""],["20D",""]],r.recent.slice(0,15).map(o=>`<tr><td class="l ${o.side>0?"pos":"neg"}">${o.side>0?"Bought":"Sold"} ${esc(o.k)}</td><td class="l dim">${dt(o.d)}</td><td class="n">${pct(o.pct,2)}</td>${["5","20"].map(x=>`<td class="n ${cls(o.ex[x])}">${o.ex[x]==null?'<span class="dim">pending</span>':pct(o.ex[x],1,1)}</td>`).join("")}</tr>`));
   return h;
 }
@@ -382,7 +380,7 @@ async function vSector(){
   table(wrap,[{k:"sector",l:"Sector",c:"k",f:x=>{const y=secStyle(x.sector);return`<svg width="16" height="8" aria-hidden="true" style="margin-right:6px"><line x1="1" y1="4" x2="15" y2="4" stroke="${y.c}" stroke-width="2.5"${y.dash?' stroke-dasharray="4 3"':""}/></svg>${esc(x.sector)}`}},
     {k:"net",l:"Net bought, "+lab,c:"n",f:x=>`<span class="${cls(x.net)}">${usd(x.net,1)}</span> <span class="bar" style="width:${Math.round(70*Math.abs(x.net)/mx)}px;background:${x.net>=0?"var(--buy)":"var(--sell)"}"></span>`},
     {k:"p",l:"% of holdings",c:"n",t:"Net buying as a share of what the tracked ETFs hold in this sector",f:x=>`<span class="${cls(x.p)}">${pp(x.p)}</span>`},
-    {k:"tb",l:"Teams buying / selling",c:"n",t:"Teams that bought at least one stock in the sector / teams that sold at least one. A team can be in both.",f:x=>bs(x.tb,x.ts)},
+    {k:"tb",l:"ETFs buying / selling",c:"n",t:"ETFs that bought at least one stock in the sector / ETFs that sold at least one. An ETF can be in both.",f:x=>bs(x.tb,x.ts)},
     {k:"top",l:"Bought most",c:"l",v:false,f:x=>esc(x.top.join(", "))||"–"},
     {k:"bot",l:"Sold most",c:"l",v:false,f:x=>esc(x.bot.join(", "))||"–"}],rows,"t_sec3",{sort:"net"});
 }

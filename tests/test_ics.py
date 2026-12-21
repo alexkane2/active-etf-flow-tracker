@@ -180,7 +180,7 @@ class EntryExitTests(unittest.TestCase):
         st.close()
 
 
-class TeamTests(unittest.TestCase):
+class EtfVoteTests(unittest.TestCase):
     def _store(self, teams):
         funds = sorted({f for c, fl in teams.values() for f in fl})
         st = Store(funds, teams)
@@ -190,27 +190,23 @@ class TeamTests(unittest.TestCase):
             st.put(DAYS[1], f, dict(base, AAA=(1300, 130000)))
         return st
 
-    def test_two_funds_one_team_count_once(self):
+    def test_every_etf_votes_on_its_own_even_with_the_same_manager(self):
         st = self._store({"t1": ("Co1", ["X", "Y"])})
         U = st.universe()
         by, _ = data.build_moves(U)
         r = score.window_scores(U, by, DAYS[1], 5)["AAA"]
-        self.assertEqual((r["tb"], r["fb"], r["cb"]), (1, 2, 1))
+        self.assertEqual((r["tb"], r["fb"], r["cb"]), (2, 2, 1))
+        self.assertEqual(set(U.teams), {"X", "Y"})
         st.close()
 
-    def test_two_teams_count_twice(self):
-        st = self._store({"t1": ("Co1", ["X"]), "t2": ("Co2", ["Y"])})
-        U = st.universe()
-        by, _ = data.build_moves(U)
-        r = score.window_scores(U, by, DAYS[1], 5)["AAA"]
-        self.assertEqual((r["tb"], r["fb"], r["cb"]), (2, 2, 2))
-        self.assertGreater(r["c"]["cons"], score.window_scores(*self._one(), DAYS[1], 5)["AAA"]["c"]["cons"])
-        st.close()
-
-    def _one(self):
-        st = self._store({"t1": ("Co1", ["X", "Y"])})
-        U = st.universe()
-        return U, data.build_moves(U)[0]
+    def test_who_manages_an_etf_does_not_change_the_score(self):
+        got = []
+        for teams in ({"t1": ("Co1", ["X", "Y"])}, {"t1": ("Co1", ["X"]), "t2": ("Co2", ["Y"])}):
+            st = self._store(teams)
+            U = st.universe()
+            got.append(score.window_scores(U, data.build_moves(U)[0], DAYS[1], 5)["AAA"]["ics"])
+            st.close()
+        self.assertEqual(got[0], got[1])
 
 
 class ScoreTests(unittest.TestCase):
@@ -252,7 +248,7 @@ class ScoreTests(unittest.TestCase):
 
 
 class SimpleScoreTests(unittest.TestCase):
-    """ICS-2.0: managers buying 50%, trade size 25%, dollars against company size 25%."""
+    """ICS-3.0: ETFs buying 50%, trade size 25%, dollars against company size 25%."""
 
     def _score(self, n_teams, shares_after, us=None):
         teams = {"t%d" % i: ("Co%d" % i, ["X%d" % i]) for i in range(n_teams)}
@@ -277,9 +273,9 @@ class SimpleScoreTests(unittest.TestCase):
         want = 50 + 50 * sum(w * r["c"][c] for c, w in score.WEIGHTS.items())
         self.assertAlmostEqual(r["ics"], round(want, 2), places=2)
 
-    def test_more_managers_beat_one_big_buyer(self):
-        one = self._score(1, 100000)                       # one team, enormous purchase
-        three = self._score(3, 1500)                       # three teams, moderate purchases
+    def test_more_etfs_beat_one_big_buyer(self):
+        one = self._score(1, 100000)                       # one ETF, enormous purchase
+        three = self._score(3, 1500)                       # three ETFs, moderate purchases
         self.assertGreater(three["ics"], one["ics"])
         self.assertLess(one["c"]["size"], 0.5)
         self.assertLess(one["c"]["usd"], 0.5)
@@ -480,7 +476,7 @@ class ThemedFundTests(unittest.TestCase):
         U = st.universe()
         by, _ = data.build_moves(U)
         self.assertEqual(set(U.series), {"X"})
-        self.assertEqual({t: v["funds"] for t, v in U.teams.items()}, {"t1": ["X"]})   # a team with no other fund is gone
+        self.assertEqual(set(U.teams), {"X"})
         self.assertEqual([m for lst in by.values() for m in lst], [])                   # their trades are not counted
         self.assertEqual(U.price("BBB", DAYS[-1]), 70.0)                                # their closing prices still are
         self.assertEqual(U.coverage(DAYS[-1])[1:], (1, 1))

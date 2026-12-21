@@ -543,6 +543,18 @@ def fetch(D):
                 mk[k] = [num(r.get("lastsale")), round(num(r.get("volume")))]
     except Exception as e:
         bad.append("nasdaq market data: " + str(e)[:60])
+    # market value of every stock the funds hold: Yahoo Finance, else the Nasdaq figure (read above, or the last saved one)
+    try:
+        import fundamentals
+        us = load(D + "/us.json", {})
+        got = fundamentals.caps([k for k in us if k in sec])
+        for k, x in got.items():
+            us[k][0] = sec[k]["m"] = round(x["cap"])
+        if got:
+            save(D + "/us.json", us)
+        print("market values: %d of %d stocks" % (len(got), sum(k in us for k in sec)))
+    except Exception as e:
+        bad.append("yahoo market values: " + str(e)[:60])
     # closing price and volume of every US-listed stock: Yahoo Finance, else the Nasdaq prices read above
     import quotes
     try:

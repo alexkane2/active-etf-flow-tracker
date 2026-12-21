@@ -19,20 +19,17 @@ sys.path.insert(0, os.path.join(ROOT, "pipeline"))
 import pipeline as P                                    # noqa: E402
 from ics import build as B                              # noqa: E402
 import fundamentals as F                                # noqa: E402
-import valuedata as V                                   # noqa: E402
 import quotes as Q                                      # noqa: E402
 
 STATE = os.path.join(ROOT, "state")
 
 
 def value_data(only=None):
-    """What the Value Score needs, for every ranked stock; then, if time allows, analyst estimates kept for later use."""
+    """What the Value Score needs, for every ranked stock."""
     now = datetime.datetime.now(ZoneInfo("America/Chicago"))
     rush = now.weekday() == 1 and now.hour < 9           # Tuesday morning: the week's list has to be locked in time
     try:
         F.update(STATE, ROOT, budget=100 if rush else 300, only=only)
-        if not only and not rush:
-            V.update(STATE, ROOT, budget=45)
     except Exception as e:
         print("  FAIL value data: %s" % str(e)[:80])
 

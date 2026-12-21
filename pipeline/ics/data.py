@@ -58,9 +58,13 @@ class Universe:
         # own theme, so their trades do not compare a stock with the whole market. Only their closing prices are used.
         every = {f["id"]: f for f in cfg["funds"]}
         self.cfg = {i: f for i, f in every.items() if not f.get("themed")}
-        self.teams = {t["id"]: dict(t, funds=[f for f in t["funds"] if not every.get(f, {}).get("themed")]) for t in teams["teams"]}
-        self.teams = {i: t for i, t in self.teams.items() if t["funds"]}
-        self.team_of = {f: i for i, t in self.teams.items() for f in t["funds"]}
+        # Every ETF votes on its own: one entry per fund, keyed by its ticker. teams.json only supplies the company and style
+        # shown beside it; which funds share a manager plays no part in any score.
+        names = load(D + "/funds.json", {})
+        self.teams = {f: {"id": f, "name": names.get(f, {}).get("name") or every[f].get("name") or f, "company": t["company"],
+                          "style": t["style"], "funds": [f]}
+                      for t in teams["teams"] for f in t["funds"] if f in self.cfg}
+        self.team_of = {f: f for f in self.teams}
         self.us = load(D + "/us.json", {})
         self.sec = load(D + "/sec.json", {})
         self.flags = {}                       # fund -> [(raw date, reason)] files left out by validation
@@ -257,7 +261,7 @@ def build_moves(U):
     """Every estimated discretionary position change, by effective date.
 
     Returns (moves_by_date, pair_info). A move is a dict with keys:
-      d, f, t (team), k (US ticker), usd, pct (of fund assets), kind (new/exit/add/trim), w0, w1, rk (pre-trade size
+      d, f, t (the voter: the same ETF), k (US ticker), usd, pct (of fund assets), kind (new/exit/add/trim), w0, w1, rk (pre-trade size
       percentile in the fund), conf, ca (corporate action, ignored), s0, s1, gap
     """
     by_date, pairs = {}, {}

@@ -61,7 +61,7 @@ def buy_time_utc(R):
     return t.astimezone(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
-UNIVERSE = "diversified+dimensional"          # which funds vote (saved with each daily list)
+UNIVERSE = "diversified+dimensional, one vote per ETF"          # which funds vote (saved with each daily list)
 
 
 def make_week(D, R, cfg, teams, prev, one_off_at=None):
@@ -83,11 +83,8 @@ def make_week(D, R, cfg, teams, prev, one_off_at=None):
     cov, nf, na = U.coverage(E)
     rec["coverage"] = {"share": round(cov, 3), "fresh": nf, "active": na}
     by, _ = data.build_moves(U)
-    bench = load(D + "/bench.json", {})
-    obs = quality.observations(U, by)
-    q = quality.team_quality(U, quality.team_stats(U, bench, obs, E), load(D + "/fundperf.json", {}))
-    qmap = {t: v["mult"] for t, v in q.items()}
-    rec["quality"] = {t: v["mult"] for t, v in q.items() if v["mult"] != 1.0}
+    qmap = None                                              # every ETF counts the same, whatever its record
+    rec["quality"] = {}
     ctx_q = portfolio.rank_universe(U, by, E, qmap)
     ctx_0 = portfolio.rank_universe(U, by, E, None)
     disc = {t for t, v in U.teams.items() if v["style"] == "discretionary"}
@@ -186,7 +183,7 @@ def build(D, out):
     obs = quality.observations(U, by)
     tstats = quality.team_stats(U, bench, obs, U.dates[-1])
     q = quality.team_quality(U, tstats, fundperf)
-    qmap = {t: v["mult"] for t, v in q.items()}
+    qmap = None                                             # every ETF counts the same, whatever its record
     W = score.all_windows(U, by, E, qmap, raw_for=(5,))
     fav = legacy_favor(D)
     cov, nf, na = U.coverage(E)
@@ -254,9 +251,8 @@ def build(D, out):
         tl = []
         for t in r.get("teams", []):
             tm = U.teams[t["t"]]
-            tl.append({"t": t["t"], "team": tm["name"], "co": tm["company"], "style": tm["style"], "pct": round(t["pct"], 6),
-                       "usd": round(t["usd"]), "sign": t["sign"], "new": t["new"], "exit": t["exit"], "conv": round(t["conv"], 3),
-                       "q": qmap.get(t["t"], 1.0), "funds": t["funds"]})
+            tl.append({"t": t["t"], "n": tm["name"], "co": tm["company"], "style": tm["style"], "pct": round(t["pct"], 6),
+                       "usd": round(t["usd"]), "sign": t["sign"], "new": t["new"], "exit": t["exit"], "conv": round(t["conv"], 3)})
         detail[k] = sorted(tl, key=lambda x: -x["pct"])
 
     # ---- sector rotation --------------------------------------------------------------------------------------------
@@ -268,17 +264,16 @@ def build(D, out):
         agg = {}
         for k, r in Wr.items():
             sname = portfolio.sector(U, k)
-            a = agg.setdefault(sname, {"net": 0, "qnet": 0.0, "bought": 0, "sold": 0, "tb": set(), "ts": set(), "top": [], "bot": []})
+            a = agg.setdefault(sname, {"net": 0, "bought": 0, "sold": 0, "tb": set(), "ts": set(), "top": [], "bot": []})
             a["net"] += r["net"]
             for t in r.get("teams", []):
-                a["qnet"] += qmap.get(t["t"], 1.0) * t["usd"]
                 (a["tb"] if t["sign"] > 0 else a["ts"]).add(t["t"]) if t["sign"] else None
             if r["net"] > 0:
                 a["bought"] += 1
             elif r["net"] < 0:
                 a["sold"] += 1
             a["top"].append((r["net"], k))
-        sectors[key] = sorted([{"sector": s, "net": round(a["net"]), "qnet": round(a["qnet"]), "bought": a["bought"],
+        sectors[key] = sorted([{"sector": s, "net": round(a["net"]), "bought": a["bought"],
                                    "sold": a["sold"], "tb": len(a["tb"]), "ts": len(a["ts"]),
                                    "top": [k for v, k in sorted(a["top"], reverse=True)[:3] if v > 0],
                                    "bot": [k for v, k in sorted(a["top"])[:3] if v < 0]} for s, a in agg.items()],
@@ -346,8 +341,8 @@ def build(D, out):
          "fs": r["fs"], "cb": r["cb"], "net": r["net"], "conv": r["c"]["conv"], "cl": r["cl"]}
         for k, r in ((k, w5.get(k) or blank) for k in picks)]}
 
-    # ---- managers ----------------------------------------------------------------------------------------------------
-    managers = []
+    # ---- ETF leaderboard ----------------------------------------------------------------------------------------------------
+    etfs = []
     recent_obs = {}
     for o in sorted(obs, key=lambda o: o["d"], reverse=True):
         lst = recent_obs.setdefault(o["t"], [])
@@ -356,18 +351,14 @@ def build(D, out):
             lst.append({"k": o["k"], "d": o["d"], "side": o["side"], "pct": round(o["pct"], 5),
                         "ex": {str(h): (round(v["ex"], 4) if v else None) for h, v in f.items()}})
     fy = {f: v for f, v in load(D + "/fundytd.json", {}).items() if v["asof"][:4] == E[:4]}     # this year's returns only
-    for t, tm in U.teams.items():
-        st = tstats.get(t, {})
-        ys = [fy[f]["ytd"] for f in tm["funds"] if f in fy and fy[f]["ytd"] is not None]
-        managers.append({"t": t, "name": tm["name"], "co": tm["company"], "style": tm["style"], "basis": tm["basis"],
-                         "note": tm.get("note", ""), "funds": tm["funds"], "quality": q[t],
-                         "buy": {str(h): v for h, v in st.get("buy", {}).items()},
-                         "sell": {str(h): v for h, v in st.get("sell", {}).items()},
-                         "perf": {f: fundperf.get(f) for f in tm["funds"] if fundperf.get(f)},
-                         "ytd": {"avg": round(sum(ys) / len(ys), 5), "n": len(ys)} if ys else None,
-                         "ytd_f": {f: fy[f]["ytd"] for f in tm["funds"] if f in fy},
-                         "ytd_asof": max((fy[f]["asof"] for f in tm["funds"] if f in fy), default=None),
-                         "obs": sum(1 for o in obs if o["t"] == t), "recent": recent_obs.get(t, [])})
+    for f, tm in U.teams.items():
+        st = tstats.get(f, {})
+        e = U.at(f, E)
+        etfs.append({"t": f, "name": tm["name"], "co": tm["company"], "style": tm["style"], "aum": round(e.aum) if e else None,
+                     "quality": q[f], "buy": {str(h): v for h, v in st.get("buy", {}).items()},
+                     "sell": {str(h): v for h, v in st.get("sell", {}).items()}, "perf": fundperf.get(f),
+                     "ytd": fy.get(f, {}).get("ytd"), "ytd_asof": fy.get(f, {}).get("asof"),
+                     "obs": sum(1 for o in obs if o["t"] == f), "recent": recent_obs.get(f, [])})
 
     # ---- ETF universe -----------------------------------------------------------------------------------------------
     health = load(D + "/health.json", {"funds": {}, "runs": []})
@@ -383,7 +374,7 @@ def build(D, out):
         so_share = sum(1 for m in ms if m == "shares outstanding") / len(ms) if ms else 0
         tm = U.teams[U.team_of[fid]]
         funds_out.append({"id": fid, "name": load(D + "/funds.json", {}).get(fid, {}).get("name") or fc.get("name", fid),
-                          "issuer": fc["issuer"], "team": tm["name"], "style": tm["style"], "conv": fc.get("conv", "close"),
+                          "issuer": fc["issuer"], "style": tm["style"], "conv": fc.get("conv", "close"),
                           "last": e.date if e else None, "fresh": bool(e and e.date == E), "aum": round(e.aum) if e else None,
                           "n": len(e.pos) if e else None, "so": bool(e and e.meta.get("so")), "so_share": round(so_share, 2),
                           "flags": U.flags.get(fid, [])[-3:], "fails": h.get("fails", 0), "last_error": h.get("last_error", ""),
@@ -394,14 +385,14 @@ def build(D, out):
 
     # ---- write -------------------------------------------------------------------------------------------------------
     meta = {"method": METHOD_VERSION, "built": now_iso(), "asof": E, "latest_file": U.dates[-1], "coverage": round(cov, 3),
-            "fresh": nf, "active": na, "funds": len(U.cfg), "teams": len(U.teams), "history_days": len(U.dates),
+            "fresh": nf, "active": na, "funds": len(U.cfg), "history_days": len(U.dates),
             "first_date": U.dates[0], "windows": list(score.WINDOWS), "weeks_made": made, "live_from": live_from,
             "weights": score.WEIGHTS, "composite": score.COMPOSITE,
             "value_cfg": {"version": value.CFG["version"], "groups": value.CFG["groups"], "categories": value.CFG["categories"],
                           "metrics": {m: {"cat": v["cat"], "label": v["label"], "weight": v["weight"]} for m, v in value.CFG["metrics"].items()}}}
     save(out + "/rankings.json", {"meta": meta, "rows": rows})
     save(out + "/detail.json", detail)
-    save(out + "/managers.json", {"meta": meta, "rows": managers})
+    save(out + "/etfs.json", {"meta": meta, "rows": etfs})
     save(out + "/sectors.json", {"meta": meta, "windows": sectors, "series": sector_series})
     perf_out = {"meta": meta, "labels": {"C": "Top 10 by score", "SPY": "S&P 500 (SPY)"}, "stats": stats,
                 "series": {sid: (s["values"] if s else []) for sid, s in sims.items()},
