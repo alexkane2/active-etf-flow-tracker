@@ -96,19 +96,20 @@ svg text{font:11px var(--mono);fill:var(--muted)}
 .stip b{display:block;margin-bottom:4px;font-weight:600}
 .stip div{display:grid;grid-template-columns:16px 1fr auto;gap:6px;align-items:center;line-height:1.6}
 .stip .n{font-family:var(--mono);color:var(--text)}
-.ex{display:flex;flex-direction:column;gap:6px;max-width:720px}
+.ex{display:flex;flex-direction:column;gap:6px;max-width:920px}
 .ex h4{margin:0;font:600 12px var(--display);letter-spacing:.07em;text-transform:uppercase;color:var(--muted)}
 .ex h4 b{color:var(--text);font:600 15px var(--mono);letter-spacing:0;margin-right:4px}
 .plain{margin:0;font-size:14px;line-height:1.5;color:var(--text);max-width:80ch}
-.vb{display:grid;grid-template-columns:minmax(120px,150px) minmax(80px,180px) auto;gap:5px 12px;align-items:center;font-size:13px}
+.vb{display:grid;grid-template-columns:minmax(120px,150px) minmax(80px,180px) minmax(130px,auto) 1fr;gap:5px 12px;align-items:center;font-size:13px}
 .vb .t{position:relative;height:8px;background:var(--chip);border-radius:4px;overflow:hidden}
 .vb .t b{position:absolute;left:0;top:0;bottom:0;border-radius:4px}
 .vb .w{font-size:12px}
+.vb .km{font-size:12px;color:var(--muted)}
 .tl{display:grid;grid-template-columns:minmax(150px,auto) auto minmax(60px,140px) auto;gap:5px 12px;align-items:center;font-size:13px}
 .tl small{color:var(--muted);font-size:11px;margin-left:6px}
 .tl .t{height:8px;border-radius:4px}
 .tl .a{font:500 12px var(--mono);text-align:right}
-@media (max-width:560px){.tl{grid-template-columns:1fr auto auto} .tl .t{display:none} .vb{grid-template-columns:110px 1fr auto}}
+@media (max-width:560px){.tl{grid-template-columns:1fr auto auto} .tl .t{display:none} .vb{grid-template-columns:110px 1fr auto} .vb .km{grid-column:1/-1;margin:-3px 0 4px}}
 .vdet summary{cursor:pointer;color:var(--amber);font-size:12px;margin:4px 0}
 sup.dim{font-size:9px;margin-left:1px}
 @media (max-width:560px){.mgr>table>thead>tr>th:last-child,.mgr>table>tbody>tr:not(.d)>td:last-child{padding-right:24px} h1{font-size:17px} th,td{padding:6px 8px} td.name{max-width:120px} input[type=search]{width:130px} td.w{min-width:260px}}
@@ -233,6 +234,37 @@ const VPLAIN={
   momentum:{l:"Price trend",w:["Turning up","Flat","Still falling"],g:r=>"the price is turning up",b:r=>"the price is still falling"},
   quality:{l:"Financial health",w:["Strong","OK","Weak"],g:r=>"the business is financially strong",b:r=>"its finances are weak (thin profits or heavy debt)"},
   earnings:{l:"Profit outlook",w:["Improving","Steady","Getting worse"],g:r=>"profits are growing",b:r=>"profits are expected to shrink"}};
+const pc0=v=>Math.round(Math.abs(v)*100)+"%",pc1=v=>(Math.abs(v)*100).toFixed(1)+"%";
+const updn=(v,u,d)=>v>=0?u:d;
+const VPL={
+  fpe:v=>v==null?"Expected to lose money next year":`Price is ${v.toFixed(0)}x next year's expected profit`,
+  fpe_ind:v=>v==null?"Expected to lose money next year":`Priced ${pc0(v-1)} ${updn(v-1,"above","below")} similar companies for its profits`,
+  pe_hist:v=>v==null||v>=99?"Lost money over the last year":`Priced ${pc0(v-1)} ${updn(v-1,"above","below")} its usual level for its profits`,
+  fcfy:v=>`Cash profit equals ${pc1(v)} of the stock price each year`,
+  ev_ind:v=>v==null?"No operating earnings yet":`Valued ${pc0(v-1)} ${updn(v-1,"above","below")} similar companies (debt included)`,
+  pb_ind:v=>v==null?"Owes more than it owns":`Priced ${pc0(v-1)} ${updn(v-1,"above","below")} typical for its book value`,
+  dd:v=>`${pc0(v)} below its high for the year`,up:v=>`${pc0(v)} above its low for the year`,
+  r5:v=>`${updn(v,"Up","Down")} ${pc1(v)} in the last week`,r21:v=>`${updn(v,"Up","Down")} ${pc1(v)} in the last month`,
+  ma20:v=>`${pc1(v)} ${updn(v,"above","below")} its 20-day average price`,ma50:v=>`${pc1(v)} ${updn(v,"above","below")} its 50-day average price`,
+  slope20:v=>`Short-term average price ${updn(v,"rising","falling")} (${pc1(v)} in 5 days)`,
+  hl:v=>v>=0?`Recent low is ${pc1(v)} higher than the one before`:`Recent low is ${pc1(v)} lower than the one before`,
+  rs:v=>`${pc1(v)} ${updn(v,"better","worse")} than the S&P 500 this month`,
+  npm:v=>`Keeps ${Math.round(v*100)}¢ of every sales dollar as profit`,fcfm:v=>`Turns ${pc0(v)} of sales into spare cash`,
+  lev:v=>v>=99?"Not earning enough to cover its debt":v<=0?"Has more cash than debt":`Debt equals ${v.toFixed(1)} years of earnings`,
+  cov:v=>v>=100?"Pays almost no interest":`Earns ${v.toFixed(0)}x its interest bill`,
+  roic:v=>`Earns ${pc0(v)} a year on the money invested in it`,
+  opm_ind:(v,r)=>`Profit margin ${pc0(r.vinfo._opm||0)} vs ${pc0(r.vinfo.peers&&r.vinfo.peers.opm_ind?r.vinfo.peers.opm_ind[0]:0)} for its industry`,
+  roe:v=>`Earns ${pc0(v)} a year on shareholders' money`,profq:v=>`Profitable in ${v.toFixed(0)} of the last 4 quarters`,
+  rev30:v=>v>0?"Analysts raised profit forecasts this month":v<0?"Analysts cut profit forecasts this month":"Analysts' profit forecasts unchanged this month",
+  rev90:v=>`Profit forecast ${updn(v,"up","down")} ${pc1(v)} in 3 months`,
+  epsg:v=>`Profit expected to ${updn(v,"grow","shrink")} ${pc0(v)} next year`,revg:v=>`Sales ${updn(v,"up","down")} ${pc0(v)} from a year ago`,
+  sur:v=>`${updn(v,"Beat","Missed")} profit forecasts by ${pc0(v)} on average`,
+  opm_trend:v=>`Profit margin ${updn(v,"up","down")} ${(Math.abs(v)*100).toFixed(1)} points from a year ago`};
+/* the metric that moved this part's score the most, in the direction of its rating */
+function keyMetric(r,c,L){let best=null,bv=-1;
+  for(const m in r.vm){const M=VCFG.metrics[m],p=r.vm[m];if(!M||M.cat!==c||p.s==null||!VPL[m])continue;
+    const d=p.s-50,x=M.weight*(L===0?d:L===2?-d:Math.abs(d));if(x>bv){bv=x;best=m}}
+  if(!best)return"";try{return VPL[best](r.vm[best].v,r)}catch(e){return""}}
 const lvl=x=>x==null?-1:x>=65?0:x>=40?1:2;
 function valDetail(r){
   const C=VCFG;if(!C)return"";
@@ -241,7 +273,7 @@ function valDetail(r){
   const bars=Object.keys(C.categories).map(c=>{const P=VPLAIN[c],v=(r.vc[c]||{}).s,L=lvl(v);
     if(L===0)good.push(P.g(r));if(L===2)bad.push(P.b(r));
     const col=L===0?"var(--buy)":L===2?"var(--sell)":"var(--amber)";
-    return`<span>${P.l}</span><span class="t">${v==null?"":`<b style="width:${Math.max(3,v)}%;background:${col}"></b>`}</span><span class="w ${L===0?"pos":L===2?"neg":L===1?"":"dim"}">${v==null?"No data":P.w[L]}</span>`}).join("");
+    return`<span>${P.l}</span><span class="t">${v==null?"":`<b style="width:${Math.max(3,v)}%;background:${col}"></b>`}</span><span class="w ${L===0?"pos":L===2?"neg":L===1?"":"dim"}">${v==null?"No data":P.w[L]}</span><span class="km">${v==null?"":esc(keyMetric(r,c,L))}</span>`}).join("");
   let txt;
   if(r.vs==null)txt=`There is not enough data on ${esc(name)} to score it yet.`;
   else{const ans=r.vs>=85?"fits very well":r.vs>=70?"fits well":r.vs>=55?"partly fits":r.vs>=40?"mostly doesn't fit":"doesn't fit";
