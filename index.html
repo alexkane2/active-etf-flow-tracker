@@ -228,10 +228,10 @@ const joinAnd=a=>a.length<2?a.join(""):a.slice(0,-1).join(", ")+" and "+a[a.leng
 /* each Value Score part: plain label, words for good / middle / weak, and a phrase for the summary */
 const VPLAIN={
   under:{l:"Price vs. profits",w:["Cheap","Fairly priced","Expensive"],g:r=>"the stock is cheap for the profits it makes",b:r=>"the stock is pricey for the profits it makes"},
-  bottom:{l:"Room to recover",w:["Well off its high","Middle of its range","Near its yearly high"],
+  bottom:{l:"Room to recover",w:["Still beaten down","Partly rebounded","Already rebounded"],
     g:r=>{const d=r.vm.dd&&r.vm.dd.v;return d!=null?`it trades ${Math.round(d*100)}% below its yearly high (room to bounce back)`:"it trades well below its yearly high"},
-    b:r=>{const d=r.vm.dd&&r.vm.dd.v;return d!=null?`it is already within ${Math.max(1,Math.round(d*100))}% of its yearly high`:"it is already near its yearly high"}},
-  momentum:{l:"Price trend",w:["Turning up","Flat","Still falling"],g:r=>"the price is turning up",b:r=>"the price is still falling"},
+    b:r=>{const u=r.vm.up&&r.vm.up.v;return u!=null?`it has already climbed ${pc0(u)} off its low for the year`:"it has already rebounded"}},
+  momentum:{l:"Price trend",w:["Turning up","Mixed","Still falling"],g:r=>"the price is turning up",b:r=>"the price is still falling"},
   quality:{l:"Financial health",w:["Strong","OK","Weak"],g:r=>"the business is financially strong",b:r=>"its finances are weak (thin profits or heavy debt)"},
   earnings:{l:"Profit outlook",w:["Improving","Steady","Getting worse"],g:r=>"profits are growing",b:r=>"profits are expected to shrink"}};
 const pc0=v=>Math.round(Math.abs(v)*100)+"%",pc1=v=>(Math.abs(v)*100).toFixed(1)+"%";
@@ -243,7 +243,7 @@ const VPL={
   fcfy:v=>`Cash profit equals ${pc1(v)} of the stock price each year`,
   ev_ind:v=>v==null?"No operating earnings yet":`Valued ${pc0(v-1)} ${updn(v-1,"above","below")} similar companies (debt included)`,
   pb_ind:v=>v==null?"Owes more than it owns":`Priced ${pc0(v-1)} ${updn(v-1,"above","below")} typical for its book value`,
-  dd:v=>`${pc0(v)} below its high for the year`,up:v=>`${pc0(v)} above its low for the year`,
+  dd:v=>`${Math.max(1,Math.round(v*100))}% below its yearly high`,up:v=>`${pc0(v)} above its low for the year`,
   r5:v=>`${updn(v,"Up","Down")} ${pc1(v)} in the last week`,r21:v=>`${updn(v,"Up","Down")} ${pc1(v)} in the last month`,
   ma20:v=>`${pc1(v)} ${updn(v,"above","below")} its 20-day average price`,ma50:v=>`${pc1(v)} ${updn(v,"above","below")} its 50-day average price`,
   slope20:v=>`Short-term average price ${updn(v,"rising","falling")} (${pc1(v)} in 5 days)`,
@@ -261,9 +261,14 @@ const VPL={
   sur:v=>`${updn(v,"Beat","Missed")} profit forecasts by ${pc0(v)} on average`,
   opm_trend:v=>`Profit margin ${updn(v,"up","down")} ${(Math.abs(v)*100).toFixed(1)} points from a year ago`};
 /* the metric that moved this part's score the most, in the direction of its rating */
-function keyMetric(r,c,L){let best=null,bv=-1;
+function keyMetric(r,c,L){let best=null,bv=-Infinity;
+  /* "Room to recover" is named after the yearly high, so it always shows the distance from that high */
+  if(c==="bottom"&&r.vm.dd&&r.vm.dd.s!=null)return VPL.dd(r.vm.dd.v,r)+(r.vm.up&&r.vm.up.v!=null?`, ${pc0(r.vm.up.v)} above its low`:"");
+  /* a middling trend reads best as the plain 1-month move */
+  if(c==="momentum"&&L===1&&r.vm.r21&&r.vm.r21.s!=null)return VPL.r21(r.vm.r21.v,r);
   for(const m in r.vm){const M=VCFG.metrics[m],p=r.vm[m];if(!M||M.cat!==c||p.s==null||!VPL[m])continue;
-    const d=p.s-50,x=M.weight*(L===0?d:L===2?-d:Math.abs(d));if(x>bv){bv=x;best=m}}
+    /* strong or weak: the measure pushing hardest that way; middle: the heaviest measure that is itself middling */
+    const d=p.s-50,x=L===0?M.weight*d:L===2?-M.weight*d:M.weight-Math.abs(d)/100;if(x>bv){bv=x;best=m}}
   if(!best)return"";try{return VPL[best](r.vm[best].v,r)}catch(e){return""}}
 const lvl=x=>x==null?-1:x>=65?0:x>=40?1:2;
 function valDetail(r){
