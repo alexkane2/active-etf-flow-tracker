@@ -80,6 +80,31 @@ def _roic(ebit, ic):
     return max(-1.0, min(1.0, ebit * (1 - CFG["tax_rate"]) / ic))
 
 
+def year_total(f, key):
+    """The last 12 months of a flow (cash flow, profit): the source's own 12-month figure when it is up to date (checked
+    against a second source, it is right more often than adding up quarters); else four quarters in a row; else the
+    latest fiscal year, which is all that companies reporting twice a year have."""
+    q, t, a = (f or {}).get("q") or {}, (f or {}).get("t") or {}, (f or {}).get("a") or {}
+    newest = max([x for p in (q, t, a) for x in p.get("d") or [] if x], default=None)
+    first = lambda p, old: (p[key][0] if (p.get("d") or [None])[0] and _days(p["d"][0], newest) <= old
+                            and (p.get(key) or [None])[0] is not None else None)
+    if first(t, 8) is not None:
+        return first(t, 8)
+    d = (q.get("d") or [])[:4]
+    if len(d) == 4 and all(d) and 240 <= _days(d[3], d[0]) <= 310 and _sum4(q.get(key) or []) is not None:
+        return _sum4(q[key])
+    return first(t, 200) if first(t, 200) is not None else first(a, 400)
+
+
+def latest(f, key):
+    """The newest balance sheet figure: last quarter, else last fiscal year."""
+    for p in ("q", "a"):
+        v = (((f or {}).get(p) or {}).get(key) or [None])[0]
+        if v is not None:
+            return v
+    return None
+
+
 # ---- raw measurements for one stock -------------------------------------------------------------------------------
 def raw_metrics(k, px, eps, fund, hist, mcap, spy, kind):
     """Raw inputs (None when not available) and notes explaining what is missing.
@@ -132,28 +157,26 @@ def raw_metrics(k, px, eps, fund, hist, mcap, spy, kind):
     # -- statements (Nasdaq figures are in thousands of dollars)
     q = (fund or {}).get("q") or {}
     a = (fund or {}).get("a") or {}
-    T = lambda key: _sum4(q.get(key) or [])
-    B = lambda key: ((q.get(key) or [None])[0])
+    T = lambda key: year_total(fund, key)
+    B = lambda key: latest(fund, key)
     rev, op, ebit, ni = T("rev"), T("op"), T("ebit"), T("ni")
     dep, ocf = T("dep"), T("ocf")
-    capex_l = (q.get("capex") or [])[:4]
-    capex = sum(x or 0 for x in capex_l) if len(capex_l) == 4 else None
     intr = T("int")
     cash = (B("cash") or 0) + (B("sti") or 0) if B("cash") is not None else None
-    debt = (B("std") or 0) + (B("ltd") or 0) if q else None
+    debt = (B("std") or 0) + (B("ltd") or 0) if q or a else None
     eq = B("eq")
-    if not q:
+    if not q and not a:
         why_fin = "no financial statements"
     else:
         why_fin = "statement item not reported"
-    fcf = ocf + capex if ocf is not None and capex is not None else None
+    fcf = T("fcf")
     ebitda = ebit + dep if ebit is not None and dep is not None else (ebit if ebit is not None and dep is None and kind == "fin" else None)
     if mcap and fcf is not None:
         ys = []
         for i in range(min(3, len(a.get("d") or []))):
             g = lambda key: (a.get(key) or [None] * 4)[i]
-            if g("ocf") is not None:
-                ys.append(_own_cash(g("ocf") + (g("capex") or 0), None if g("ebit") is None else g("ebit") + (g("dep") or 0)))
+            if g("fcf") is not None:
+                ys.append(_own_cash(g("fcf"), None if g("ebit") is None else g("ebit") + (g("dep") or 0)))
         fcf = _own_cash(fcf, ebitda)
         R["_fcfy_now"] = fcf * 1000 / mcap
         R["fcfy"] = _blend(R["_fcfy_now"], [f * 1000 / mcap for f in ys])
@@ -193,7 +216,10 @@ def raw_metrics(k, px, eps, fund, hist, mcap, spy, kind):
         why["roic"] = why_fin
     yr_ni = (a.get("ni") or [])[:3]
     if ni is not None and mcap:
-        R["ey"] = _blend(ni * 1000 / mcap, [x * 1000 / mcap for x in yr_ni if x is not None])
+        # profit belongs to the listed shares only; partners' units (IBKR, BX, TPG) are in the market value but not in it
+        own = ((fund or {}).get("shares") or 0) * (price or 0)
+        own = own if (fund or {}).get("cur") == "USD" and mcap / 10 < own < mcap / 1.15 else mcap
+        R["ey"] = _blend(ni * 1000 / own, [x * 1000 / own for x in yr_ni if x is not None])
     else:
         why["ey"] = why_fin if mcap else "no market value"
     if ni is not None and eq and eq > 0:
@@ -384,7 +410,7 @@ def kind_of(sector, industry):
 def load_and_score(D, keys, sector, industry, mcap):
     """Read the saved data and score the given tickers. sector/industry/mcap: functions of a ticker."""
     ld = lambda n: json.load(open("%s/%s" % (D, n))) if os.path.exists("%s/%s" % (D, n)) else {}
-    px, eps, fund, hist = ld("value_px.json"), ld("value_eps.json"), ld("value_fund.json"), ld("value_eps_hist.json")
+    px, cap, fund = ld("value_px.json"), ld("value_cap.json"), ld("value_fin.json")
     spy = (ld("bench.json") or {}).get("SPY", {})
     us = ld("us.json")
     raw, groups = {}, {}
@@ -392,7 +418,8 @@ def load_and_score(D, keys, sector, industry, mcap):
         if not px.get(k) or (us.get(k) or [0, 0, "c"])[2] == "p":      # preferred shares are not a claim on the business
             continue
         kind = kind_of(sector(k), industry(k))
-        R, why = raw_metrics(k, px[k], eps.get(k), fund.get(k), hist.get(k), mcap(k), spy, kind)
+        worth = cap[k]["sh"] * px[k][max(px[k])] if k in cap else mcap(k)
+        R, why = raw_metrics(k, px[k], None, fund.get(k), None, worth, spy, kind)
         raw[k] = (R, why, kind)
         groups[k] = (industry(k) or sector(k), sector(k))
     return score_all(raw, groups)

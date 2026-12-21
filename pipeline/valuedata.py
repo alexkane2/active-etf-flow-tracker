@@ -1,7 +1,6 @@
-"""Data for the Value Score (see ics/value.py), refreshed by run_daily.py. All from Nasdaq's public quote pages.
+"""Analyst estimates and EPS history from Nasdaq's public quote pages, kept for later use, plus Nasdaq statements as the
+backup for fundamentals.py. Nothing here is needed for a Value Score.
 
-state/value_px.json        {ticker: {date: close}}, about 300 trading days, split-adjusted closes. Backfilled once per
-                           stock, then extended each day from the closes the main fetch saves in state/market/.
 state/value_eps.json       {ticker: {"at", "fwd": next 4 quarters' consensus EPS, "ttm": last 4 reported quarters,
                            "sur": [[consensus, actual], ...] last 4 quarters}}
 state/value_eps_hist.json  {ticker: {date: fwd}}: a weekly record of the consensus, kept so estimate revisions over
@@ -180,19 +179,7 @@ def quarter_ends(px):
     return {d: c for d, c in out.values()}
 
 
-def j_px(k):
-    frm = (datetime.date.today() - datetime.timedelta(days=430)).isoformat()
-    rows = _get("/quote/%s/historical?assetclass=stocks&fromdate=%s&todate=%s&limit=9999" % (
-        _sym(k), frm, datetime.date.today().isoformat()))["tradesTable"]["rows"]
-    last = P.session_date() or cal.prev_td(datetime.date.today().isoformat())   # never keep a partial day
-    out = {P.pdate(r["date"]): P.num(r["close"]) for r in rows if P.num(r["close"]) > 0}
-    out = {d: c for d, c in out.items() if d <= last}
-    if not out:
-        raise ValueError("no prices")
-    return out
-
-
-JOBS = {"px": j_px, "eps": j_eps, "fin": j_fin, "fc": j_fc, "rev": j_rev, "hist": j_hist}
+JOBS = {"eps": j_eps, "fc": j_fc, "rev": j_rev, "hist": j_hist}
 
 
 def _submit(ex, j):
@@ -216,27 +203,13 @@ def update(D, root, budget=180):
     fund = P.load(D + "/value_fund.json", {})
     today = datetime.date.today()
     tiso = today.isoformat()
-    # 1. daily closes from the market files the main fetch saves (no extra requests)
-    mdir = D + "/market"
-    for d in sorted(x[:10] for x in os.listdir(mdir)) if os.path.isdir(mdir) else []:
-        mk = None
-        for k in keys:
-            h = px.get(k)
-            if h and d > max(h):
-                mk = mk if mk is not None else P.load("%s/%s.json" % (mdir, d), {})
-                if k in mk and mk[k][0] > 0:
-                    h[d] = mk[k][0]
-    # 2. what is due: never fetched, or older than its refresh period (oldest first), within the time budget
+    # what is due: never fetched, or older than its refresh period (oldest first), within the time budget
     def due(k, job):
-        if job == "px":
-            st = (eps.get("_nopx") or {}).get(k)
-            return not px.get(k) and not (st and (today - datetime.date.fromisoformat(st)).days < 7)
         at = eps.get(k, {}).get("at") if job == "eps" else (fund.get(k, {}).get("at") or {}).get(job)
         return not at or (today - datetime.date.fromisoformat(at)).days >= REFRESH[job]
-    order = ["px", "eps", "fin", "fc", "rev", "hist"]
+    order = ["eps", "fc", "rev", "hist"]
     jobs = sorted(((j, k) for j in order for k in keys if due(k, j)),
-                  key=lambda jk: (order.index(jk[0]) if jk[0] == "px" else 1,
-                                  (eps.get(jk[1], {}).get("at") if jk[0] == "eps" else (fund.get(jk[1], {}).get("at") or {}).get(jk[0])) or ""))
+                  key=lambda jk: ((eps.get(jk[1], {}).get("at") if jk[0] == "eps" else (fund.get(jk[1], {}).get("at") or {}).get(jk[0])) or ""))
     done = fails = streak = 0
     with ThreadPoolExecutor(THREADS) as ex:
         it = iter(jobs)
@@ -247,19 +220,14 @@ def update(D, root, budget=180):
             kind, k = fut.job
             try:
                 res = fut.result()
-                if kind == "px":
-                    px[k] = res
-                    (eps.get("_nopx") or {}).pop(k, None)
-                elif kind == "eps":
+                if kind == "eps":
                     eps[k] = dict(res, at=tiso)
                     if res.get("fwd") is not None:
                         hist.setdefault(k, {})[tiso] = res["fwd"]
                 else:
                     f = fund.setdefault(k, {})
                     f.setdefault("at", {})[kind] = tiso
-                    if kind == "fin":
-                        f["q"], f["a"] = res["q"], res["a"]
-                    elif kind == "hist":
+                    if kind == "hist":
                         f["qend"] = res
                     else:
                         f[kind] = res
@@ -270,9 +238,7 @@ def update(D, root, budget=180):
                 soft = any(w in str(e) for w in ("no estimates", "no statements", "no history", "no prices", "no data"))
                 streak = 0 if soft else streak + 1
                 wait = (today if soft else today - datetime.timedelta(days=max(1, REFRESH.get(kind, 7)) - 1)).isoformat()
-                if kind == "px":
-                    eps.setdefault("_nopx", {})[k] = wait if soft else (today - datetime.timedelta(days=6)).isoformat()
-                elif kind == "eps":
+                if kind == "eps":
                     eps[k] = dict({"fwd": None} if soft else eps.get(k) or {"fwd": None}, at=wait, err=str(e)[:60])
                 else:
                     fund.setdefault(k, {}).setdefault("at", {})[kind] = wait
@@ -281,15 +247,11 @@ def update(D, root, budget=180):
                 j = next(it, None)
                 if j:
                     pending.add(_submit(ex, j))
-    for k, h in px.items():
-        if len(h) > KEEP:
-            px[k] = {d: h[d] for d in sorted(h)[-KEEP:]}
-        f = fund.get(k)
-        if f and f.get("qend") is not None:                  # extend quarter-end closes from the daily prices
-            f["qend"].update(quarter_ends(h))
-    P.save(D + "/value_px.json", px)
+    for k, h in px.items():                              # extend quarter-end closes from the daily prices
+        if (fund.get(k) or {}).get("qend") is not None:
+            fund[k]["qend"].update(quarter_ends(h))
     P.save(D + "/value_eps.json", eps)
     P.save(D + "/value_eps_hist.json", hist)
     P.save(D + "/value_fund.json", fund)
     left = len(jobs) - done - fails
-    print("value data: %d updated, %d failed, %d left for the next run (%ds)" % (done, fails, max(0, left), time.time() - t0))
+    print("analyst estimates (optional): %d updated, %d failed, %d left for the next run (%ds)" % (done, fails, max(0, left), time.time() - t0))

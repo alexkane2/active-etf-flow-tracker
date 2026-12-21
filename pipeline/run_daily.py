@@ -7,19 +7,34 @@
 Writes: state/ (snapshots, health, scores, weekly recommendations), data/agg.json (legacy Favor Score) and data/ics/.
 Exits non-zero if the automated tests fail, so a broken build is never published.
 """
+import datetime
 import os
 import shutil
 import subprocess
 import sys
+from zoneinfo import ZoneInfo
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "pipeline"))
 import pipeline as P                                    # noqa: E402
 from ics import build as B                              # noqa: E402
+import fundamentals as F                                # noqa: E402
 import valuedata as V                                   # noqa: E402
 import quotes as Q                                      # noqa: E402
 
 STATE = os.path.join(ROOT, "state")
+
+
+def value_data(only=None):
+    """What the Value Score needs, for every ranked stock; then, if time allows, analyst estimates kept for later use."""
+    now = datetime.datetime.now(ZoneInfo("America/Chicago"))
+    rush = now.weekday() == 1 and now.hour < 9           # Tuesday morning: the week's list has to be locked in time
+    try:
+        F.update(STATE, ROOT, budget=100 if rush else 300, only=only)
+        if not only and not rush:
+            V.update(STATE, ROOT, budget=45)
+    except Exception as e:
+        print("  FAIL value data: %s" % str(e)[:80])
 
 
 def main():
@@ -30,16 +45,13 @@ def main():
             Q.fund_ytd(STATE)
         except Exception as e:
             print("fund YTD returns skipped: %s" % str(e)[:80])
-        try:                                             # Value Score data; time-boxed, short on Tuesday mornings
-            import datetime
-            from zoneinfo import ZoneInfo
-            now = datetime.datetime.now(ZoneInfo("America/Chicago"))
-            V.update(STATE, ROOT, budget=60 if now.weekday() == 1 and now.hour < 9 else 180)
-        except Exception as e:
-            print("value data skipped: %s" % str(e)[:80])
+        value_data()
     P.build(STATE)                                       # legacy Favor Score (unchanged method)
     shutil.copy(os.path.join(STATE, "agg.json"), os.path.join(ROOT, "data", "agg.json"))
     B.build(STATE, os.path.join(ROOT, "data", "ics"))
+    if "--no-fetch" not in sys.argv and F.missing(STATE, ROOT):   # stocks ranked for the first time today
+        value_data(only=F.missing(STATE, ROOT))
+        B.build(STATE, os.path.join(ROOT, "data", "ics"))
     if "--no-fetch" not in sys.argv:
         try:                                             # 1-day price change shown in Stock Rankings (display only)
             Q.update(ROOT)
