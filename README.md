@@ -1,6 +1,6 @@
 # Active ETF Flow Tracker
 
-Finds the stocks that the most independent, successful active ETF managers are choosing to buy, using the full
+Finds the stocks that the most active ETFs are choosing to buy, using the full
 holdings files the funds post every night. Research tool only: it never places trades.
 
 The main output is the **Stock Rankings** table. A tracked strategy buys its top 10 (equal weight, no extra rules)
@@ -9,12 +9,12 @@ Full method, formulas, sources and limitations: [METHODOLOGY.md](METHODOLOGY.md)
 
 ## Files
 
-- `index.html`: the dashboard (Stock Rankings, Manager Leaderboard, Sector Rotation, Strategy
+- `index.html`: the dashboard (Stock Rankings, ETF Leaderboard, Sector Rotation, Strategy
   Performance, ETF Universe). Reads `data/ics/`.
 - `legacy.html` and `data/agg.json`: the original Favor Score view and data, kept unchanged.
 - `pipeline/pipeline.py`: reads the holdings files and builds the Favor Score.
-- `pipeline/ics/`: the conviction engine (trade detection, scores, manager quality, weekly portfolio, performance).
-- `pipeline/funds_config.json`, `pipeline/teams.json`: the funds tracked and how they group into teams.
+- `pipeline/ics/`: the conviction engine (trade detection, scores, ETF track records, weekly portfolio, performance).
+- `pipeline/funds_config.json`, `pipeline/teams.json`: the funds tracked, and each one's company and style.
 - `state/`: saved holdings snapshots, run health, daily scores and the locked weekly lists.
 - `tests/`: automated checks.
 

@@ -1,4 +1,4 @@
-# Methodology: Institutional Conviction Engine (ICS-2.0)
+# Methodology: Institutional Conviction Engine (ICS-3.0)
 
 This is a research and recommendation tool. It never connects to a broker and never places trades. Every score here
 is a hypothesis until the live track record on the Strategy Performance page says otherwise.
@@ -11,7 +11,7 @@ is a hypothesis until the live track record on the Strategy Performance page say
 | Dates | Raw file date | Effective market-close date per issuer convention (ARK, Fundstrat, Thrivent and Gotham label files with the next morning's date) |
 | Bad files | Used as-is | Stale, duplicate, truncated and missing files are detected and never read as sales |
 | Corporate actions | Not handled | Splits, cash takeovers, ticker changes and mergers are detected and excluded |
-| Counting | Each ETF counted separately | ETFs run by the same team are one vote |
+| Counting | Each ETF counted separately | Each ETF counted separately (ICS-1.0 to 2.0 counted ETFs run by the same team as one vote) |
 | Score weights | Judgment only, no neutral guarantee | Documented formula, exactly 50 with no activity, separate confidence rating |
 | Portfolio | Top 10 by score, no rules | Eligibility rules, sector cap, cash when short, locked weekly record |
 | Testing | None | Point-in-time strategy simulation, walk-forward signal check, 19 automated tests |
@@ -25,7 +25,8 @@ run every day as Strategy A.
 |---|---|---|
 | Daily holdings | Each issuer's public holdings file (iShares CSV, JPMorgan XLSX, Capital Group, ARK CSV, Thrivent, Fundstrat, Baron CSV, Gotham CSV, Avantis page data, Alger CSV, Dimensional CSV, Wedbush page feed) | Read once per weekday night |
 | ETF shares outstanding, NAV, net assets | iShares file header, JPMorgan product data, Baron price file, Avantis page data | Used for the inflow adjustment |
-| Market cap, listing type, sector, name | Nasdaq stock screener | US-listed names only; the last saved values are kept when it is down |
+| Market value | Yahoo Finance, Nasdaq as the backup | Every run; whole-company value, all share classes and partner units |
+| Listing type, sector, name | Nasdaq stock screener | US-listed names only; the last saved values are kept when it is down |
 | Daily close and volume of every US-listed stock | Yahoo Finance, Nasdaq as the backup | Fills any of the last 5 sessions that were missed (without volume) |
 | Benchmarks and fund histories | Yahoo Finance, Nasdaq as the backup | SPY, QQQ, style and sector ETFs; up to 10 years per fund |
 
@@ -33,8 +34,8 @@ No private site connections, logins or paid feeds are used. No API keys are need
 
 ## 3. ETF universe
 
-95 diversified ETFs, 27 independent teams, 12 companies vote in the rankings and the strategy
-(`pipeline/funds_config.json`, `pipeline/teams.json`). Another 19 single-theme ETFs are saved but do not vote.
+95 diversified ETFs from 12 companies vote in the rankings and the strategy, one vote each
+(`pipeline/funds_config.json`; `pipeline/teams.json` only supplies each ETF's company and style). Another 19 single-theme ETFs are saved but do not vote.
 
 **Single-theme funds do not count.** A sector or theme fund can only buy its own theme, so its purchase does not say the
 stock beat the rest of the market, and sectors with more such funds would get more votes. The test is what the fund is
@@ -48,9 +49,9 @@ Included only if the fund is an actively managed equity ETF that posts full hold
 file that can be read automatically. Excluded by design: leveraged, inverse, covered-call and option income,
 passive index, fund-of-funds and bond ETFs.
 
-Each team is labelled discretionary, quant or factor. Quant and factor teams (BlackRock Systematic, JPMorgan Research
+Each ETF is labelled discretionary, quant or factor. Quant and factor ETFs (BlackRock Systematic, JPMorgan Research
 Enhanced Index and Disciplined, Fundstrat, Gotham, Avantis, Dimensional) are included but can be filtered out (Strategy E1 uses
-discretionary teams only).
+discretionary ETFs only).
 
 Funds researched but not added:
 
@@ -109,88 +110,79 @@ For each fund and each pair of consecutive files:
 
 Everything on the dashboard is an **estimate** of discretionary trading from public holdings, not a confirmed trade.
 
-## 6. Teams and consensus
+## 6. One vote per ETF
 
-Hierarchy: company > investment team > strategy > ETF. Trades are summed per team first. A team counts as buying a
-stock if its net discretionary dollars are at least 0.001% of the team's assets, selling if at most −0.001%.
-Where shared management could not be fully verified, funds are grouped conservatively (marked "Assumed").
+Every ETF is its own contributor. Who manages it, how large it is and how well it has done do not change its vote. An ETF
+counts as buying a stock if its net discretionary dollars over the window are at least 0.001% of its assets, selling if at
+most −0.001%. Consequence to keep in mind: companies with many tracked ETFs (JPMorgan 26, BlackRock 17, Capital Group 13,
+Dimensional 13) supply more votes, and sibling ETFs often trade alike. The "Firms buying" column shows how many different
+companies the buyers come from; it does not affect the score.
 
 ## 7. Institutional Conviction Score (`ics/score.py`)
 
-Simplified in ICS-2.0. The score answers one question: which stocks are as many active ETF managers as possible
-buying aggressively? For each stock and window of N trading days (1, 5, 20, 30, 60), with team quality weight q
-(1.00 for all teams until they earn a track record):
+The score answers one question: which stocks are as many active ETFs as possible buying aggressively? For each stock and
+window of N trading days (1, 5, 20, 30, 60):
 
 | Part | Weight | Formula (each between −1 and +1) |
 |---|---|---|
-| Managers buying | 50% | tanh((Σq buying − Σq selling) ÷ 4). One net buyer gives 0.24, three 0.64, five 0.85 |
-| Trade size | 25% | tanh(Σ q × team trade as a share of the team's assets, each capped at ±0.25% ÷ 0.5%) |
-| Dollars | 25% | tanh(Σ q × team net dollars as a share of the company's market value, each capped at ±0.1% ÷ 0.2%) |
+| ETFs buying | 50% | tanh((ETFs buying − ETFs selling) ÷ 6). One net buyer gives 0.17, three 0.46, six 0.76, ten 0.93 |
+| Trade size | 25% | tanh(Σ ETF trade as a share of the ETF's own assets, each capped at ±0.25% ÷ 1%) |
+| Dollars | 25% | tanh(Σ ETF net dollars as a share of the company's market value, each capped at ±0.1% ÷ 0.2%) |
 
 `ICS = clamp(50 + 50 × Σ weight × part, 0, 100)`. No activity gives exactly 50. Selling counts against a stock in
 all three parts.
 
-Because each team's contribution to trade size and dollars is capped, one team alone can supply at most about 0.46
-of either part, so a single large buyer tops out near 67. Reaching the top of the list takes several teams.
+Because each ETF's contribution to trade size and dollars is capped, a single large buyer cannot top the list; that takes
+many ETFs. The first two parts (75%) treat ETFs identically whatever their size. The dollars part counts money, so there a
+larger ETF adds more, up to the cap.
 Dollars are measured against the company's market value so the list is not simply the largest companies; a stock
 with no known market value gets 0 for that part.
 
 **Composite** = 80% × 5-day + 20% × 30-day. Windows longer than the history collected are marked incomplete.
 
-The size scale (0.5%) comes from the distribution of team trade sizes (90th percentile 0.18%). The dollar scale
-(0.2%) comes from the distribution of 5-day net buying against market value (median 0.005%, 90th percentile 0.07%,
-99th percentile 0.38%, measured Dec 11, 2026). Neither has been tuned on returns.
+Scales were set from the spread of the data, never from returns. When teams became single ETFs (Dec 21, 2026), 5-day net
+votes ran about 1.5 times wider (90th / 95th / 99th percentile 3 / 4 / 6, against 2 / 3 / 4) and summed trade sizes about
+2 times, so those two scales went from 4 to 6 and from 0.5% to 1%. Summed dollars did not change, nor did their scale.
 
 Persistence, existing conviction and entries / exits (45% of the score before ICS-2.0) are still calculated and saved for reference, and the Pattern column still uses persistence, but
 they no longer affect the score.
 
-## 7b. Value Score VS-2.0 (`ics/value.py`, settings in `pipeline/value_config.json`, data from `pipeline/valuedata.py`)
+## 7b. Value Score VS-3.0 (`ics/value.py`, settings in `pipeline/value_config.json`, data from `pipeline/fundamentals.py`)
 
-Goal: find high-quality, undervalued companies at the earliest credible stage of a recovery, not simply the cheapest or
-most beaten-down stocks. The score is independent of ETF buying, conviction and manager activity, and it does not change
+A good business at a good price, with a smaller nudge from the share price. Independent of ETF buying; it does not change
 the Stock Rankings order or the tracked strategy.
 
-| Category | Weight | Metrics (sub-weights in the settings file) |
-|---|---|---|
-| Fundamental undervaluation | 30% | Forward P/E; forward P/E vs industry median; trailing P/E vs its own ~3-year median; free cash flow yield; EV/EBITDA vs industry median. Financials: price/book vs industry replaces FCF yield and EV/EBITDA. REITs: no own-history P/E (GAAP earnings understate REIT cash earnings). |
-| Bottom proximity | 20% | Drop from the 52-week high and distance above the 52-week low, combined as a geometric mean so both are required: a real sell-off **and** still near the low. The sweet spot is 5% to 20% above the low; a stock sitting at its low scores less. |
-| Recovery momentum | 20% | 5-day and 1-month change, price vs the 20- and 50-day averages, the 20-day average's slope over 5 days, higher lows (lowest close of the last 10 days vs the 20 before), and 1-month change vs SPY. Modest gains score best; falling stocks and very large rebounds score less. |
-| Financial quality | 15% | Net margin, free cash flow margin, net debt/EBITDA, interest coverage, return on invested capital, operating margin vs industry. Financials: return on equity and profitable quarters. |
-| Earnings recovery | 15% | Analyst EPS revisions over 4 weeks, change in our own record of the consensus over 90 days, expected EPS growth next fiscal year, actual revenue growth (last 4 quarters vs the prior 4), average earnings surprise, operating margin change vs a year earlier. |
+| Part | Weight | Measure | Banks, insurers and other financials |
+|---|---|---|---|
+| Price vs. cash profits | 31.5% | Free cash flow yield | Earnings yield |
+| Business quality | 24.5% | Return on invested capital | Return on equity |
+| Debt safety | 14% | Net debt / EBITDA | Equity as a share of assets |
+| Room to recover | 15% | Drop from the 52-week high and distance above the low (geometric mean) | same |
+| Price trend | 15% | 5-day and 1-month change, 20/50-day averages, higher lows, strength vs SPY | same |
 
-Every metric maps its raw value to 0 to 100 along straight lines between fixed points listed in the settings file.
-Industry medians use the Nasdaq industry when it has at least 8 scored peers, otherwise the sector, otherwise all
-scored stocks. Losses, negative EBITDA and negative equity are real data and score 0, never neutral.
+* The first three are the owner's three-metric formula (45 / 35 / 20) scaled to 70%; the last two are the price part, 30%.
+* The three business measures are scored half by rank among industry peers (at least 8, else sector, else all) and half on a
+  fixed scale. A negative reading gets no credit for beating its peers.
+* Yield and return measures blend the last 12 months (half) with the average of up to 3 fiscal years (half).
+* Free cash flow is limited to EBITDA, so customer deposits and share-based pay do not count as cash earned.
+* Rent commitments are not counted as debt. Debt is measured net of cash and short-term investments.
+* Foreign reports are converted to dollars at the current rate. Preferred shares are not scored.
+* Missing data is never filled in: the rest is re-weighted, and a stock with no yield reading gets no score.
 
-**Missing data.** A category is scored only from the metrics that have data; the share of weight with data is its
-coverage, and the overall coverage is the weighted average. Below 50% overall coverage the stock gets no score
-("Insufficient data"); below 75% it is marked partial (*). Nothing is filled in with a neutral value.
+**Data.** One main source for every stock, so companies are compared like for like: Yahoo Finance for prices (the full history
+is replaced every run, so splits are always handled), market value (every run) and statements (every 3 days). Nasdaq is
+asked for any company Yahoo does not have, and the last good copy is kept if neither answers. The 12-month figure Yahoo
+publishes is used first, then four quarters in a row, then the latest fiscal year.
 
-**Guards.** Financial quality under 30 caps the final score at 54 (Limited Value); under 45 caps it at 69. A stock with
-no financial statements (mostly foreign ADRs and recent listings) is capped at 69, since its health cannot be checked.
-A stock with partial data (under 75% coverage) is capped at 84, so it cannot be rated Exceptional.
+**Check (Dec 21, 2026).** Against Nasdaq's saved statements for the same quarters (about 3,000 company-quarters), operating
+cash flow matched within 2% for 98.6%, net income 97.0% and equity 99.3%. Capital spending, debt and cash differ more often
+because the two define them differently (for example Nasdaq counts property purchases by REITs as routine spending). The SEC's own
+data service refused automated requests from this tracker, so filings were not used as a third check.
 
-Labels: 85 to 100 Exceptional Value, 70 to 84 Strong Value, 55 to 69 Moderate Value, 40 to 54 Limited Value, under 40
-Poor Value. Each row in Stock Rankings opens a breakdown of the five categories and every metric with its reading.
+**Validation.** The weights are a judgement. A rough test on 2024 to 2026 prices could not tell about 20 candidate blends apart.
+Daily scores are saved to `state/value_scores/D.json` so they can be checked later.
 
-**Data** (closes as in section 2, the rest from Nasdaq's public quote pages; refreshed within a time limit each run):
-
-| Data | Refresh | Used for |
-|---|---|---|
-| Daily closes, about 300 trading days (split-adjusted, not dividend-adjusted) | daily | 52-week range, momentum |
-| SPY closes | daily | relative strength |
-| Last 4 quarters and last 4 fiscal years of income statement, balance sheet and cash flow | weekly | FCF, EV/EBITDA, margins, leverage, coverage, ROIC, ROE, margin trend |
-| Consensus EPS by quarter and fiscal year, 4-week revision counts, last 4 earnings surprises | weekly | forward P/E, revisions, growth, surprises |
-| Reported quarterly EPS and revenue for about 3 fiscal years, quarter-end closes | every 2 weeks | own P/E history, revenue growth |
-
-**Not available, so not calculated:** a five-year valuation history (SEC EDGAR has it but requires a contact email in
-every request; the own-history P/E uses about 3 years instead), forward revenue estimates (actual revenue growth is
-used and labelled as such), EPS revisions over 90 days until our own weekly record of the consensus reaches 90 days
-(from Dec 14, 2026; it counts as missing data until then), and REIT FFO history.
-
-**Validation.** Weights and thresholds are hypotheses. Each day's scores are saved to `state/value_scores/D.json` so
-they can be checked against 30, 90, 180 and 365 day forward returns once enough history exists; they should change
-only after that evidence, with a new version number.
+Labels: 85+ Exceptional, 70+ Strong, 55+ Moderate, 40+ Limited, under 40 Poor.
 
 ## 7a. 1-day price change (`api/quotes.js`, `pipeline/quotes.py`)
 
@@ -207,24 +199,23 @@ The chart adds up each day's net buying as a share of what the ETFs held in that
 added ETF does not distort the line. Periods longer than the history collected (from Nov 30, 2026) are not offered.
 Until Dec 17, 2026 this page showed investor flows into the 11 Select Sector SPDR ETFs instead.
 
-## 8. Manager Quality (`ics/quality.py`)
+## 8. ETF track record (`ics/quality.py`)
+
+**For reference only since ICS-3.0: it does not change any ETF's vote.** Calculated per ETF.
 
 `Q = 0.30 × H + 0.20 × C + 0.50 × P`, each between −1 and +1.
 
-* **H, history:** asset-weighted annualized excess return of the team's funds over a style benchmark (SPY, IWF, IWD,
+* **H, history:** annualized excess return of the ETF over a style benchmark (SPY, IWF, IWD,
   IWM, EFA, EEM, ACWI or a sector ETF) over up to 10 years, `tanh(excess ÷ 3%)`, shrunk by years ÷ (years + 2).
 * **C, consistency:** share of rolling 63-day periods that beat the benchmark, scaled to −1..+1 and shrunk the same way.
-* **P, predictive success:** each meaningful team buy (at least 0.02% of team assets, repeat buys within 20 trading
+* **P, predictive success:** each meaningful buy (at least 0.02% of the ETF's assets, repeat buys within 20 trading
   days merged into one episode) is measured from the next trading day's close over 5, 20, 30, 60 and 90 days
   against SPY and a sector ETF. P uses the 20-day result: `tanh(t-stat × n ÷ (n + 50) ÷ 2)`. Only periods that have
   fully finished are used, so nothing looks ahead.
 
-Multiplier: Exceptional (Q ≥ 0.5) 1.5x, Above average (≥ 0.2) 1.25x, Average 1.0x, Below average (< −0.2) 0.75x, Poor
-(< −0.5) 0.5x. **Every team stays at 1.00x until it has 20 completed buy observations.**
-
 ## 9. Active Conviction 10 (`ics/portfolio.py`, `ics/build.py`)
 
-**Eligibility** (all required): US-listed common stock or ADR; market cap at least $2B; at least 3 independent teams
+**Eligibility** (all required): US-listed common stock or ADR; market cap at least $2B; at least 3 ETFs
 buying over 5 trading days; positive net discretionary buying; data confidence not Low; average daily dollar volume
 at least $20M (noted as unverified until the volume history exists).
 
@@ -251,7 +242,7 @@ never rewritten. Weeks created after their cutoff are marked
 
 ## 10. Strategy performance (`ics/perf.py`)
 
-Two lines only: the top 10 by score (manager-quality weighted) against the S&P 500 (SPY), each
+Two lines only: the top 10 by score against the S&P 500 (SPY), each
 starting with $10,000.
 
 * The strategy rebalances once a week, on Tuesday at 9:00 AM Central, to that Tuesday's locked list. A scheduled task
@@ -269,8 +260,8 @@ Their picks are still saved inside each weekly file.
 | File | Contents |
 |---|---|
 | `data/ics/summary.json` | Locked weekly list, next week's preview |
-| `data/ics/rankings.json`, `detail.json` | All scored stocks, team breakdown |
-| `data/ics/managers.json` | Team quality, forward results, fund records |
+| `data/ics/rankings.json`, `detail.json` | All scored stocks, breakdown by ETF |
+| `data/ics/etfs.json` | ETF Leaderboard: records and results after each ETF's trades |
 | `data/ics/sectors.json` | Sector rotation |
 | `data/ics/performance.json` | Active Conviction 10 vs SPY values and stats |
 | `data/ics/universe.json` | Fund status, coverage, run log |
@@ -303,10 +294,16 @@ python3 -m unittest discover -s tests     # tests only
 
 ## 14. Version history
 
+* **ICS-3.0, one vote per ETF (Dec 21, 2026).** At the owner's request ETFs are no longer grouped into teams and no ETF is
+  weighted by its record. The Manager Leaderboard became the ETF Leaderboard. Two scales were widened to fit (section 7).
+  Weekly lists already locked are unchanged; the first list locked under it is Dec 22, 2026.
+* **Complete Value Score data (Dec 21, 2026).** Prices, market values and statements now come from Yahoo Finance for every
+  ranked stock, with Nasdaq as the backup (section 7b). Scored stocks went from 779 of 1,061 to all but three.
+* **Value Score VS-3.0 (Dec 21, 2026).** 70% free cash flow yield, return on invested capital and debt; 30% price.
 * **Prices now come from Yahoo Finance (Dec 21, 2026).** Nasdaq's feed stopped answering after Dec 16. Benchmarks, daily
   stock closes and the Tuesday 9:00 AM buy prices now use Yahoo Finance, with Nasdaq as the backup. Before the switch the
   two agreed within about 0.01% on all 25 benchmarks. Closes for Dec 15, 17 and 18, which were never saved, were filled in.
-  Prices and lists already recorded are unchanged. Company size, sectors and Value Score fundamentals still come from Nasdaq.
+  Prices and lists already recorded are unchanged. 
 * **Manager Leaderboard columns (Dec 17, 2026).** Shows ETFs, trades tracked, 1-year return vs benchmark (price only) and
   YTD performance: the plain average of the team's counted ETFs, at market prices with dividends included, updated every run
   (`state/fundytd.json`). ETFs too new for a number are left out of that average. Fund price history now comes from Yahoo

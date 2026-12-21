@@ -386,6 +386,7 @@ def build(D, out):
     # ---- write -------------------------------------------------------------------------------------------------------
     meta = {"method": METHOD_VERSION, "built": now_iso(), "asof": E, "latest_file": U.dates[-1], "coverage": round(cov, 3),
             "fresh": nf, "active": na, "funds": len(U.cfg), "history_days": len(U.dates),
+            "ranked": len(rows), "valued": sum(r.get("vs") is not None for r in rows),
             "first_date": U.dates[0], "windows": list(score.WINDOWS), "weeks_made": made, "live_from": live_from,
             "weights": score.WEIGHTS, "composite": score.COMPOSITE,
             "value_cfg": {"version": value.CFG["version"], "groups": value.CFG["groups"], "categories": value.CFG["categories"],
