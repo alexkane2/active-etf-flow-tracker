@@ -344,7 +344,7 @@ def build(D, out):
     # ---- ETF leaderboard ----------------------------------------------------------------------------------------------------
     etfs = []
     recent_obs = {}
-    for o in sorted(obs, key=lambda o: o["d"], reverse=True):
+    for o in sorted(obs, key=lambda o: (o["d"], abs(o["pct"]), o["k"]), reverse=True):
         lst = recent_obs.setdefault(o["t"], [])
         if len(lst) < 40:
             f = {h: quality.forward(U, bench, o, h, U.dates[-1]) for h in (5, 20)}

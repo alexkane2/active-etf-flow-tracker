@@ -54,6 +54,7 @@ class Universe:
     def __init__(self, D, cfg, teams, cutoff=None, max_date=None):
         """cutoff: ISO time; only files fetched by then are used (point-in-time). max_date: ignore later effective dates."""
         self.D = D
+        self._market = None
         # Single-theme funds ("themed" in funds_config.json) are saved every night but never vote: they can only buy their
         # own theme, so their trades do not compare a stock with the whole market. Only their closing prices are used.
         every = {f["id"]: f for f in cfg["funds"]}
@@ -195,10 +196,11 @@ class Universe:
         mdir = self.D + "/market"
         if not os.path.isdir(mdir):
             return None
-        names = sorted(x for x in os.listdir(mdir) if x[:10] <= d)[-n:]
+        if self._market is None:                             # read each day's file once, not once per stock
+            self._market = {x[:10]: load(os.path.join(mdir, x), {}) for x in sorted(os.listdir(mdir))}
         vals = []
-        for name in names:
-            v = load(os.path.join(mdir, name), {}).get(k)
+        for day in [x for x in self._market if x <= d][-n:]:
+            v = self._market[day].get(k)
             if v and v[0] > 0 and v[1] > 0:
                 vals.append(v[0] * v[1])
         return sum(vals) / len(vals) if vals else None
