@@ -1,4 +1,4 @@
-# Methodology: Institutional Conviction Engine (ICS-3.0)
+# Methodology: Institutional Conviction Engine (ICS-3.1)
 
 This is a research and recommendation tool. It never connects to a broker and never places trades. Every score here
 is a hypothesis until the live track record on the Strategy Performance page says otherwise.
@@ -125,26 +125,23 @@ window of N trading days (1, 5, 20, 30, 60):
 
 | Part | Weight | Formula (each between −1 and +1) |
 |---|---|---|
-| ETFs buying | 50% | tanh((ETFs buying − ETFs selling) ÷ 6). One net buyer gives 0.17, three 0.46, six 0.76, ten 0.93 |
-| Trade size | 25% | tanh(Σ ETF trade as a share of the ETF's own assets, each capped at ±0.25% ÷ 1%) |
-| Dollars | 25% | tanh(Σ ETF net dollars as a share of the company's market value, each capped at ±0.1% ÷ 0.2%) |
+| ETFs buying | 67% | tanh((ETFs buying − ETFs selling) ÷ 6). One net buyer gives 0.17, three 0.46, six 0.76, ten 0.93 |
+| Trade size | 33% | tanh(Σ ETF trade as a share of the ETF's own assets, each capped at ±0.25% ÷ 1%) |
 
 `ICS = clamp(50 + 50 × Σ weight × part, 0, 100)`. No activity gives exactly 50. Selling counts against a stock in
-all three parts.
+both parts.
 
-Because each ETF's contribution to trade size and dollars is capped, a single large buyer cannot top the list; that takes
-many ETFs. The first two parts (75%) treat ETFs identically whatever their size. The dollars part counts money, so there a
-larger ETF adds more, up to the cap.
-Dollars are measured against the company's market value so the list is not simply the largest companies; a stock
-with no known market value gets 0 for that part.
+Both parts treat ETFs identically whatever their size, and each ETF's trade size is capped, so a single buyer tops out near
+60 and reaching the top of the list takes many ETFs. The trade-off: a stock can rank high on many small ETFs' purchases with
+little money behind them. The Net bought column shows the dollars; they do not affect the score.
 
 **Composite** = 80% × 5-day + 20% × 30-day. Windows longer than the history collected are marked incomplete.
 
 Scales were set from the spread of the data, never from returns. When teams became single ETFs (Dec 21, 2026), 5-day net
 votes ran about 1.5 times wider (90th / 95th / 99th percentile 3 / 4 / 6, against 2 / 3 / 4) and summed trade sizes about
-2 times, so those two scales went from 4 to 6 and from 0.5% to 1%. Summed dollars did not change, nor did their scale.
-
-Persistence, existing conviction and entries / exits (45% of the score before ICS-2.0) are still calculated and saved for reference, and the Pattern column still uses persistence, but
+2 times, so those two scales went from 4 to 6 and from 0.5% to 1%. 
+Net dollars against market value (25% of the score until ICS-3.0), persistence, existing conviction and entries / exits
+(45% before ICS-2.0) are still calculated and saved for reference, and the Pattern column still uses persistence, but
 they no longer affect the score.
 
 ## 7b. Value Score VS-3.0 (`ics/value.py`, settings in `pipeline/value_config.json`, data from `pipeline/fundamentals.py`)
@@ -294,9 +291,13 @@ python3 -m unittest discover -s tests     # tests only
 
 ## 14. Version history
 
+* **ICS-3.1, dollars removed (Dec 21, 2026).** The net dollars part (25%) was dropped at the owner's request because it gave
+  large ETFs more say: the 10 largest supplied 55% of it, and in 274 of 344 stocks traded by 3 or more ETFs one ETF was over
+  half of it. The other two parts keep their 2 to 1 balance. On the 11 days before the change, 7 to 10 of the top 10 names
+  were the same either way. The first list locked under it is Dec 22, 2026.
 * **ICS-3.0, one vote per ETF (Dec 21, 2026).** At the owner's request ETFs are no longer grouped into teams and no ETF is
   weighted by its record. The Manager Leaderboard became the ETF Leaderboard. Two scales were widened to fit (section 7).
-  Weekly lists already locked are unchanged; the first list locked under it is Dec 22, 2026.
+  Weekly lists already locked are unchanged; no list was locked under ICS-3.0 itself.
 * **Complete Value Score data (Dec 21, 2026).** Prices, market values and statements now come from Yahoo Finance for every
   ranked stock, with Nasdaq as the backup (section 7b). Scored stocks went from 779 of 1,061 to all but three.
 * **Value Score VS-3.0 (Dec 21, 2026).** 70% free cash flow yield, return on invested capital and debt; 30% price.

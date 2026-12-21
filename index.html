@@ -193,7 +193,7 @@ async function vRank(){
     {k:"vs",l:"Value Score",c:"n",t:"Value Score 0 to 100. 70% business value: free cash flow yield, return on invested capital, debt. 30% price opportunity: beaten down and starting to recover. 85+ exceptional, 70+ strong, 55+ moderate, 40+ limited. * = partial data.",v:r=>r.vs,f:valCell},
     {k:"sec",l:"Sector",c:"l"},{k:"mc",l:"Size",c:"l",f:r=>`<span title="${usd(r.mc)}">${cap(r.mc)}</span>`},
     {k:"tb",l:"ETFs buy / sell",c:"n",t:"ETFs that chose to buy / sell this stock over the last 5 trading days. Every ETF counts the same.",f:r=>bs(r.tb,r.ts)},{k:"cb",l:"Firms buying",c:"n",t:"How many different fund companies those buying ETFs belong to. For information only; it does not affect the score."},
-    {k:"net",l:"Net bought, 5D",c:"n",f:r=>`<span class="${cls(r.net)}">${usd(r.net,1)}</span>`},
+    {k:"net",l:"Net bought, 5D",c:"n",t:"Dollars bought minus sold by all tracked ETFs. For information only; it does not affect the score.",f:r=>`<span class="${cls(r.net)}">${usd(r.net,1)}</span>`},
     {k:"pat",l:"Pattern",c:"l"}];
   const draw=()=>{const q=(st.q||"").trim().toUpperCase();const rows=R.rows.filter(r=>(!q||r.k.includes(q)||(r.n||"").toUpperCase().includes(q)));
     table(wrap,cols,rows,"t_rank",{sort:"rank",dir:1,limit:200,expand:r=>mvNote(r.k)+valDetail(r)+etfDetail(r,Dt[r.k])})};

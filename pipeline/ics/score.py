@@ -1,11 +1,10 @@
 """Institutional Conviction Score (ICS), one vote per ETF since ICS-3.0.
 
-ICS = 50 + 50 x (0.50 ETFs + 0.25 TradeSize + 0.25 Dollars), clamped 0..100.
+ICS = 50 + 50 x (2/3 ETFs + 1/3 TradeSize), clamped 0..100.
   ETFs      (cons): ETFs buying minus ETFs selling. Every ETF counts the same.
   TradeSize (size): how big the trades are against each ETF's own assets.
-  Dollars   (usd):  net dollars bought against the company's market value.
-Each component is on a signed -1..+1 scale, so selling counts against a stock in all three. A stock with no
-discretionary activity in the window scores exactly 50. Persistence, existing conviction and entries/exits are still
+Neither part depends on how large an ETF is. Each is on a signed -1..+1 scale, so selling counts against a stock in both. A stock with no
+discretionary activity in the window scores exactly 50. Net dollars against market value (usd), persistence, existing conviction and entries/exits are still
 calculated for reference (row["c"]) but no longer count toward the score. See METHODOLOGY.md for every constant below.
 In this file a "team" is one voter, which is one ETF.
 """
@@ -13,13 +12,13 @@ import math
 
 from . import cal
 
-WEIGHTS = {"cons": 0.50, "size": 0.25, "usd": 0.25}
+WEIGHTS = {"cons": 2 / 3, "size": 1 / 3}
 WINDOWS = (1, 5, 20, 30, 60)
 COMPOSITE = ((5, 0.8), (30, 0.2))
 TEAM_MIN = 1e-5          # an ETF counts as a buyer or seller once its net trade is at least 0.1 bp of its assets
 SIZE_CAP = 0.0025        # one ETF's trade is capped at 0.25% of its assets, so one ETF alone gives at most ~0.24
 SIZE_SCALE = 0.01        # tanh scale: twice the 27-team value (0.005), because summed trade sizes run about twice as large
-DOLLAR_CAP = 0.001       # one ETF's net dollars are capped at 0.1% of the company's market value (at most ~0.46 alone)
+DOLLAR_CAP = 0.001       # reference only: one ETF's net dollars are capped at 0.1% of the company's market value (at most ~0.46 alone)
 DOLLAR_SCALE = 0.002     # tanh scale for net dollars / market cap; summed dollars did not change with one vote per ETF
 CONS_SCALE = 6.0         # tanh((buying - selling) / 6): 1 net buyer 0.17, 3 0.46, 6 0.76, 10 0.93 (was 4 for 27 teams)
 PERS_PRIOR = 3.0

@@ -248,7 +248,7 @@ class ScoreTests(unittest.TestCase):
 
 
 class SimpleScoreTests(unittest.TestCase):
-    """ICS-3.0: ETFs buying 50%, trade size 25%, dollars against company size 25%."""
+    """ICS-3.1: ETFs buying two thirds, trade size one third; ETF size plays no part."""
 
     def _score(self, n_teams, shares_after, us=None):
         teams = {"t%d" % i: ("Co%d" % i, ["X%d" % i]) for i in range(n_teams)}
@@ -267,8 +267,8 @@ class SimpleScoreTests(unittest.TestCase):
         st.close()
         return r
 
-    def test_only_three_parts_count(self):
-        self.assertEqual(set(score.WEIGHTS), {"cons", "size", "usd"})
+    def test_only_two_parts_count(self):
+        self.assertEqual(set(score.WEIGHTS), {"cons", "size"})
         r = self._score(2, 1500)
         want = 50 + 50 * sum(w * r["c"][c] for c, w in score.WEIGHTS.items())
         self.assertAlmostEqual(r["ics"], round(want, 2), places=2)
@@ -279,6 +279,18 @@ class SimpleScoreTests(unittest.TestCase):
         self.assertGreater(three["ics"], one["ics"])
         self.assertLess(one["c"]["size"], 0.5)
         self.assertLess(one["c"]["usd"], 0.5)
+
+    def test_a_large_etf_counts_the_same_as_a_small_one(self):
+        got = []
+        for scale in (1, 1000):                            # the same decisions by an ETF 1,000 times the size
+            st = Store(["X0"], {"t0": ("Co0", ["X0"])})
+            base = {k: (sh * scale, mv * scale) for k, (sh, mv) in filler().items()}
+            st.put(DAYS[0], "X0", dict(base, AAA=(1000 * scale, 100000 * scale)))
+            st.put(DAYS[1], "X0", dict(base, AAA=(1500 * scale, 150000 * scale)))
+            U = st.universe()
+            got.append(score.window_scores(U, data.build_moves(U)[0], DAYS[1], 5)["AAA"]["ics"])
+            st.close()
+        self.assertEqual(got[0], got[1])
 
     def test_dollars_are_measured_against_company_size(self):
         small = self._score(2, 3000, us={"AAA": [1e8, "United States", "c", "Industrials"]})
