@@ -719,7 +719,7 @@ if __name__ == "__main__":
 
 
 class ConsensusTests(unittest.TestCase):
-    """Consensus Accumulation (consensus.py): discretionary managers holding and adding, recent trades counting more."""
+    """Consensus Accumulation (consensus.py): ETFs holding and adding, recent trades counting more."""
 
     def _run(self, plan, quant=()):
         """plan: {fund: (day index of the trade, new share count of AAA)}; AAA starts at 1000 shares everywhere."""
@@ -755,7 +755,7 @@ class ConsensusTests(unittest.TestCase):
         self.assertLess(old, new)
         self.assertGreater(old, 0)
 
-    def test_quant_etfs_do_not_vote(self):
+    def test_every_etf_votes_quant_included(self):
         r = self._run({"A": (4, 1300), "Q": (4, 1300)}, quant=("Q",))
-        self.assertEqual((r["add"], r["nf"]), (1, 1))
+        self.assertEqual((r["add"], r["nf"]), (2, 2))
 

@@ -1,6 +1,6 @@
-"""Consensus Accumulation (CA-1.0): which stocks are most of the discretionary managers holding and still adding to?
+"""Consensus Accumulation (CA-1.1): which stocks are most of the tracked ETFs holding and still adding to?
 
-For one period of N trading days, using discretionary ETFs only (quant and factor ETFs trade by formula, so they do not vote):
+For one period of N trading days, every tracked ETF votes (single-theme ETFs never do; see data.py):
 
   * Each ETF's net trading in the stock over the period is compared with the position it had before its first trade in the
     period. It is an adder if it raised the position by at least 5% (or opened it), a trimmer if it cut it by at least 5%
@@ -9,8 +9,8 @@ For one period of N trading days, using discretionary ETFs only (quant and facto
   * Recent decisions count more: a vote is worth 0.5 ** (age / half_life), where age is how many trading days ago the ETF
     last traded in that direction and half_life is half the period (1 day: every trade counts 1; 5 days: a trade 4 days
     ago counts 0.33; 15 and 30 days: the oldest trades count about 0.25).
-  * Score = 100 x (weighted adders - weighted trimmers) / all discretionary ETFs with a recent file.
-    That equals ownership (share of managers who hold it) x net share of those holders adding, so a stock most managers
+  * Score = 100 x (weighted adders - weighted trimmers) / all tracked ETFs with a recent file.
+    That equals ownership (share of ETFs that hold it) x net share of those holders adding, so a stock most ETFs
     own and keep buying ranks first, and one bought by a few rarely does.
 
 The Value Score is shown beside it and never changes it.
@@ -18,7 +18,7 @@ The Value Score is shown beside it and never changes it.
 from . import cal
 from .data import MAX_GAP
 
-VERSION = "CA-1.0"
+VERSION = "CA-1.1"
 WINDOWS = (1, 5, 15, 30)
 RANK_WINDOW = 15          # the Consensus 10 uses the 15-day score
 MIN_CHANGE = 0.05         # a position must change by at least 5% to count as adding or trimming
@@ -29,11 +29,9 @@ def half_life(n):
 
 
 def voters(U, E):
-    """Discretionary ETFs with a file at most MAX_GAP trading days before E."""
+    """Every tracked ETF with a file at most MAX_GAP trading days before E (discretionary, quant and factor alike)."""
     out = []
-    for f, t in U.teams.items():
-        if t["style"] != "discretionary":
-            continue
+    for f in U.teams:
         e = U.at(f, E)
         if e and cal.count_between(e.date, E) <= MAX_GAP:
             out.append(f)

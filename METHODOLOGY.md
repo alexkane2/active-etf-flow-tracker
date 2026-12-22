@@ -174,18 +174,18 @@ Labels: 85+ Exceptional, 70+ Strong, 55+ Moderate, 40+ Limited, under 40 Poor.
 
 ## 7d. Consensus Accumulation CA-1.0 (`ics/consensus.py`), tested side by side
 
-Which stocks are most discretionary managers holding **and** still adding to? Shown on Stock Rankings under "Consensus"
+Which stocks are most of the tracked ETFs holding **and** still adding to? Shown on Stock Rankings under "Consensus"
 for 1, 5, 15 and 30 trading days. It does not change the main score, the tracked top 10 (strategy C) or any locked list.
 
-* **Who votes:** discretionary ETFs only, with a file in the last 10 trading days (44 on Dec 21, 2026). Quant and factor
-  ETFs trade by formula and do not vote.
+* **Who votes:** every tracked ETF with a file in the last 10 trading days (95 on Dec 21, 2026): discretionary, quant
+  and factor alike, one vote each. Single-theme ETFs never vote (section 3). (CA-1.0 counted discretionary ETFs only.)
 * **Adding or trimming:** each ETF's net trading over the period (section 5, so price moves and investor money are already
   removed) is compared with the position it held before its first trade in the period. Up 5% or more, or a new position =
   adding; down 5% or more, or sold out = trimming. Smaller changes do not count.
 * **Recent trades count more:** a vote counts 0.5 ^ (days ago / half the period), where days ago is when the ETF last traded
   in that direction. On the latest day it counts 1; on the 5-day view a trade 4 days ago counts 0.33; on the 15 and 30-day
   views the oldest count about 0.25.
-* **Score = 100 x (adders - trimmers, weighted) / all voting ETFs.** This is the share of managers who own it times the net
+* **Score = 100 x (adders - trimmers, weighted) / all voting ETFs.** This is the share of ETFs that own it times the net
   share of those owners adding, so widely held stocks that keep being bought rank first. Holders, Adding and Trimming are
   shown beside it. Ties go to more holders.
 * **The Value Score is shown beside it and plays no part in it.**
@@ -302,6 +302,8 @@ python3 -m unittest discover -s tests     # tests only
 
 ## 14. Version history
 
+* **CA-1.1, every ETF votes in Consensus (Dec 22, 2026).** At the owner's request quant and factor ETFs vote too, so the
+  score is measured across all 95 tracked ETFs instead of the 44 discretionary ones. Stock Rankings now shows only Consensus.
 * **CA-1.0, Consensus Accumulation added beside the score (Dec 22, 2026).** At the owner's request a second, separate
   ranking of what most discretionary managers hold and keep adding to, recent trades counting more, tested side by side
   as the Consensus 10 (section 7d). The main score and strategy C are unchanged.
