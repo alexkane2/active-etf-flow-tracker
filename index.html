@@ -318,14 +318,14 @@ async function vMgr(){
   const cell=(v,why)=>v==null?`<span class="dim" title="${why}">–</span>`:`<span class="${cls(v)}">${pct(v,1,1)}</span>`;
   const cols=[{k:"t",l:"ETF",c:"k"},{k:"name",l:"Name",c:"l name"},{k:"co",l:"Company",c:"l"},
     {k:"obs",l:"Trades tracked",c:"n",t:"Meaningful buying and selling decisions by this ETF since tracking began"},
-    {k:"x1",l:"vs benchmark, 1Y",c:"n",t:"The ETF's 1-year price return minus its benchmark's",v:r=>r.perf?.x1,f:r=>cell(r.perf?.x1,"Less than a year old")},
+    {k:"x1",l:"vs S&P 500, 1Y",c:"n",t:"The ETF's 1-year price return minus the S&P 500's (SPY)",v:r=>r.perf?.x1,f:r=>cell(r.perf?.x1,"Less than a year old")},
     {k:"ytd",l:"YTD performance",c:"n",t:"Return since the end of last year, dividends included",f:r=>cell(r.ytd,"Started this year")},
     {k:"aum",l:"Stocks held",c:"n",t:"Value of the ETF's holdings in its latest file. Size does not give an ETF a bigger vote.",f:r=>usd(r.aum)}];
   table(wrap,cols,m.rows,"t_etf",{sort:"ytd",expand:etfRecord});
 }
 function etfRecord(r){
   const H=["5","20","30","60","90"],p=r.perf;
-  let h=p?mini([["Benchmark","l"],["Since","l"],["1Y",""],["vs bench",""],["3Y/yr",""],["vs bench",""],["5Y/yr",""],["vs bench",""],["Sharpe",""],["Worst drop",""]],[`<tr><td class="l dim">${p.bench}</td><td class="l dim">${dt(p.since)} ${(p.since||"").slice(0,4)}</td><td class="n">${pct(p.r1)}</td><td class="n ${cls(p.x1)}">${pct(p.x1,1,1)}</td><td class="n">${pct(p.r3)}</td><td class="n ${cls(p.x3)}">${pct(p.x3,1,1)}</td><td class="n">${pct(p.r5)}</td><td class="n ${cls(p.x5)}">${pct(p.x5,1,1)}</td><td class="n">${p.sharpe??"–"}</td><td class="n neg">${pct(p.maxdd,0)}</td></tr>`]):`<p class="msg dim">No price history yet.</p>`;
+  let h=p?mini([["Since","l"],["1Y",""],["vs S&P 500",""],["3Y/yr",""],["vs S&P 500",""],["5Y/yr",""],["vs S&P 500",""],["Sharpe",""],["Worst drop",""]],[`<tr><td class="l dim">${dt(p.since)} ${(p.since||"").slice(0,4)}</td><td class="n">${pct(p.r1)}</td><td class="n ${cls(p.x1)}">${pct(p.x1,1,1)}</td><td class="n">${pct(p.r3)}</td><td class="n ${cls(p.x3)}">${pct(p.x3,1,1)}</td><td class="n">${pct(p.r5)}</td><td class="n ${cls(p.x5)}">${pct(p.x5,1,1)}</td><td class="n">${p.sharpe??"–"}</td><td class="n neg">${pct(p.maxdd,0)}</td></tr>`]):`<p class="msg dim">No price history yet.</p>`;
   h+=mini([["After it trades","l"],...H.map(x=>[x+"D",""])],["buy","sell"].map(sd=>`<tr><td class="l">${sd=="buy"?"Buys: avg vs SPY (count)":"Sells: avg vs SPY (count)"}</td>${H.map(x=>{const v=(r[sd]||{})[x];return`<td class="n">${v?`<span class="${cls(v.mean)}">${pct(v.mean,1,1)}</span> <span class="dim">(${v.n})</span>`:"–"}</td>`}).join("")}</tr>`));
   if(r.recent.length)h+=mini([["Recent decisions","l"],["Date","l"],["Size",""],["5D vs SPY",""],["20D",""]],r.recent.slice(0,15).map(o=>`<tr><td class="l ${o.side>0?"pos":"neg"}">${o.side>0?"Bought":"Sold"} ${esc(o.k)}</td><td class="l dim">${dt(o.d)}</td><td class="n">${pct(o.pct,2)}</td>${["5","20"].map(x=>`<td class="n ${cls(o.ex[x])}">${o.ex[x]==null?'<span class="dim">pending</span>':pct(o.ex[x],1,1)}</td>`).join("")}</tr>`));
   return h;

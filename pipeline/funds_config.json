@@ -687,7 +687,6 @@
    "issuer": "Alger",
    "name": "Alger Concentrated Equity ETF",
    "file": "Daily_Holdings_Alger_Concentrated_Equity_ETF.csv",
-   "bench": "IWF",
    "conv": "close"
   },
   {
@@ -751,7 +750,6 @@
    "id": "DFAT",
    "issuer": "Dimensional",
    "name": "Dimensional US Targeted Value ETF",
-   "bench": "IWN",
    "conv": "close"
   },
   {
@@ -770,14 +768,12 @@
    "id": "DUSG",
    "issuer": "Dimensional",
    "name": "Dimensional US Small Cap Growth ETF",
-   "bench": "IWO",
    "conv": "close"
   },
   {
    "id": "DFMC",
    "issuer": "Dimensional",
    "name": "Dimensional US Micro Cap ETF",
-   "bench": "IWM",
    "conv": "close"
   },
   {

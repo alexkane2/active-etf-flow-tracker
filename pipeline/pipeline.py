@@ -597,7 +597,7 @@ def clean_name(nm):
 
 
 def fundperf(D, force=False):
-    """Weekly: each fund's daily closes (up to 10 years) against a style benchmark -> state/fundperf.json.
+    """Weekly: each fund's daily closes (up to 10 years) against the S&P 500 (SPY) -> state/fundperf.json.
     Between refreshes only funds with no saved history (newly added ones) are looked up."""
     sys.path.insert(0, HERE)
     from ics import quality
@@ -621,7 +621,7 @@ def fundperf(D, force=False):
         return cache[s]
     for f in todo:
         nm = (names.get(f["id"]) or {}).get("name") or f.get("name") or f["id"]
-        b = f.get("bench") or quality.fund_benchmark(nm)
+        b = quality.fund_benchmark(nm)                   # always SPY
         try:
             st = quality.perf_stats(hist(f["id"]), hist(b))
             if st:

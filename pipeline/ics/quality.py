@@ -149,18 +149,7 @@ def team_quality(U, stats, fundperf):
 
 # ---- historical fund performance (refreshed weekly; price returns from daily closes) -----------------------------
 def fund_benchmark(name):
-    n = name.lower()
-    rules = [("china", "MCHI"), ("emerging", "EEM"), ("developing", "EEM"), ("new geography", "EEM"),
-             ("international", "EFA"), ("world ex", "EFA"), ("global", "ACWI"), ("all country", "ACWI"),
-             ("small cap value", "IWN"), ("small-cap value", "IWN"), ("small cap", "IWM"), ("small-cap", "IWM"),
-             ("small & mid", "IWR"), ("small and mid", "IWR"), ("small-mid", "IWR"), ("smid", "IWR"), ("mid cap", "IWR"),
-             ("realty", "VNQ"), ("real estate", "VNQ"), ("health", "XLV"), ("genomic", "XLV"), ("financ", "XLF"),
-             ("fintech", "XLF"), ("defense", "ITA"), ("space", "ITA"), ("infrastructure", "XLI"), ("nasdaq", "QQQ"),
-             ("technology", "XLK"), ("tech", "XLK"), ("a.i.", "XLK"), ("robotics", "XLK"), ("innovation", "QQQ"),
-             ("next generation", "QQQ"), ("autonomous", "QQQ"), ("blockchain", "QQQ"), ("value", "IWD"), ("growth", "IWF")]
-    for kw, b in rules:
-        if kw in n:
-            return b
+    """Every ETF is measured against the S&P 500 (SPY), whatever its style (owner's choice, Dec 22, 2026)."""
     return "SPY"
 
 

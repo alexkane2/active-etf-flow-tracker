@@ -214,8 +214,8 @@ Until Dec 17, 2026 this page showed investor flows into the 11 Select Sector SPD
 
 `Q = 0.30 × H + 0.20 × C + 0.50 × P`, each between −1 and +1.
 
-* **H, history:** annualized excess return of the ETF over a style benchmark (SPY, IWF, IWD,
-  IWM, EFA, EEM, ACWI or a sector ETF) over up to 10 years, `tanh(excess ÷ 3%)`, shrunk by years ÷ (years + 2).
+* **H, history:** annualized excess return of the ETF over the S&P 500 (SPY, the only benchmark for every ETF since
+  Dec 22, 2026) over up to 10 years, `tanh(excess ÷ 3%)`, shrunk by years ÷ (years + 2).
 * **C, consistency:** share of rolling 63-day periods that beat the benchmark, scaled to −1..+1 and shrunk the same way.
 * **P, predictive success:** each meaningful buy (at least 0.02% of the ETF's assets, repeat buys within 20 trading
   days merged into one episode) is measured from the next trading day's close over 5, 20, 30, 60 and 90 days
@@ -302,6 +302,8 @@ python3 -m unittest discover -s tests     # tests only
 
 ## 14. Version history
 
+* **One benchmark (Dec 22, 2026).** At the owner's request every ETF is compared with the S&P 500 (SPY); the style
+  benchmarks (IWF, IWD, IWM, EFA and others) were removed.
 * **CA-1.1, every ETF votes in Consensus (Dec 22, 2026).** At the owner's request quant and factor ETFs vote too, so the
   score is measured across all 95 tracked ETFs instead of the 44 discretionary ones. Stock Rankings now shows only Consensus.
 * **CA-1.0, Consensus Accumulation added beside the score (Dec 22, 2026).** At the owner's request a second, separate
