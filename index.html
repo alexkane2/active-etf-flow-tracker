@@ -4,16 +4,16 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>The Active Fund Manager's Tool</title>
-<meta name="claude:search" content="Death metal styled stock tool that shows which stocks 95 active ETFs are buying and selling the most over a chosen period. Tables of stocks, ETFs, sectors and a tracked top 10, with a value score for each stock. Black, bone and blood red with a longhorn skull. Formerly Active ETF Flow Tracker.">
+<meta name="claude:search" content="Death metal styled stock tool that shows which stocks 95 active ETFs are buying and selling the most over a chosen period. Tables of stocks, ETFs, sectors and a tracked top 10, with a value score for each stock. Pure black and white with a longhorn skull. Formerly Active ETF Flow Tracker.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@400;500;600;700&family=Grenze+Gotisch:wght@500;700;800&family=Metal+Mania&display=swap" rel="stylesheet">
 <style>
 /* One-screen tool in a death metal skin: a band-logo header, then a short control strip and one table that owns its own scrolling.
-   Bone on black. Blood is for the chrome only; gains and losses keep their own green and red so the numbers stay readable. */
+   Pure black and white. Buying is bright and solid, selling is gray and striped; signs and headings say the same in words. */
 :root{
   color-scheme:dark;
-  --ink:#0b0807; --panel:#17100e; --line:#3b2722; --text:#ece2cd; --muted:#a99884;
-  --blood:#8e0b10; --gore:#c4161c; --amber:#d39a3f; --buy:#86c552; --sell:#ff6350; --chip:#2a1b17;
+  --ink:#060606; --panel:#111; --line:#333; --text:#ededed; --muted:#a0a0a0;
+  --rule:#fff; --edge:#fff; --amber:#fff; --buy:#fff; --sell:#9c9c9c; --hatch:repeating-linear-gradient(135deg,#8c8c8c 0 2px,#1d1d1d 2px 5px); --chip:#222;
   --logo:"Metal Mania","New Rocker",Impact,fantasy;
   --display:"Grenze Gotisch","Old English Text MT","UnifrakturCook",serif;
   --body:"Barlow Semi Condensed","Arial Narrow",system-ui,sans-serif;
@@ -27,8 +27,8 @@ body{background:var(--ink);color:var(--text);font:15px/1.4 var(--body);display:f
 button,select{font:inherit;color:inherit;cursor:pointer}
 :focus-visible{outline:2px solid var(--text);outline-offset:1px}
 /* header */
-header{position:relative;flex:none;padding:8px 16px 15px;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='72' height='16'%3E%3Cg fill='none' stroke-linecap='round'%3E%3Cpath d='M0 8q18-5 36 0t36 0' stroke='%23786a5c' stroke-width='2'/%3E%3Cpath d='M0 8q18 5 36 0t36 0' stroke='%234a3d34' stroke-width='1.6'/%3E%3Cpath d='M30 1l9 14M41 1l-10 14M27 6l18 4' stroke='%23b3a390' stroke-width='1.7'/%3E%3C/g%3E%3C/svg%3E") 0 100%/72px 16px repeat-x,radial-gradient(60% 130% at 50% 0,#5c0a0cd9,#2a0807b3 45%,#0b080700 100%),url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='320' height='320'%3E%3Cfilter id='n' x='0' y='0' width='1' height='1'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.035 .09' numOctaves='4' seed='13' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .34 0 0 0 0 .07 0 0 0 0 .05 0 0 0 1.5 -.78'/%3E%3C/filter%3E%3Crect width='320' height='320' filter='url(%23n)'/%3E%3C/svg%3E"),var(--ink)}
-h1{margin:0 auto;max-width:1240px;display:grid;grid-template-columns:minmax(0,1fr) 96px minmax(0,1fr);align-items:end;position:relative;height:108px;font:400 clamp(30px,4.5vw,60px)/.9 var(--logo);text-transform:uppercase;color:var(--text);text-shadow:0 1px 0 #8d7f69,0 2px 0 #5b4d3e,0 4px 0 #1a0504,0 0 22px #c4161c80}
+header{position:relative;flex:none;padding:8px 16px 15px;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='72' height='16'%3E%3Cg fill='none' stroke-linecap='round'%3E%3Cpath d='M0 8q18-5 36 0t36 0' stroke='%236c6c6c' stroke-width='2'/%3E%3Cpath d='M0 8q18 5 36 0t36 0' stroke='%233f3f3f' stroke-width='1.6'/%3E%3Cpath d='M30 1l9 14M41 1l-10 14M27 6l18 4' stroke='%23a5a5a5' stroke-width='1.7'/%3E%3C/g%3E%3C/svg%3E") 0 100%/72px 16px repeat-x,radial-gradient(60% 130% at 50% 0,#6b6b6bd0,#262626b0 45%,#06060600 100%),url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='320' height='320'%3E%3Cfilter id='n' x='0' y='0' width='1' height='1'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.035 .09' numOctaves='4' seed='13' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .3 0 0 0 0 .3 0 0 0 0 .3 0 0 0 1.5 -.78'/%3E%3C/filter%3E%3Crect width='320' height='320' filter='url(%23n)'/%3E%3C/svg%3E"),var(--ink)}
+h1{margin:0 auto;max-width:1240px;display:grid;grid-template-columns:minmax(0,1fr) 96px minmax(0,1fr);align-items:end;position:relative;height:108px;font:400 clamp(30px,4.5vw,60px)/.9 var(--logo);text-transform:uppercase;color:var(--text);text-shadow:0 1px 0 #808080,0 2px 0 #4f4f4f,0 4px 0 #090909,0 0 22px #3b3b3b80}
 h1 span{white-space:nowrap;position:relative;z-index:1;padding-bottom:7px}
 h1 .a{text-align:right;grid-column:1} h1 .b{text-align:left;grid-column:3}
 h1 svg{position:absolute;left:50%;top:0;height:108px;width:min(760px,96vw);transform:translateX(-50%);overflow:visible}
@@ -36,47 +36,47 @@ h1 svg{position:absolute;left:50%;top:0;height:108px;width:min(760px,96vw);trans
 nav{display:flex;gap:4px;overflow-x:auto;scrollbar-width:none;max-width:100%;width:max-content;margin:0 auto}
 nav button{background:none;border:0;padding:5px 18px 7px;font:700 20px/1.1 var(--display);color:var(--muted);white-space:nowrap}
 nav button:hover{color:var(--text)}
-nav button[aria-current="page"]{color:#fff4dd;background:linear-gradient(#b01319,#6d070b);clip-path:var(--slab)}
+nav button[aria-current="page"]{color:#000;background:#fff;clip-path:var(--slab)}
 nav button i{font:400 17px/1 var(--logo);opacity:.7;margin-right:8px}
 /* controls */
 main{flex:1;min-height:0;display:flex;flex-direction:column}
 .strip{flex:none;padding:10px 16px;display:flex;flex-direction:column;gap:8px;border-bottom:1px solid var(--line);max-height:46vh;overflow:auto}
 .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
-.seg{display:inline-flex;border:1px solid var(--line);background:#120c0a}
+.seg{display:inline-flex;border:1px solid var(--line);background:#0d0d0d}
 .seg button{background:none;border:0;border-right:1px solid var(--line);padding:7px 13px;font:600 14px var(--body);color:var(--muted)}
 .seg button:last-child{border-right:0}
 .seg button:hover{color:var(--text)}
-.seg button[aria-pressed="true"]{background:linear-gradient(#b01319,#6d070b);color:#fff4dd}
+.seg button[aria-pressed="true"]{background:#fff;color:#000}
 .chip{background:var(--chip);border:1px solid var(--line);padding:6px 13px;font:700 16px var(--display);color:var(--text)}
-.chip:hover{border-color:var(--gore)}
-input[type=search],select{background:#120c0a;border:1px solid #57392f;border-radius:0;color:var(--text);padding:7px 10px;font:15px var(--body)}
+.chip:hover{border-color:var(--edge)}
+input[type=search],select{background:#0d0d0d;border:1px solid #3f3f3f;border-radius:0;color:var(--text);padding:7px 10px;font:15px var(--body)}
 input[type=search]{width:180px} input[type=search]::placeholder{color:var(--muted)}
 .msg{font-size:14px;max-width:96ch;margin:0} .msg b{font-weight:700}
 .dim,.msg.dim{color:var(--muted)}
 .shead{font:700 21px/1.15 var(--display)}
 /* tables */
-.wrap{flex:1;min-height:0;overflow:auto;scrollbar-color:var(--blood) var(--ink)}
-.wrap::-webkit-scrollbar{width:12px;height:12px}.wrap::-webkit-scrollbar-thumb{background:var(--blood)}.wrap::-webkit-scrollbar-corner{background:var(--ink)}
+.wrap{flex:1;min-height:0;overflow:auto;scrollbar-color:#666 var(--ink)}
+.wrap::-webkit-scrollbar{width:12px;height:12px}.wrap::-webkit-scrollbar-thumb{background:#666}.wrap::-webkit-scrollbar-corner{background:var(--ink)}
 table{border-collapse:separate;border-spacing:0;width:max-content;min-width:100%;font-size:15px}
-th,td{padding:7px 11px;text-align:right;white-space:nowrap;border-bottom:1px solid #2b1c18}
-th{position:sticky;top:0;background:#1d1210;font:400 17px/1.15 var(--logo);letter-spacing:.03em;color:#d8c8ae;z-index:2;cursor:pointer;user-select:none;border-bottom:2px solid var(--blood)}
+th,td{padding:7px 11px;text-align:right;white-space:nowrap;border-bottom:1px solid #1f1f1f}
+th{position:sticky;top:0;background:#141414;font:400 17px/1.15 var(--logo);letter-spacing:.03em;color:#cacaca;z-index:2;cursor:pointer;user-select:none;border-bottom:2px solid var(--rule)}
 th.ns{cursor:default}
-th[aria-sort]{color:#fff4dd} th[aria-sort="descending"]::after{content:" ▾";color:var(--gore)} th[aria-sort="ascending"]::after{content:" ▴";color:var(--gore)}
+th[aria-sort]{color:#f5f5f5} th[aria-sort="descending"]::after{content:" ▾";color:var(--edge)} th[aria-sort="ascending"]::after{content:" ▴";color:var(--edge)}
 td.n{font-variant-numeric:tabular-nums lining-nums;font-weight:500}
 td.l,th.l{text-align:left}
 td.name{max-width:230px;overflow:hidden;text-overflow:ellipsis;color:var(--muted)}
 th.k,td.k{position:sticky;left:0;background:var(--ink);z-index:1;text-align:left;border-right:1px solid var(--line)}
 td.k{font-weight:700;font-size:16px;letter-spacing:.02em}
-th.k{background:#1d1210;z-index:3}
-tbody tr.r{cursor:pointer} tbody tr.r:hover td{background:#250d0b}
-tbody tr.open td{background:#2f0d0b}
-.rk{font:400 19px/1 var(--logo);color:#8b7a67} .rk.t{font-size:22px;color:#e2343a}
-.pos{color:var(--buy)} .neg{color:var(--sell)}
+th.k{background:#141414;z-index:3}
+tbody tr.r{cursor:pointer} tbody tr.r:hover td{background:#121212}
+tbody tr.open td{background:#141414}
+.rk{font:400 19px/1 var(--logo);color:#7c7c7c} .rk.t{font-size:22px;color:#fff}
+.pos{color:var(--buy);font-weight:700} .neg{color:var(--sell)}
 .mv{margin-left:6px;font:400 13px/1 var(--logo);letter-spacing:.04em;vertical-align:1px}
 .bar{display:inline-block;height:9px;vertical-align:middle;clip-path:var(--blade)}
 .mgr>table>thead>tr>th:last-child,.mgr>table>tbody>tr:not(.d)>td:last-child{padding-right:56px}
 /* opened rows */
-tr.d td{background:linear-gradient(90deg,#2a0c0a,var(--panel) 460px);text-align:left;white-space:normal;padding:12px 12px 16px;border-bottom:2px solid var(--blood)}
+tr.d td{background:linear-gradient(90deg,#121212,var(--panel) 460px);text-align:left;white-space:normal;padding:12px 12px 16px;border-bottom:2px solid var(--rule)}
 .dbox{position:sticky;left:12px;max-width:calc(100vw - 48px);display:flex;flex-direction:column;gap:10px}
 .mini{border-collapse:collapse;width:auto;min-width:0;font-size:13px}
 .mini th{position:static;background:none;cursor:default;font-size:14px;padding:3px 12px 3px 0;border-bottom:1px solid var(--line)}
@@ -89,17 +89,17 @@ svg text{font:13px var(--body);fill:var(--muted)}
 .empty{padding:24px 16px;color:var(--muted);max-width:80ch}
 .schart{display:flex;flex-direction:column;gap:8px;min-width:0}
 .slegend{display:flex;flex-wrap:wrap;gap:6px}
-.schip{display:inline-flex;align-items:center;gap:6px;background:var(--chip);border:1px solid var(--line);padding:4px 11px;font:500 13px var(--body);color:#c9baa4}
+.schip{display:inline-flex;align-items:center;gap:6px;background:var(--chip);border:1px solid var(--line);padding:4px 11px;font:500 13px var(--body);color:#bcbcbc}
 .schip b{font-weight:700;color:var(--text)}
-.schip[aria-pressed="true"]{border-color:var(--gore);color:var(--text);background:#430c0c}
+.schip[aria-pressed="true"]{border-color:var(--edge);color:var(--text);background:#181818}
 .sgraph{display:block;width:100%;height:auto;touch-action:pan-y}
-.stip{position:absolute;pointer-events:none;background:#150d0b;border:1px solid var(--gore);padding:8px 10px;font-size:13px;min-width:230px;box-shadow:0 8px 24px #000c;z-index:5}
+.stip{position:absolute;pointer-events:none;background:#0f0f0f;border:1px solid var(--edge);padding:8px 10px;font-size:13px;min-width:230px;box-shadow:0 8px 24px #000000cc;z-index:5}
 .stip b{display:block;margin-bottom:4px;font:700 17px var(--display)}
-.stip div{display:grid;grid-template-columns:16px 1fr auto;gap:6px;align-items:center;line-height:1.5}
+.stip div{display:grid;grid-template-columns:34px 1fr auto;gap:8px;align-items:center;line-height:1.5}
 .stip .n{color:var(--text);font-variant-numeric:tabular-nums}
 .ex{display:flex;flex-direction:column;gap:6px;max-width:920px}
 .ex h4{margin:0;font:700 21px/1.15 var(--display);color:var(--text)}
-.ex h4 b{font:400 30px/1 var(--logo);color:#e2343a;margin-right:3px}
+.ex h4 b{font:400 30px/1 var(--logo);color:#fff;margin-right:3px}
 .plain{margin:0;font-size:16px;line-height:1.5;color:var(--text);max-width:76ch}
 .vb{display:grid;grid-template-columns:minmax(120px,160px) minmax(80px,180px) minmax(130px,auto) 1fr;gap:5px 12px;align-items:center;font-size:14px}
 .vb .t{position:relative;height:10px;background:var(--chip);clip-path:var(--blade)}
@@ -129,22 +129,22 @@ sup.dim{font-size:10px;margin-left:1px}
   <h1><span class="a">The Active Fund</span> <span class="b">Manager's Tool</span>
       <svg viewBox="-380 -14 760 136" preserveAspectRatio="xMidYMid meet" aria-hidden="true">
         <defs>
-          <linearGradient id="bone" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f4ead2"/><stop offset=".55" stop-color="#c9b692"/><stop offset="1" stop-color="#6f5a43"/></linearGradient>
-          <linearGradient id="horn" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#7d6850"/><stop offset=".5" stop-color="#4a3a2f"/><stop offset="1" stop-color="#0f0a08"/></linearGradient>
+          <linearGradient id="bone" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#eaeaea"/><stop offset=".55" stop-color="#b7b7b7"/><stop offset="1" stop-color="#5d5d5d"/></linearGradient>
+          <linearGradient id="horn" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#6b6b6b"/><stop offset=".5" stop-color="#3d3d3d"/><stop offset="1" stop-color="#0b0b0b"/></linearGradient>
           <g id="half">
-            <path fill="url(#horn)" stroke="#120a08" stroke-width="2" d="M20 20C66 36 132 40 196 24 254 9 300 0 350-12 316 26 262 47 204 55 136 64 70 60 22 46Z"/>
-            <path fill="none" stroke="#c9b692" stroke-opacity=".55" stroke-width="2.4" stroke-linecap="round" d="M34 27C82 39 138 41 197 28 246 17 288 8 326-1"/>
-            <path fill="none" stroke="#120a08" stroke-opacity=".7" stroke-width="2" d="M52 31q-5 13 0 25M70 35q-5 13 0 25M90 37q-5 13 0 25M112 38q-4 12 0 23"/>
+            <path fill="url(#horn)" stroke="#0c0c0c" stroke-width="2" d="M20 20C66 36 132 40 196 24 254 9 300 0 350-12 316 26 262 47 204 55 136 64 70 60 22 46Z"/>
+            <path fill="none" stroke="#b7b7b7" stroke-opacity=".55" stroke-width="2.4" stroke-linecap="round" d="M34 27C82 39 138 41 197 28 246 17 288 8 326-1"/>
+            <path fill="none" stroke="#0c0c0c" stroke-opacity=".7" stroke-width="2" d="M52 31q-5 13 0 25M70 35q-5 13 0 25M90 37q-5 13 0 25M112 38q-4 12 0 23"/>
             <path fill="url(#bone)" d="M0 6C15 2 30 8 35 20 44 25 47 36 41 45 36 53 31 56 30 64 28 78 26 90 24 100 21 113 10 121 0 121Z"/>
-            <path fill="#0b0605" d="M9 41C18 31 35 34 37 44 33 56 18 60 11 53Z"/>
-            <path fill="#e2343a" d="M20 47l9-4-3 8-6 1z"/>
-            <path fill="#0b0605" d="M3 88C10 84 15 95 12 108 7 112 3 103 3 88Z"/>
-            <path fill="none" stroke="#5a4531" stroke-width="1.8" stroke-linecap="round" d="M7 8l4 10-5 7 6 9M31 62l-9 8 2 9-7 6"/>
+            <path fill="#070707" d="M9 41C18 31 35 34 37 44 33 56 18 60 11 53Z"/>
+            <path fill="#fff" d="M20 47l9-4-3 8-6 1z"/>
+            <path fill="#070707" d="M3 88C10 84 15 95 12 108 7 112 3 103 3 88Z"/>
+            <path fill="none" stroke="#484848" stroke-width="1.8" stroke-linecap="round" d="M7 8l4 10-5 7 6 9M31 62l-9 8 2 9-7 6"/>
           </g>
         </defs>
         <use href="#half"/><use href="#half" transform="scale(-1 1)"/>
-        <path fill="#1a0d08" opacity=".3" d="M0 6C15 2 30 8 35 20 44 25 47 36 41 45 36 53 31 56 30 64 28 78 26 90 24 100 21 113 10 121 0 121Z"/>
-        <path fill="none" stroke="#5a4531" stroke-width="1.6" d="M0 62V86"/>
+        <path fill="#0f0f0f" opacity=".3" d="M0 6C15 2 30 8 35 20 44 25 47 36 41 45 36 53 31 56 30 64 28 78 26 90 24 100 21 113 10 121 0 121Z"/>
+        <path fill="none" stroke="#484848" stroke-width="1.6" d="M0 62V86"/>
       </svg></h1>
   <div class="asof"><span id="asof">Loading…</span></div>
   <nav id="nav" aria-label="Views"></nav>
@@ -308,7 +308,7 @@ function valDetail(r){
   const name=plainName(r),good=[],bad=[];
   const bar=c=>{const P=VPLAIN[c],v=(r.vc[c]||{}).s,L=lvl(v);
     if(L===0)good.push(P.g(r));if(L===2)bad.push(P.b(r));
-    const col=L===0?"var(--buy)":L===2?"var(--sell)":"var(--amber)";
+    const col=L===0?"var(--buy)":L===2?"var(--hatch)":"#8a8a8a";
     const W=r.vkind=="fin"&&P.wf||P.w;return`<span>${r.vkind=="fin"&&P.lf||P.l}</span><span class="t">${v==null?"":`<b style="width:${Math.max(3,v)}%;background:${col}"></b>`}</span><span class="w ${L===0?"pos":L===2?"neg":L===1?"":"dim"}">${v==null?"No data":W[L]}</span><span class="km">${v==null?"":esc(keyMetric(r,c,L))}</span>`};
   const bars=Object.entries(C.groups).map(([g,G])=>{const v=(r.vg||{})[g];
     return`<span class="vh">${esc(G.label)} <b>${v==null?"–":v.toFixed(0)}</b> <small>${Math.round(G.weight*100)}% of the score</small></span>`+Object.keys(C.categories).filter(c=>C.categories[c].group==g).map(bar).join("")}).join("");
@@ -330,7 +330,7 @@ function valDetail(r){
 function etfDetail(r,T,E,lab){
   const name=esc(plainName(r)),buy=T.filter(t=>t[1]>0),sell=T.filter(t=>t[1]<0).reverse(),net=T.reduce((a,t)=>a+t[2],0),mx=Math.max(1,...T.map(t=>Math.abs(t[2])));
   const word=t=>t[3]>0?"New holding":t[3]<0?"Sold all":t[1]>0?"Bought more":"Sold some";
-  const line=t=>`<span title="${esc(E[t[0]][0])}"><b>${esc(t[0])}</b><small>${esc(E[t[0]][1])}</small></span><span class="${t[1]>0?"pos":"neg"}" style="font-size:14px">${word(t)}</span><span class="t" style="width:${Math.max(4,Math.round(100*Math.abs(t[2])/mx))}%;background:${t[1]>0?"var(--buy)":"var(--sell)"}"></span><span class="a ${cls(t[2])}">${usd(t[2],1)}</span>`;
+  const line=t=>`<span title="${esc(E[t[0]][0])}"><b>${esc(t[0])}</b><small>${esc(E[t[0]][1])}</small></span><span class="${t[1]>0?"pos":"neg"}" style="font-size:14px">${word(t)}</span><span class="t" style="width:${Math.max(4,Math.round(100*Math.abs(t[2])/mx))}%;background:${t[1]>0?"var(--buy)":"var(--hatch)"}"></span><span class="a ${cls(t[2])}">${usd(t[2],1)}</span>`;
   const L=[...buy,...sell];
   return`<div class="ex"><h4>Who bought and sold</h4><p class="plain"><b>${buy.length||"No"} ETF${buy.length==1?"":"s"} bought</b> ${name} ${lab} and <b>${sell.length||"none"} sold</b>. Together they ${net>=0?"bought":"sold"} ${usd(Math.abs(net))} more than they ${net>=0?"sold":"bought"}.</p><div class="tl">${L.slice(0,10).map(line).join("")}</div>${L.length>10?`<details class="vdet"><summary>Show all ${L.length} ETFs</summary><div class="tl">${L.slice(10).map(line).join("")}</div></details>`:""}</div>`;
 }
@@ -356,10 +356,10 @@ function etfRecord(r){
 }
 
 /* ---------- 3. Sector Rotation ---------- */
-/* sector chart: fixed color per sector (8 validated hues; the last three reuse hues 1-3 with a dashed line) */
+/* sector chart in black and white: each sector keeps its own mix of brightness and dash, and is named at the end of its line */
 const SEC_ORDER=["Information Technology","Health Care","Financials","Industrials","Communication Services","Consumer Discretionary","Energy","Consumer Staples","Materials","Utilities","Real Estate"];
-const SEC_HUES=["#338ced","#e76624","#00a888","#d28e05","#e24d8b","#0aac23","#9887ef","#eb6263"];
-const secStyle=s=>{const i=Math.max(0,SEC_ORDER.indexOf(s));return{c:SEC_HUES[i%8],dash:i>=8}};
+const SEC_LINES=[["#fff",""],["#fff","9 4"],["#a8a8a8",""],["#a8a8a8","2 3"],["#fff","2 3"],["#a8a8a8","9 4"],["#fff","10 3 2 3"],["#767676",""],["#a8a8a8","10 3 2 3"],["#767676","9 4"],["#767676","2 3"]];
+const secStyle=s=>{const l=SEC_LINES[Math.max(0,SEC_ORDER.indexOf(s))];return{c:l[0],dash:l[1]}};
 const SEC_SHORT={"Information Technology":"Tech","Communication Services":"Comm. Services","Consumer Discretionary":"Cons. Discretionary","Consumer Staples":"Cons. Staples"};
 const secName=s=>SEC_SHORT[s]||s;
 const pp=v=>v==null||isNaN(v)?"–":(v>0?"+":"")+(v*100).toFixed(Math.abs(v)>=.01?1:2)+"%";
@@ -390,8 +390,8 @@ async function vSector(){
   const mg={};(s.windows[tf]||[]).forEach(x=>mg[x.sector]=x);
   const rows=secs.map(x=>{const n=cash[x].length-1,w=mg[x]||{};return{sector:x,net:cash[x][n],p:pct[x][n],tb:w.tb||0,ts:w.ts||0,top:w.top||[],bot:w.bot||[]}});
   const mx=Math.max(1,...rows.map(x=>Math.abs(x.net)));
-  table(wrap,[{k:"sector",l:"Sector",c:"k",f:x=>{const y=secStyle(x.sector);return`<svg width="16" height="8" aria-hidden="true" style="margin-right:6px"><line x1="1" y1="4" x2="15" y2="4" stroke="${y.c}" stroke-width="2.5"${y.dash?' stroke-dasharray="4 3"':""}/></svg>${esc(x.sector)}`}},
-    {k:"net",l:"Net bought, "+lab,c:"n",f:x=>`<span class="${cls(x.net)}">${usd(x.net,1)}</span> <span class="bar" style="width:${Math.round(70*Math.abs(x.net)/mx)}px;background:${x.net>=0?"var(--buy)":"var(--sell)"}"></span>`},
+  table(wrap,[{k:"sector",l:"Sector",c:"k",f:x=>{const y=secStyle(x.sector);return`<svg width="34" height="8" aria-hidden="true" style="margin-right:8px"><line x1="1" y1="4" x2="33" y2="4" stroke="${y.c}" stroke-width="2.5"${y.dash?` stroke-dasharray="${y.dash}"`:""}/></svg>${esc(x.sector)}`}},
+    {k:"net",l:"Net bought, "+lab,c:"n",f:x=>`<span class="${cls(x.net)}">${usd(x.net,1)}</span> <span class="bar" style="width:${Math.round(70*Math.abs(x.net)/mx)}px;background:${x.net>=0?"var(--buy)":"var(--hatch)"}"></span>`},
     {k:"p",l:"% of holdings",c:"n",t:"Net buying as a share of what the tracked ETFs hold in this sector",f:x=>`<span class="${cls(x.p)}">${pp(x.p)}</span>`},
     {k:"tb",l:"ETFs buying / selling",c:"n",t:"ETFs that bought at least one stock in the sector / ETFs that sold at least one. An ETF can be in both.",f:x=>bs(x.tb,x.ts)},
     {k:"top",l:"Bought most",c:"l",v:false,f:x=>esc(x.top.join(", "))||"–"},
@@ -403,21 +403,26 @@ function sectorChart(box,M,st){
   const on=new Set(st.on.filter(x=>secs.includes(x)));const lit=x=>!on.size||on.has(x);
   const cur=x=>pct[x][N-1];
   const order=[...secs].sort((a,b)=>(cur(b)??-9)-(cur(a)??-9));
-  const legend=`<div class="slegend">${order.map(x=>{const y=secStyle(x);return`<button class="schip" data-s="${esc(x)}" aria-pressed="${on.has(x)}" style="opacity:${lit(x)?1:.45}"><svg width="18" height="8" aria-hidden="true"><line x1="1" y1="4" x2="17" y2="4" stroke="${y.c}" stroke-width="2.5" stroke-linecap="round"${y.dash?' stroke-dasharray="4 3"':""}/></svg>${esc(secName(x))} <b>${pp(cur(x))}</b> <span class="dim">${usd(cash[x][N-1],1)}</span></button>`}).join("")}</div>`;
-  const W=Math.max(300,box.clientWidth||600),H=W<560?220:280,L=52,R=12,T=10,B=24;
+  const legend=`<div class="slegend">${order.map(x=>{const y=secStyle(x);return`<button class="schip" data-s="${esc(x)}" aria-pressed="${on.has(x)}" style="opacity:${lit(x)?1:.45}"><svg width="34" height="8" aria-hidden="true"><line x1="1" y1="4" x2="33" y2="4" stroke="${y.c}" stroke-width="2.5" stroke-linecap="round"${y.dash?` stroke-dasharray="${y.dash}"`:""}/></svg>${esc(secName(x))} <b>${pp(cur(x))}</b> <span class="dim">${usd(cash[x][N-1],1)}</span></button>`}).join("")}</div>`;
+  const W=Math.max(300,box.clientWidth||600),H=W<560?220:280,L=52,R=W<700?12:146,T=10,B=24;
   let lo=0,hi=0;secs.forEach(x=>pct[x].forEach(v=>{if(v!=null){lo=Math.min(lo,v);hi=Math.max(hi,v)}}));
   const pad=(hi-lo)*.08||.001;lo-=pad;hi+=pad;
   const step=niceStep((hi-lo)/6);const ticks=[];for(let v=Math.ceil(lo/step)*step;v<=hi+1e-12;v+=step)ticks.push(+v.toFixed(10));
   const X=i=>L+i*(W-L-R)/Math.max(1,N-1);const Y=v=>T+(hi-v)/(hi-lo)*(H-T-B);
   const nlab=Math.min(N,W<560?4:7);const xl=[...new Set([...Array(nlab).keys()].map(k=>Math.round(k*(N-1)/Math.max(1,nlab-1))))].filter(i=>days[i]);
   const path=x=>pct[x].map((v,i)=>(i?"L":"M")+X(i).toFixed(1)+","+Y(v??0).toFixed(1)).join("");
+  /* sector names at the line ends, nudged apart so they never overlap */
+  const ends=W<700?[]:secs.filter(lit).map(x=>({x,y:Y(pct[x][N-1]??0)})).sort((a,b)=>a.y-b.y);
+  ends.forEach((e,i)=>{e.t=Math.max(e.y,i?ends[i-1].t+15:T+4)});
+  for(let i=ends.length-1,m=H-B;i>=0;i--){ends[i].t=Math.min(ends[i].t,m);m=ends[i].t-15}
   const drawOrder=[...secs.filter(x=>!lit(x)),...secs.filter(lit)];
   const svg=`<svg class="sgraph" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="Net buying by sector">
-    ${ticks.map(v=>`<line x1="${L}" x2="${W-R}" y1="${Y(v)}" y2="${Y(v)}" stroke="${v==0?"#7d6a5b":"#33231e"}" stroke-width="1"${v==0?"":' stroke-dasharray="2 4"'}/><text x="${L-8}" y="${Y(v)+4}" text-anchor="end">${(v>0?"+":"")+(v*100).toFixed(step*100<.1?2:step*100<1?1:0)}%</text>`).join("")}
+    ${ticks.map(v=>`<line x1="${L}" x2="${W-R}" y1="${Y(v)}" y2="${Y(v)}" stroke="${v==0?"#8a8a8a":"#2e2e2e"}" stroke-width="1"${v==0?"":' stroke-dasharray="2 4"'}/><text x="${L-8}" y="${Y(v)+4}" text-anchor="end">${(v>0?"+":"")+(v*100).toFixed(step*100<.1?2:step*100<1?1:0)}%</text>`).join("")}
     ${xl.map((i,n)=>`<text x="${X(i)}" y="${H-6}" text-anchor="${xl.length>1&&n==0?"start":xl.length>1&&n==xl.length-1?"end":"middle"}">${dt(days[i])}</text>`).join("")}
     ${drawOrder.map(x=>{const y=secStyle(x),l=lit(x),v=pct[x][N-1];
-      return`<g data-s="${esc(x)}" opacity="${l?1:.15}"><path d="${path(x)}" fill="none" stroke="${y.c}" stroke-width="${on.has(x)?2.5:2}" stroke-linejoin="round" stroke-linecap="round"${y.dash?' stroke-dasharray="6 4"':""}/>${v!=null?`<circle cx="${X(N-1)}" cy="${Y(v)}" r="4" fill="${y.c}" stroke="var(--ink)" stroke-width="2"/>`:""}</g>`}).join("")}
-    <line id="sc-x" y1="${T}" y2="${H-B}" stroke="#a99884" stroke-width="1" visibility="hidden"/>
+      return`<g data-s="${esc(x)}" opacity="${l?1:.15}"><path d="${path(x)}" fill="none" stroke="${y.c}" stroke-width="${on.has(x)?2.5:2}" stroke-linejoin="round" stroke-linecap="round"${y.dash?` stroke-dasharray="${y.dash}"`:""}/>${v!=null?`<circle cx="${X(N-1)}" cy="${Y(v)}" r="4" fill="${y.c}" stroke="var(--ink)" stroke-width="2"/>`:""}</g>`}).join("")}
+    ${ends.map(e=>`<path d="M${X(N-1)+6} ${e.y.toFixed(1)}L${X(N-1)+16} ${e.t.toFixed(1)}" stroke="#5c5c5c" fill="none"/><text x="${X(N-1)+20}" y="${(e.t+4).toFixed(1)}" style="fill:#d6d6d6">${esc(secName(e.x))}</text>`).join("")}
+    <line id="sc-x" y1="${T}" y2="${H-B}" stroke="#a0a0a0" stroke-width="1" visibility="hidden"/>
     <rect x="${L}" y="${T}" width="${W-L-R}" height="${H-T-B}" fill="transparent" id="sc-hit"/></svg>`;
   box.innerHTML=legend+`<div style="position:relative">${svg}<div class="stip" id="sc-tip" hidden></div></div>
     <p class="dim" style="font-size:13px;margin:4px 0 0">Estimated from the holdings files these ETFs post each night. Money investors add to or pull from the ETFs is removed, so this shows only what the managers chose to trade. Tap a sector to focus it.</p>`;
@@ -429,14 +434,14 @@ function sectorChart(box,M,st){
     const bi=Math.max(0,Math.min(N-1,Math.round((px-L)/((W-L-R)/Math.max(1,N-1)))));
     cx.setAttribute("x1",X(bi));cx.setAttribute("x2",X(bi));cx.setAttribute("visibility","visible");
     const list=secs.filter(lit).map(x=>[x,pct[x][bi],cash[x][bi]]).sort((a,b)=>b[1]-a[1]);
-    tip.innerHTML=`<b>${days[bi]?dtw(days[bi]):"Start"}</b>`+list.map(([x,v,c])=>{const y=secStyle(x);return`<div><svg width="14" height="8" aria-hidden="true"><line x1="1" y1="4" x2="13" y2="4" stroke="${y.c}" stroke-width="2.5"${y.dash?' stroke-dasharray="3 2"':""}/></svg><span>${esc(secName(x))}</span><span class="n">${pp(v)} <span class="dim">${usd(c,1)}</span></span></div>`}).join("");
+    tip.innerHTML=`<b>${days[bi]?dtw(days[bi]):"Start"}</b>`+list.map(([x,v,c])=>{const y=secStyle(x);return`<div><svg width="34" height="8" aria-hidden="true"><line x1="1" y1="4" x2="33" y2="4" stroke="${y.c}" stroke-width="2.5"${y.dash?` stroke-dasharray="${y.dash}"`:""}/></svg><span>${esc(secName(x))}</span><span class="n">${pp(v)} <span class="dim">${usd(c,1)}</span></span></div>`}).join("");
     tip.hidden=false;const tw=tip.offsetWidth,xpx=X(bi)*r.width/W;tip.style.left=(xpx+12+tw>r.width?xpx-12-tw:xpx+12)+"px";tip.style.top="8px"};
   hit.onpointermove=move;hit.onpointerdown=move;hit.onpointerleave=()=>{tip.hidden=true;cx.setAttribute("visibility","hidden")};
 }
 function niceStep(x){const p=Math.pow(10,Math.floor(Math.log10(x||1e-4)));const m=x/p;return(m<=1?1:m<=2?2:m<=5?5:10)*p}
 
 /* ---------- 4. Strategy Performance ---------- */
-const COL={C:"#e2343a",SPY:"#b9aa94"};
+const COL={C:"#fff",SPY:"#9c9c9c"},DASH={C:"",SPY:"6 4"};
 async function vPerf(){
   const p=await get("performance");const [strip,wrap]=layout();
   const ser=p.series,ids=["C","SPY"].filter(k=>(ser[k]||[]).length);
@@ -444,7 +449,7 @@ async function vPerf(){
   const pts=k=>[[null,10000],...ser[k]];
   const all=ids.flatMap(k=>pts(k).map(x=>x[1]));const lo=Math.min(...all),hi=Math.max(...all);const n=Math.max(...ids.map(k=>pts(k).length));const W=640,Hh=150;
   const y=v=>Hh-8-(v-lo)/((hi-lo)||1)*(Hh-20);const x=i=>40+i*(W-50)/Math.max(1,n-1);
-  strip.innerHTML=`<svg viewBox="0 0 ${W} ${Hh}" style="width:100%;max-width:${W}px;height:auto" role="img" aria-label="Growth of $10,000"><text x="0" y="${y(hi)+4}">${usd(hi)}</text><text x="0" y="${y(lo)+4}">${usd(lo)}</text>${ids.map(k=>`<polyline fill="none" stroke="${COL[k]}" stroke-width="2" points="${pts(k).map((v,i)=>x(i)+","+y(v[1])).join(" ")}"/>`).join("")}</svg><div class="legend">${ids.map(k=>`<span style="--c:${COL[k]}">${esc(p.labels[k])}</span>`).join("")}</div>`;
+  strip.innerHTML=`<svg viewBox="0 0 ${W} ${Hh}" style="width:100%;max-width:${W}px;height:auto" role="img" aria-label="Growth of $10,000"><text x="0" y="${y(hi)+4}">${usd(hi)}</text><text x="0" y="${y(lo)+4}">${usd(lo)}</text>${ids.map(k=>`<polyline fill="none" stroke="${COL[k]}" stroke-width="${k=="C"?3:2}" stroke-dasharray="${DASH[k]}" points="${pts(k).map((v,i)=>x(i)+","+y(v[1])).join(" ")}"/>`).join("")}</svg><div class="legend">${ids.map(k=>`<span style="--c:${COL[k]}">${esc(p.labels[k])}</span>`).join("")}</div>`;
   const rows=["C","SPY"].map(k=>Object.assign({k,l:p.labels[k]},p.stats[k]||{}));
   table(wrap,[{k:"l",l:"",c:"k",v:false},{k:"value",l:"Value of $10K",c:"n",v:false,f:x=>x.value?"$"+x.value.toLocaleString(undefined,{maximumFractionDigits:0}):"–"},
     {k:"total",l:"Return",c:"n",v:false,f:x=>`<span class="${cls(x.total)}">${pct(x.total,2,1)}</span>`},
