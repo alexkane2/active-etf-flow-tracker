@@ -44,13 +44,6 @@ class Entry:
         self.aum = float(tna) if tna and float(tna) > 0.5 * self.eq else self.eq
         self.ranks = sorted(m for s, m in pos.values())
 
-    def full(self, k, chosen=0.0):
-        """A full-size holding of stock k in this fund, as a share of the fund: the average holding, or the stock's own
-        weight (now, or as it would be without the `chosen` change) if that is larger."""
-        w = self.us[k][1] / self.aum if self.aum and k in self.us else 0.0
-        avg = self.eq / self.aum / len(self.pos) if self.aum and self.pos else 0.0
-        return max(w, w - chosen, avg)
-
     def rank(self, mv):
         """Percentile (0..1] of a position's size within this fund; 0 if not held."""
         if mv <= 0 or not self.ranks:

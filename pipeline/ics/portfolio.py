@@ -86,15 +86,9 @@ def explain(U, k, r5, comp, quality):
         return "No ETF trades in the last 5 trading days."
     teams = sorted((t for t in r5.get("teams", []) if t["sign"] > 0), key=lambda t: -t["pct"])
     names = [t["t"] for t in teams[:3]]
-    big = teams[0] if teams else None
-    s = "%d ETFs from %d %s chose to buy more over 5 trading days (%s%s); score %+.2f." % (
-        r5["tb"], r5["cb"], "company" if r5["cb"] == 1 else "companies", ", ".join(names),
-        " and others" if len(teams) > 3 else "", comp)
-    if big:
-        s += " Largest relative buyer: %s, %.2f%% of its assets." % (big["t"], big["pct"] * 100)
+    s = "%d ETFs bought over 5 trading days (%s%s), net $%s." % (r5["tb"], ", ".join(names), " and others" if len(teams) > 3 else "", _usd(r5["net"]))
     if r5["ts"]:
         s += " %d ETF%s sold." % (r5["ts"], "" if r5["ts"] == 1 else "s")
-    s += " Pattern: %s." % r5["pat"].lower()
     return s
 
 

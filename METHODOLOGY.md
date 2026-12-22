@@ -1,4 +1,4 @@
-# Methodology: Institutional Conviction Engine (ICS-5.0)
+# Methodology: Institutional Conviction Engine (ICS-6.0)
 
 This is a research and recommendation tool. It never connects to a broker and never places trades. Every score here
 is a hypothesis until the live track record on the Strategy Performance page says otherwise.
@@ -12,7 +12,7 @@ is a hypothesis until the live track record on the Strategy Performance page say
 | Bad files | Used as-is | Stale, duplicate, truncated and missing files are detected and never read as sales |
 | Corporate actions | Not handled | Splits, cash takeovers, ticker changes and mergers are detected and excluded |
 | Counting | Each ETF counted separately | Each ETF counted separately (ICS-1.0 to 2.0 counted ETFs run by the same team as one vote) |
-| Score | Judgment only, no neutral guarantee | One plain number: full-size holdings bought by choice, 0 with no activity |
+| Score | Judgment only, no neutral guarantee | One plain number: ETFs that bought minus ETFs that sold |
 | Portfolio | Top 10 by score, no rules | Eligibility rules, sector cap, cash when short, locked weekly record |
 | Testing | None | Point-in-time strategy simulation, walk-forward signal check, 19 automated tests |
 
@@ -116,35 +116,24 @@ Everything on the dashboard is an **estimate** of discretionary trading from pub
 
 ## 6. Every ETF counts the same
 
-Every ETF is its own contributor and is measured against its own size. Who manages it, how large it is and how well it has done
+Every ETF is its own contributor and counts once. Who manages it, how large it is and how well it has done
 play no part. Consequence to keep in mind: companies with many tracked ETFs (JPMorgan 26, BlackRock 17, Capital Group 13,
-Dimensional 13) contribute more, and sibling ETFs often trade alike. The "Firms buying" column shows how many different
-companies the buyers come from; it does not affect the score.
+Dimensional 13) contribute more, and sibling ETFs often trade alike.
 
 ## 7. The score (`ics/score.py`)
 
-**Score = how many full-size holdings' worth of a stock the 95 ETFs chose to buy over the last 5 trading days, net.**
+**Score = the number of ETFs that bought the stock minus the number that sold it.** Every ETF counts once.
 
-1. For each ETF, add up the weight it chose to add to the stock over the 5 days (section 5). Under 0.001% is no choice.
-2. Divide by a full-size holding in that ETF: its average holding, or the stock's own weight if that is larger (now, or as it
-   would be without the change). A brand new average-size holding is +1, selling one completely is −1, making a holding a fifth
-   of itself bigger is about +0.2.
-3. Add up all ETFs. 0 means no net choice; a minus means they sold.
+* An ETF bought (or sold) if the trades it chose to make over the period (section 5) add up to at least 0.001% of its assets.
+  Price moves and investor money are not trades.
+* Stocks are ranked by this number; ties go to the one with more net dollars bought.
+* Stock Rankings shows it for any period offered (1 day, 5 days, longer ones as history builds up, and since tracking began).
+  **The top 10 is the first ten rows of Stock Rankings on the 5-day view**, which is the default and the order of the rows in
+  `data/ics/rankings.json`. The tracked strategy buys that list.
+* The dollars column can be clicked to rank by money instead.
 
-No cap is needed: an ETF cannot buy more than the whole holding or sell more than it has, so it always counts for between −1
-and +1. Neither an ETF's size nor the number of stocks it holds gives it more say. A 1% buy is routine for an ETF with 40 stocks
-and huge for one with 1,000, and this counts them that way.
-
-Opening a row shows every ETF: weight 5 days ago, price moves, its choice, weight now, a normal holding, and what it counts as.
-Stocks are ranked by the score, ties by net dollars bought.
-
-**Alternatives tested** (top 10 on each of the days to Dec 18, 2026). Plain weight added with no limit: single ETFs decided 6 of 10 names
-on Dec 18. Weight added limited to 0.25% per ETF: worked, but the limit was arbitrary. Change against the ETF's average holding only:
-favored the largest companies, whose weights are far above average everywhere (5.7 of 10 names worth over $500B, against 2.0 here).
-None of this was judged on returns.
-
-Votes, net dollars, persistence, existing conviction and entries / exits are still calculated and saved for reference, and the
-Pattern column uses persistence. They do not affect the score. Nothing here has been tuned on returns.
+Trade-off: a small purchase counts as much as a large one. Weight, trade size, persistence and similar measures are still
+calculated for reference but not shown and not counted.
 
 ## 7b. Value Score VS-3.0 (`ics/value.py`, settings in `pipeline/value_config.json`, data from `pipeline/fundamentals.py`)
 
@@ -292,6 +281,8 @@ python3 -m unittest discover -s tests     # tests only
 
 ## 14. Version history
 
+* **ICS-6.0, ETFs bought minus ETFs sold (Dec 21, 2026).** At the owner's request the score is now the plain count, with a period
+  selector on the page (section 7). The weight-based scores tried earlier that evening (ICS-4.0 and 5.0) were dropped.
 * **ICS-5.0, measured against each ETF's own holdings (Dec 21, 2026).** At the owner's request the 0.25% limit was removed and each
   ETF's change is divided by a full-size holding in that ETF (section 7).
 * **ICS-4.0, the score is weight added (Dec 21, 2026).** At the owner's request the 0 to 100 score built from votes and trade size
@@ -307,7 +298,7 @@ python3 -m unittest discover -s tests     # tests only
   were the same either way.
 * **ICS-3.0, one vote per ETF (Dec 21, 2026).** At the owner's request ETFs are no longer grouped into teams and no ETF is
   weighted by its record. The Manager Leaderboard became the ETF Leaderboard. Two scales were widened to fit (section 7).
-  Weekly lists already locked are unchanged; no list was locked under ICS-3.0, 3.1 or 4.0.
+  Weekly lists already locked are unchanged; no list was locked under ICS-3.0 to 5.0.
 * **Complete Value Score data (Dec 21, 2026).** Prices, market values and statements now come from Yahoo Finance for every
   ranked stock, with Nasdaq as the backup (section 7b). Scored stocks went from 779 of 1,061 to all but three.
 * **Value Score VS-3.0 (Dec 21, 2026).** 70% free cash flow yield, return on invested capital and debt; 30% price.

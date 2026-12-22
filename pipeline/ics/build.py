@@ -61,7 +61,7 @@ def buy_time_utc(R):
     return t.astimezone(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
-UNIVERSE = "diversified+dimensional, full-size holdings"          # which funds vote (saved with each daily list)
+UNIVERSE = "diversified+dimensional, ETFs buying minus selling"          # which funds vote (saved with each daily list)
 
 
 def make_week(D, R, cfg, teams, prev, one_off_at=None):
@@ -184,7 +184,7 @@ def build(D, out):
     tstats = quality.team_stats(U, bench, obs, U.dates[-1])
     q = quality.team_quality(U, tstats, fundperf)
     qmap = None                                             # every ETF counts the same, whatever its record
-    W = score.all_windows(U, by, E, qmap, raw_for=(5,))
+    W = score.all_windows(U, by, E, qmap, raw_for=score.WINDOWS)
     fav = legacy_favor(D)
     cov, nf, na = U.coverage(E)
 
@@ -218,8 +218,7 @@ def build(D, out):
         rows.append({
             "k": k, "n": portfolio.name(U, k), "sec": portfolio.sector(U, k), "mc": mc,
             "comp": c,
-            "ics": {str(n): W[n][k]["ics"] for n in W if k in W[n]},
-            "hist": {str(n): W[n][k]["hist"] for n in W if k in W[n]},
+            "w": {str(n): [W[n][k]["tb"], W[n][k]["ts"], W[n][k]["net"]] for n in W if k in W[n]},   # bought, sold, net dollars
             "c": r5["c"] if r5 else None,
             "tb": r5["tb"] if r5 else 0, "ts": r5["ts"] if r5 else 0, "fb": r5["fb"] if r5 else 0,
             "fs": r5["fs"] if r5 else 0, "co": r5["co"] if r5 else 0, "cb": r5["cb"] if r5 else 0, "cs": r5["cs"] if r5 else 0, "net": r5["net"] if r5 else 0,
@@ -239,19 +238,10 @@ def build(D, out):
     rows.sort(key=lambda r: (-r["comp"], -r["net"], r["k"]))
     for i, r in enumerate(rows, 1):
         r["rank"] = i
-    detail = {}
-    start = cal.prev_td(cal.back(E, 5)[0])                  # the close before the 5-day window
-
-    def weight(f, k, d):
-        e = U.at(f, d)
-        return round(e.us[k][1] / e.aum, 6) if e and e.aum and k in e.us else 0.0
-    for k, r in W[5].items():
-        tl = []
-        for t in r.get("teams", []):
-            tm = U.teams[t["t"]]
-            tl.append({"t": t["t"], "n": tm["name"], "co": tm["company"], "style": tm["style"], "pct": round(t["pct"], 6), "w0": weight(t["t"], k, start), "w1": weight(t["t"], k, E), "full": round(t["full"], 6), "part": round(t["part"], 4),
-                       "usd": round(t["usd"]), "sign": t["sign"], "new": t["new"], "exit": t["exit"], "conv": round(t["conv"], 3)})
-        detail[k] = sorted(tl, key=lambda x: -x["part"])
+    # every ETF behind each count, for every period: [ETF, 1 bought / -1 sold, dollars, 1 brand new / -1 sold all / 0]
+    detail = {"etfs": {f: [t["name"], t["company"]] for f, t in U.teams.items()},
+              "w": {str(n): {k: [[t["t"], t["sign"], round(t["usd"]), 1 if t["new"] else -1 if t["exit"] else 0]
+                                 for t in sorted(r["teams"], key=lambda t: -t["usd"]) if t["sign"]] for k, r in W[n].items()} for n in W}}
 
     # ---- sector rotation --------------------------------------------------------------------------------------------
     sectors = {}
@@ -378,15 +368,15 @@ def build(D, out):
     # ---- write -------------------------------------------------------------------------------------------------------
     meta = {"method": METHOD_VERSION, "built": now_iso(), "asof": E, "latest_file": U.dates[-1], "coverage": round(cov, 3),
             "fresh": nf, "active": na, "funds": len(U.cfg), "history_days": len(U.dates),
-            "first_date": U.dates[0], "windows": list(score.WINDOWS), "weeks_made": made, "live_from": live_from,
-            "score": {"days": score.SCORE_WINDOW, "unit": "full-size holdings"},
+            "first_date": U.dates[0], "first_trades": U.dates[1], "windows": list(score.WINDOWS), "weeks_made": made, "live_from": live_from,
+            "score": {"days": score.SCORE_WINDOW, "unit": "ETFs that bought minus ETFs that sold"},
             "value_cfg": {"version": value.CFG["version"], "groups": value.CFG["groups"], "categories": value.CFG["categories"],
                           "metrics": {m: {"cat": v["cat"], "label": v["label"], "weight": v["weight"]} for m, v in value.CFG["metrics"].items()}}}
     save(out + "/rankings.json", {"meta": meta, "rows": rows})
     save(out + "/detail.json", detail)
     save(out + "/etfs.json", {"meta": meta, "rows": etfs})
     save(out + "/sectors.json", {"meta": meta, "windows": sectors, "series": sector_series})
-    perf_out = {"meta": meta, "labels": {"C": "Top 10 by score", "SPY": "S&P 500 (SPY)"}, "stats": stats,
+    perf_out = {"meta": meta, "labels": {"C": "Top 10 most bought", "SPY": "S&P 500 (SPY)"}, "stats": stats,
                 "series": {sid: (s["values"] if s else []) for sid, s in sims.items()},
                 "logs": {sid: (s["log"] if s else []) for sid, s in sims.items()},
                 "weeks": [{"R": w["R"], "picks": w["strategies"].get("C", []),
