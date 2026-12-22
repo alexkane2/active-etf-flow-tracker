@@ -185,10 +185,10 @@ node), so they cannot disagree. `ics/consensus.py` writes its input, `data/ics/s
 * **Vote:** between -1 and +1 for each ETF. Half is the direction, up to a quarter is size (full at 0.25% of the ETF), up to a
   quarter is how recent its last trade is (full on the latest day). A huge trade or a huge ETF therefore cannot dominate.
 * **Score = 100 x average vote x n / (n + 5)**, n = ETFs that traded it. The last part is the confidence factor: 2 of 2 ETFs
-  agreeing scores below 14 of 17. Confidence is High from 10 ETFs, Medium from 5, else Low.
+  agreeing scores below 14 of 17. It is part of the score and is not shown separately.
 * **Every ETF's vote weighs the same.** The engine can weigh by the square root of assets (0.5x to 2x) but this is off: the
   owner chose one ETF, one vote.
-* **Clustered** marks stocks where 3 or more ETFs bought and 60% or more of them share one mandate or one company. It is a
+* **Clustered buyers** (a line in the stock detail) marks stocks where 3 or more ETFs bought and 60% or more of them share one mandate or one company. It is a
   warning and does not change the score. Mandates are in `pipeline/mandates.json`, assigned from each fund's stated aim.
 * **Biggest Conviction Adds** ranks by weight added by the buyers, each ETF capped at 1% of its assets. **Fresh Initiations**
   ranks by the number of ETFs that went from none to a position, then by the size of those positions.

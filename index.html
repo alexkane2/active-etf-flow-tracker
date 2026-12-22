@@ -298,7 +298,6 @@ async function liveQ(){if(document.hidden)return;try{const r=await fetch("api/qu
 
 /* ---------- 1. Stock Rankings ---------- */
 const RVIEWS=[["consensus","Most in Favor (Consensus)"],["adds","Biggest Conviction Adds"],["fresh","Fresh Initiations"]];
-const LVL={High:"10 or more ETFs traded it",Medium:"5 to 9 ETFs traded it",Low:"Fewer than 5 ETFs traded it"};
 const wt=(v,sign)=>(sign&&v>0?"+":"")+(v*100).toFixed(2)+"%";
 async function vRank(){
   const [R,G]=await Promise.all([get("rankings"),get("signals")]);VCFG=R.meta.value_cfg||null;if(!QT)setQ(await get("quotes").catch(()=>({q:{}})));
@@ -320,7 +319,6 @@ async function vRank(){
   const opt=fv?{[fk]:fv}:{},info=Object.fromEntries(R.rows.map(r=>[r.k,r]));
   const list=Engine.rankStocks(G,{...opt,window:win,view}).filter(x=>info[x.k]).map((x,i)=>({...info[x.k],e:x,pos:i+1}));
   const span=`over ${win==1?"the latest trading day":win+" trading days"}${win>days?` (${days} saved so far)`:""}`;
-  const flag=c=>c?`<span class="mv" title="${Math.round(c.share*100)}% of the buyers are ${c.by=="company"?"run by":""} ${esc(c.name)}${c.by=="mandate"?" ETFs":""}, so they are not independent opinions">Clustered</span>`:"";
   const first=[{k:"pos",l:"#",c:"n",f:r=>`<span class="rk${r.pos<=10?" t":""}">${r.pos}</span>`},{k:"k",l:"Ticker",c:"k"},{k:"n",l:"Company",c:"l name"}];
   const bsCol={k:"bs",l:"Buyers / sellers",c:"n",t:`ETFs that bought and sold ${span}. Tiny trades do not count.`,v:r=>r.e.buyers-r.e.sellers,f:r=>bs(r.e.buyers,r.e.sellers)};
   const netCol={k:"nw",l:"Net weight",c:"n",t:"Weight added minus weight removed by trading, summed over the ETFs. 1% = one ETF moved 1% of its assets into the stock. Price moves and investor money are taken out.",v:r=>r.e.netWeight,f:r=>`<span class="${cls(r.e.netWeight)}">${wt(r.e.netWeight,1)}</span>`};
@@ -328,8 +326,7 @@ async function vRank(){
   const mid={
     consensus:[{k:"sc",l:"Score",c:"n",t:"-100 to +100. The average vote of the ETFs that traded it, reduced when only a few did. A vote is half direction, a quarter size and a quarter how recent.",v:r=>r.e.score,f:r=>`<b class="${cls(r.e.score)}">${r.e.score>0?"+":""}${r.e.score.toFixed(0)}</b>`},
       {k:"br",l:"Breadth",c:"n",t:"(Buyers - sellers) / ETFs that traded it",v:r=>r.e.breadth,f:r=>`<span class="${cls(r.e.breadth)}">${pct(r.e.breadth,0,1)}</span>`},bsCol,
-      {k:"cv",l:"Coverage",c:"n",t:"ETFs that traded it, out of those that hold it or traded it",v:r=>r.e.active,f:r=>`${r.e.active} <span class="dim">of ${r.e.covered} ETFs</span>`},
-      {k:"cf",l:"Confidence",c:"l",t:"High: 10 or more ETFs traded it. Medium: 5 to 9. Low: fewer. Clustered: 60% or more of the buyers share one mandate or one company.",v:r=>r.e.active,f:r=>`<span title="${LVL[r.e.level]}. Buyers come from ${r.e.mandates} mandate${r.e.mandates==1?"":"s"}.">${r.e.level}</span>${flag(r.e.cluster)}`},netCol],
+      {k:"cv",l:"Coverage",c:"n",t:"ETFs that traded it, out of those that hold it or traded it",v:r=>r.e.active,f:r=>`${r.e.active} <span class="dim">of ${r.e.covered} ETFs</span>`},netCol],
     adds:[{k:"aw",l:"Weight added",c:"n",t:`Weight the buyers added ${span}, summed. One ETF counts for at most 1%.`,v:r=>r.e.addWeight,f:r=>`<b class="pos">${wt(r.e.addWeight,1)}</b>`},
       {k:"top",l:"Biggest add",c:"l",v:r=>buyersOf(r)[0].weight,f:r=>{const c=buyersOf(r)[0];return`<b>${esc(c.fund.id)}</b> ${wt(c.weight,1)} <span class="dim">${c.before==null?"":wt(c.before)+" → "+wt(c.now)}</span>`}},bsCol,netCol],
     fresh:[{k:"fr",l:"New holders",c:"n",t:`ETFs that went from none to a position ${span}`,v:r=>r.e.fresh,f:r=>`<b class="pos">${r.e.fresh}</b>`},
@@ -358,7 +355,7 @@ function whoDetail(r,G,opt,win){
   /* before and after for all four periods */
   const ids=new Set(by.flatMap(([,x])=>x?x.contributors.map(c=>c.fund.id):[]));
   const all=mini([["ETF","l"],...G.windows.flatMap(n=>[[n+"D","l"],["Traded",""]])],G.pairs[r.k].filter(p=>ids.has(G.funds[p[0]].id)).map(([i,now,was,tr])=>`<tr>${etf(G.funds[i])}${G.windows.map((n,j)=>{const t=tr[j];return`<td class="l${t?"":" dim"}"${nw}>${was[j]||now?wt(was[j]||0)+" → "+wt(now):"–"}</td><td class="n ${t?cls(t[0]):"dim"}">${t?chg(t[1]):"–"}</td>`}).join("")}</tr>`));
-  return`<div class="ex" style="max-width:none"><h4>Who bought and sold ${esc(r.k)}, ${win}D</h4>${sum}${who}<details class="vdet"><summary>Position size before and after, all periods</summary>${all}</details></div>`;
+  return`<div class="ex" style="max-width:none"><h4>Who bought and sold ${esc(r.k)}, ${win}D</h4>${sum}${r.e.cluster?`<p class="plain">${Math.round(r.e.cluster.share*100)}% of the buyers are ${esc(r.e.cluster.name)} ETFs.</p>`:""}${who}<details class="vdet"><summary>Position size before and after, all periods</summary>${all}</details></div>`;
 }
 function valCell(r){if(r.vs==null)return`<span class="dim" title="${esc(r.vl||"No data")}">–</span>`;const c=r.vs>=70?"pos":r.vs<40?"neg":"";return`<span class="${c}" title="${esc(r.vl)}${r.vpartial?" (partial data)":""}">${r.vs.toFixed(0)}${r.vpartial||r.vcap?'<sup class="dim">*</sup>':""}</span>`}
 const VFMT={ey:v=>pct(v,1),cushion:v=>pct(v,1),fpe:(v,r)=>v==null?"loss expected":v.toFixed(1)+"x",
