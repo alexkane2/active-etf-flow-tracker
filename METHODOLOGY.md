@@ -1,4 +1,4 @@
-# Methodology: Institutional Conviction Engine (ICS-3.1)
+# Methodology: Institutional Conviction Engine (ICS-4.0)
 
 This is a research and recommendation tool. It never connects to a broker and never places trades. Every score here
 is a hypothesis until the live track record on the Strategy Performance page says otherwise.
@@ -7,12 +7,12 @@ is a hypothesis until the live track record on the Strategy Performance page say
 
 | Area | Before | Now |
 |---|---|---|
-| Inflow adjustment | Median share change of kept holdings for every fund | Fund shares outstanding where the issuer publishes it, median as a checked fallback |
+| Inflow adjustment | Median share change of kept holdings for every fund | Weighted median share change of kept holdings, the same for every fund |
 | Dates | Raw file date | Effective market-close date per issuer convention (ARK, Fundstrat, Thrivent and Gotham label files with the next morning's date) |
 | Bad files | Used as-is | Stale, duplicate, truncated and missing files are detected and never read as sales |
 | Corporate actions | Not handled | Splits, cash takeovers, ticker changes and mergers are detected and excluded |
 | Counting | Each ETF counted separately | Each ETF counted separately (ICS-1.0 to 2.0 counted ETFs run by the same team as one vote) |
-| Score weights | Judgment only, no neutral guarantee | Documented formula, exactly 50 with no activity, separate confidence rating |
+| Score | Judgment only, no neutral guarantee | One plain number: weight added by choice, 0 with no activity |
 | Portfolio | Top 10 by score, no rules | Eligibility rules, sector cap, cash when short, locked weekly record |
 | Testing | None | Point-in-time strategy simulation, walk-forward signal check, 19 automated tests |
 
@@ -24,7 +24,7 @@ run every day as Strategy A.
 | Data | Source | Notes |
 |---|---|---|
 | Daily holdings | Each issuer's public holdings file (iShares CSV, JPMorgan XLSX, Capital Group, ARK CSV, Thrivent, Fundstrat, Baron CSV, Gotham CSV, Avantis page data, Alger CSV, Dimensional CSV, Wedbush page feed) | Read once per weekday night |
-| ETF shares outstanding, NAV, net assets | iShares file header, JPMorgan product data, Baron price file, Avantis page data | Used for the inflow adjustment |
+| ETF shares outstanding, NAV, net assets | iShares file header, JPMorgan product data, Baron price file, Avantis page data | Net assets are used; share counts are recorded only |
 | Market value | Yahoo Finance, Nasdaq as the backup | Every run; whole-company value, all share classes and partner units |
 | Listing type, sector, name | Nasdaq stock screener | US-listed names only; the last saved values are kept when it is down |
 | Daily close and volume of every US-listed stock | Yahoo Finance, Nasdaq as the backup | Fills any of the last 5 sessions that were missed (without volume) |
@@ -92,57 +92,52 @@ Funds researched but not added:
 
 For each fund and each pair of consecutive files:
 
-1. **Fund flow factor g.** With shares outstanding: `g = SO_today / SO_yesterday`. If the median holding moved in a
-   tight band (interquartile range under 0.3%, at least 10 holdings) and disagrees with SO by more than 0.5%, the
-   files are on different dates, so the median is used instead. Without SO: the median share ratio of holdings kept in
-   both files (ratios outside 0.7 to 1.3 ignored).
+1. **Fund flow factor g.** How much the whole fund grew or shrank from investor money: the weighted median of its holdings'
+   share changes, each counted by its weight in the fund. Of all possible values it explains the file with the least trading.
+   The ETF's own shares outstanding are recorded but not used: many issuers post them a day late.
 2. **Splits.** If the price per share changed by a factor outside 0.7 to 1.4 and matches a standard split ratio
-   within 6%, the previous share count is adjusted.
+   within 6%, and the share count moved with it, the previous share count is adjusted.
 3. **Discretionary shares** = today's shares − g × yesterday's split-adjusted shares.
 4. **Noise.** Ignored if within 0.2% of the expected count (minimum 2 shares) or under 0.5 basis points of fund assets.
-5. **Dollars** = discretionary shares × today's price. **Size** = dollars ÷ fund net assets.
+5. **Dollars** = discretionary shares × today's price. **Weight added** = dollars ÷ fund net assets: the change in
+   the stock's weight in the ETF with price moves and investor money taken out.
 6. **New position / exit** only if the position is at least 0.10% of the fund; smaller ones count as adds or trims.
 7. **Corporate actions.** Exits by at least 3 funds and 80% of holders on one day (or 2 funds and 60% for names no
    longer listed) are takeovers or delistings. An exit paired with a new position in the same funds on the same day
    is a ticker change or merger. Both are set to zero.
-8. **Confidence per fund-day:** 1.0 with shares outstanding, 0.6 for a clean median, 0.35 for a noisy median, 0.25
-   when there are too few holdings; times 0.8 for a 2 to 3 day gap and 0.6 for longer gaps.
+8. **Confidence per fund-day:** 1.0 when at least half of the fund moved exactly with g, otherwise 0.6, or 0.25 with fewer
+   than 5 holdings; times 0.8 for a 2 to 3 day gap and 0.6 for longer gaps.
+
+**Why not plain weight changes.** Over the 5 days to Dec 18, 2026, 74% of weight changes had no trade behind them (the price moved)
+and 5% went the opposite way to what the ETF did. Example: AVUQ sold Nvidia worth 1.0% of the fund while its weight rose from
+7.0% to 7.5%.
 
 Everything on the dashboard is an **estimate** of discretionary trading from public holdings, not a confirmed trade.
 
-## 6. One vote per ETF
+## 6. Every ETF counts the same
 
-Every ETF is its own contributor. Who manages it, how large it is and how well it has done do not change its vote. An ETF
-counts as buying a stock if its net discretionary dollars over the window are at least 0.001% of its assets, selling if at
-most −0.001%. Consequence to keep in mind: companies with many tracked ETFs (JPMorgan 26, BlackRock 17, Capital Group 13,
-Dimensional 13) supply more votes, and sibling ETFs often trade alike. The "Firms buying" column shows how many different
+Every ETF is its own contributor and is measured against its own size. Who manages it, how large it is and how well it has done
+play no part. Consequence to keep in mind: companies with many tracked ETFs (JPMorgan 26, BlackRock 17, Capital Group 13,
+Dimensional 13) contribute more, and sibling ETFs often trade alike. The "Firms buying" column shows how many different
 companies the buyers come from; it does not affect the score.
 
-## 7. Institutional Conviction Score (`ics/score.py`)
+## 7. The score (`ics/score.py`)
 
-The score answers one question: which stocks are as many active ETFs as possible buying aggressively? For each stock and
-window of N trading days (1, 5, 20, 30, 60):
+**Score = the weight the 95 ETFs chose to add over the last 5 trading days, added up, in percentage points.**
 
-| Part | Weight | Formula (each between −1 and +1) |
-|---|---|---|
-| ETFs buying | 67% | tanh((ETFs buying − ETFs selling) ÷ 6). One net buyer gives 0.17, three 0.46, six 0.76, ten 0.93 |
-| Trade size | 33% | tanh(Σ ETF trade as a share of the ETF's own assets, each capped at ±0.25% ÷ 1%) |
+1. For each ETF, add up its weight added (section 5) in the stock over the 5 days.
+2. Limit it to 0.25 points either way, so no single ETF can decide a score. Under 0.001% it counts as no choice.
+3. Add up all ETFs. 0 means no net choice; a minus means they cut the stock.
 
-`ICS = clamp(50 + 50 × Σ weight × part, 0, 100)`. No activity gives exactly 50. Selling counts against a stock in
-both parts.
+Example: +1.63% means the ETFs together moved 1.63 percentage points of their portfolios into the stock by choice. The other
+columns show the same sum over other periods. Opening a row shows every ETF: weight 5 days ago, price moves, its choice, weight
+now, and how much of it counts.
 
-Both parts treat ETFs identically whatever their size, and each ETF's trade size is capped, so a single buyer tops out near
-60 and reaching the top of the list takes many ETFs. The trade-off: a stock can rank high on many small ETFs' purchases with
-little money behind them. The Net bought column shows the dollars; they do not affect the score.
+Stocks are ranked by this number, ties by net dollars bought. Without the limit, single concentrated funds decide the list:
+on Dec 18, 2026, one ETF supplied 97% of IQV's total and all of ABSI's.
 
-**Composite** = 80% × 5-day + 20% × 30-day. Windows longer than the history collected are marked incomplete.
-
-Scales were set from the spread of the data, never from returns. When teams became single ETFs (Dec 21, 2026), 5-day net
-votes ran about 1.5 times wider (90th / 95th / 99th percentile 3 / 4 / 6, against 2 / 3 / 4) and summed trade sizes about
-2 times, so those two scales went from 4 to 6 and from 0.5% to 1%. 
-Net dollars against market value (25% of the score until ICS-3.0), persistence, existing conviction and entries / exits
-(45% before ICS-2.0) are still calculated and saved for reference, and the Pattern column still uses persistence, but
-they no longer affect the score.
+Votes, net dollars, persistence, existing conviction and entries / exits are still calculated and saved for reference, and the
+Pattern column uses persistence. They do not affect the score. Nothing here has been tuned on returns.
 
 ## 7b. Value Score VS-3.0 (`ics/value.py`, settings in `pipeline/value_config.json`, data from `pipeline/fundamentals.py`)
 
@@ -216,15 +211,14 @@ Until Dec 17, 2026 this page showed investor flows into the 11 Select Sector SPD
 buying over 5 trading days; positive net discretionary buying; data confidence not Low; average daily dollar volume
 at least $20M (noted as unverified until the volume history exists).
 
-**Rules:** the 10 highest composite scores, 10% each, at most 3 per sector (30%), benchmark SPY. If fewer than 10
+**Rules:** the 10 highest scores, 10% each, at most 3 per sector (30%), benchmark SPY. If fewer than 10
 qualify, the rest is cash. Rules are never relaxed to fill the list.
 
 * **Strict:** always the current top 10.
-* **Buffered:** last week's holdings stay while they remain in the eligible top 20, the composite stays at 50 or more
-  and the 5-day score stays at 40 or more.
+* **Buffered:** last week's holdings stay while they remain in the eligible top 20, the score is not negative.
 
 **From ICS-1.3 the tracked strategy does not use the rules above.** It buys the plain top 10 of the Stock Rankings
-(the 10 highest composite scores, ties broken by 5-day net buying), 10% each, with no eligibility rules, no sector cap
+(the 10 highest scores, ties broken by 5-day net buying), 10% each, with no eligibility rules, no sector cap
 and no minimum coverage. The eligibility rules now only drive the "Portfolio rules" column and the "Eligible only"
 filter in Stock Rankings. The dashboard has no separate list tab; the top 10 is the first ten rows of Stock Rankings
 (also saved daily in `state/daily/D.json`).
@@ -272,8 +266,8 @@ Their picks are still saved inside each weekly file.
 
 * History starts Nov 27, 2026. 20, 30 and 60 day windows, manager quality and every performance number need weeks to
   months before they mean anything.
-* Capital Group, ARK, Thrivent, Fundstrat, Gotham and Alger do not publish shares outstanding, so their inflow adjustment is
-  estimated from the median.
+* Investor inflows are estimated from the holdings themselves. If an ETF changes most of its portfolio on the same day, that
+  estimate, and its trades for the day, are less certain.
 * Trading volume history starts Dec 8, 2026, so the $20M liquidity rule is noted but cannot exclude anything for the
   first few weeks.
 * Funds post holdings after trades settle into their books; some trades show up a day late.
@@ -291,13 +285,20 @@ python3 -m unittest discover -s tests     # tests only
 
 ## 14. Version history
 
+* **ICS-4.0, the score is weight added (Dec 21, 2026).** At the owner's request the 0 to 100 score built from votes and trade size
+  was replaced by one plain number (section 7). The 30-day part was dropped.
+* **Trade capture fixed (Dec 21, 2026).** (1) Inflows are now measured from each ETF's own holdings, not its shares outstanding,
+  which were a day late on 74 of 1,231 ETF-days and created false trades, such as ENHV appearing to buy 213 of 305 stocks on
+  Dec 15. About 1,400 of 8,250 recorded trades disappeared. (2) A one-day price jump of about 50% is no longer mistaken for a
+  reverse split. Lists already locked and daily scores already saved are unchanged. The first list locked under both is
+  Dec 22, 2026.
 * **ICS-3.1, dollars removed (Dec 21, 2026).** The net dollars part (25%) was dropped at the owner's request because it gave
   large ETFs more say: the 10 largest supplied 55% of it, and in 274 of 344 stocks traded by 3 or more ETFs one ETF was over
   half of it. The other two parts keep their 2 to 1 balance. On the 11 days before the change, 7 to 10 of the top 10 names
-  were the same either way. The first list locked under it is Dec 22, 2026.
+  were the same either way.
 * **ICS-3.0, one vote per ETF (Dec 21, 2026).** At the owner's request ETFs are no longer grouped into teams and no ETF is
   weighted by its record. The Manager Leaderboard became the ETF Leaderboard. Two scales were widened to fit (section 7).
-  Weekly lists already locked are unchanged; no list was locked under ICS-3.0 itself.
+  Weekly lists already locked are unchanged; no list was locked under ICS-3.0 or 3.1.
 * **Complete Value Score data (Dec 21, 2026).** Prices, market values and statements now come from Yahoo Finance for every
   ranked stock, with Nasdaq as the backup (section 7b). Scored stocks went from 779 of 1,061 to all but three.
 * **Value Score VS-3.0 (Dec 21, 2026).** 70% free cash flow yield, return on invested capital and debt; 30% price.

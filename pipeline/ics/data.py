@@ -6,6 +6,7 @@ with the next morning's date ("sod" convention: ARK, Fundstrat, Thrivent, Gotham
 import bisect
 import datetime as dt
 import json
+import math
 import os
 from statistics import median
 
@@ -215,48 +216,42 @@ def split_factor(s0, m0, s1, m1):
     if 0.7 <= pr <= 1.4:
         return 1.0
     for f in NICE_SPLITS:
-        if abs(pr * f - 1) < 0.06:
+        # the share count has to have moved with it: a stock that jumps 50% on news is not a reverse split
+        if abs(pr * f - 1) < 0.06 and abs(math.log(s1 / s0 / f)) < abs(math.log(s1 / s0)):
             return f
     return 1.0
 
 
 def flow_factor(e0, e1):
-    """How much the whole fund grew from investor money between two files: (g, method, confidence 0..1, detail).
+    """How much the whole fund grew or shrank from investor money between two files: (g, method, confidence 0..1, detail).
 
-    With daily ETF shares outstanding: g = SO1 / SO0 (expected shares = previous shares x g).
-    Without: the median share-count change of holdings kept in both files.
+    g is the share change that fits the fund as a whole: the middle of its holdings' share changes, each counted by its
+    weight in the fund (weighted median). Whatever a holding did beyond g is the manager's choice; of all possible values
+    this one explains the file with the least trading. The ETF's own shares outstanding are kept for reference only: many
+    issuers post them a day late, which made it look as if a fund had bought or sold everything it owns.
     """
     ratios = []
     for k, (s0, m0) in e0.pos.items():
         if k in e1.pos and s0 > 0:
             s1, m1 = e1.pos[k]
-            f = split_factor(s0, m0, s1, m1)
-            r = s1 / (s0 * f)
-            if 0.7 < r < 1.3:
-                ratios.append(r)
+            ratios.append((s1 / (s0 * split_factor(s0, m0, s1, m1)), m0))
     ratios.sort()
-    n = len(ratios)
-    g_med = ratios[n // 2] if n else 1.0
-    iqr = (ratios[(3 * n) // 4] - ratios[n // 4]) if n >= 8 else 1.0
+    n, half, seen, g = len(ratios), sum(w for _, w in ratios) / 2, 0.0, 1.0
+    for r, w in ratios:
+        seen += w
+        if seen >= half:
+            g = r
+            break
+    fit = sum(w for r, w in ratios if abs(r / g - 1) <= SHARE_NOISE) / (2 * half) if half and g else 0.0
+    conf = 0.25 if n < 5 else 1.0 if fit >= 0.5 else 0.6      # fit: share of the fund that moved exactly with g
     so0, so1 = e0.meta.get("so"), e1.meta.get("so")
-    g_so = (float(so1) / float(so0)) if so0 and so1 and float(so0) > 0 else None
-    if g_so is not None:
-        if n >= 10 and iqr < 0.003 and abs(g_so - g_med) > 0.005:
-            g, method, conf = g_med, "median (shares-outstanding date mismatch)", 0.6
-        else:
-            g, method, conf = g_so, "shares outstanding", 1.0
-    elif n >= 20 and iqr < 0.01:
-        g, method, conf = g_med, "median of holdings", 0.6
-    elif n >= 5:
-        g, method, conf = g_med, "median of holdings (noisy)", 0.35
-    else:
-        g, method, conf = 1.0, "none (too few holdings)", 0.25
     gap = cal.count_between(e0.date, e1.date)
     if gap > 3:
         conf *= 0.6
     elif gap > 1:
         conf *= 0.8
-    return g, method, conf, {"g_so": g_so, "g_med": g_med, "n": n, "iqr": round(iqr, 5), "gap": gap}
+    return g, "weighted median of holdings", conf, {"g_so": float(so1) / float(so0) if so0 and so1 and float(so0) > 0 else None,
+                                                     "fit": round(fit, 3), "n": n, "gap": gap}
 
 
 def build_moves(U):

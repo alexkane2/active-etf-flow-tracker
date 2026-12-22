@@ -56,7 +56,7 @@ def select(U, ranked, prev=None, buffered=False, info=None):
         top = set(ranked[:BUFFER_RANK])
         for k in prev:
             i = info.get(k, {})
-            if k in top and i.get("comp", 0) >= 50 and i.get("ics5", 50) >= 40:
+            if k in top and i.get("comp", 0) >= 0:
                 s = sector(U, k)
                 if cnt.get(s, 0) < SECTOR_MAX:
                     picks.append(k); cnt[s] = cnt.get(s, 0) + 1
@@ -83,13 +83,13 @@ def plain_top(ctx, n=N_HOLD):
 def explain(U, k, r5, comp, quality):
     """One factual sentence on why a stock qualified."""
     if not r5:
-        return "No ETF trades in the last 5 trading days; the score comes from earlier activity."
+        return "No ETF trades in the last 5 trading days."
     teams = sorted((t for t in r5.get("teams", []) if t["sign"] > 0), key=lambda t: -t["pct"])
     names = [t["t"] for t in teams[:3]]
     big = teams[0] if teams else None
-    s = "%d ETFs from %d %s bought over 5 trading days (%s%s), net $%s." % (
+    s = "%d ETFs from %d %s chose to add weight over 5 trading days (%s%s); score %+.2f%%." % (
         r5["tb"], r5["cb"], "company" if r5["cb"] == 1 else "companies", ", ".join(names),
-        " and others" if len(teams) > 3 else "", _usd(r5["net"]))
+        " and others" if len(teams) > 3 else "", comp)
     if big:
         s += " Largest relative buyer: %s, %.2f%% of its assets." % (big["t"], big["pct"] * 100)
     if r5["ts"]:
@@ -110,8 +110,8 @@ def rank_universe(U, by_date, E, quality=None, teams=None):
     info = {}
     for k in keys:
         comp = score.composite(W, k)
-        info[k] = {"comp": comp, "ics5": W[5].get(k, {}).get("ics", 50.0),
-                   "ics30": W[30].get(k, {}).get("ics", 50.0)}
+        info[k] = {"comp": comp, "ics5": W[5].get(k, {}).get("ics", 0.0),
+                   "ics30": W[30].get(k, {}).get("ics", 0.0)}
     elig, reasons = [], {}
     for k in keys:
         why, notes = eligibility(U, k, E, W[ELIG_WINDOW], info[k]["comp"])

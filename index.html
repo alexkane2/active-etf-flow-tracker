@@ -141,7 +141,9 @@ function usd(v,sign){if(v==null||isNaN(v))return"–";const a=Math.abs(v),s=v<0?
 const pct=(v,dp=1,sign)=>v==null||isNaN(v)?"–":(sign&&v>0?"+":"")+(v*100).toFixed(dp)+"%";
 const cls=v=>v>0?"pos":v<0?"neg":"dim";
 const cap=v=>!v?"–":v>=2e11?"Mega Cap":v>=1e10?"Large Cap":v>=2e9?"Mid Cap":v>=3e8?"Small Cap":"Micro Cap";
-function scoreBar(v){if(v==null)return"–";const w=Math.abs(v-50),l=v>=50?50:v,c=v>=50?"var(--buy)":"var(--sell)";return`<span class="score">${v.toFixed(1)}<i><b style="left:${l}%;width:${w}%;background:${c}"></b></i></span>`}
+/* the score: percentage points of weight the ETFs chose to add; the bar is full at 1 point either way */
+const pts=v=>v==null||isNaN(v)?"–":(v>0?"+":"")+(Math.abs(v)<.005?0:v).toFixed(2)+"%";
+function scoreBar(v){if(v==null)return"–";const w=Math.min(1,Math.abs(v))*50,l=v>=0?50:50-w,c=v>=0?"var(--buy)":"var(--sell)";return`<span class="score">${pts(v)}<i><b style="left:${l}%;width:${w}%;background:${c}"></b></i></span>`}
 const bs=(b,s)=>`<span class="pos">${b||0}</span> / <span class="${s?"neg":"dim"}">${s||0}</span>`;
 
 /* ---------- generic sortable table: one table per view, inside .wrap, expandable rows ---------- */
@@ -180,19 +182,19 @@ async function vRank(){
   const r1=document.createElement("div");r1.className="row";
   r1.innerHTML=`<input type="search" id="rq" placeholder="Ticker or name" aria-label="Search" value="${esc(st.q||"")}"><span class="dim" id="qnote" style="font-size:12px"></span>`;
   strip.appendChild(r1);
-  const W=["1","5","20","30","60"];
+  const W=["1","20","30","60"].filter((w,i,a)=>!i||+a[i-1]<=hd);  /* longer periods appear once there is history for them */
   /* top 10 changes since the previous trading day: In = joined, Out = dropped */
   const td=Sm.today||{},mv={};(td.rows||[]).forEach(r=>{if(r.new)mv[r.k]=1});(td.out||[]).forEach(k=>{mv[k]=-1});
   const mvText=k=>`${mv[k]>0?"Joined":"Dropped out of"} the top 10 since ${dtw(td.prev)}`;
   const mvTag=k=>mv[k]?`<span class="mv ${cls(mv[k])}" title="${mvText(k)}">${mv[k]>0?"In":"Out"}</span>`:"";
   const mvNote=k=>mv[k]?`<p class="msg ${cls(mv[k])}">${mvText(k)}</p>`:"";
   const cols=[{k:"rank",l:"#",c:"n",v:r=>r.rank},{k:"k",l:"Ticker",c:"k",f:r=>esc(r.k)+mvTag(r.k)},{k:"n",l:"Company",c:"l name"},
-    {k:"comp",l:"Score",c:"n",f:r=>scoreBar(r.comp)},
-    ...W.map(w=>({k:"i"+w,l:w+"D"+(+w>hd?"*":""),c:"n",t:+w>hd?`Only ${hd} days of history so far`:`Score over the last ${w} trading days`,v:r=>r.ics[w],f:r=>r.ics[w]==null?'<span class="dim">50</span>':`<span class="${+w>hd?"inc":cls(r.ics[w]-50)}">${r.ics[w].toFixed(0)}</span>`})),
+    {k:"comp",l:"Score",c:"n",t:"Weight the ETFs chose to add over the last 5 trading days, added up across all of them. Price moves and investor money are taken out. One ETF counts for at most 0.25%. 0 means no net choice.",f:r=>scoreBar(r.comp)},
+    ...W.map(w=>({k:"i"+w,l:w+"D"+(+w>hd?"*":""),c:"n",t:+w>hd?`Weight added since tracking began (only ${hd-1} trading days so far)`:`Weight added over the last ${w} trading day${w=="1"?"":"s"}`,v:r=>r.ics[w]??0,f:r=>r.ics[w]==null?'<span class="dim">–</span>':`<span class="${+w>hd?"inc":cls(r.ics[w])}">${pts(r.ics[w])}</span>`})),
     {k:"px",l:"Price, 1 day",c:"n",t:"Stock price change since the previous day's close. Before the market opens it shows the last trading day's change. Does not affect the score.",v:r=>Q[r.k]?Q[r.k][1]:null,f:r=>`<span data-q="${esc(r.k)}">${pxCell(r.k)}</span>`},
     {k:"vs",l:"Value Score",c:"n",t:"Value Score 0 to 100. 70% business value: free cash flow yield, return on invested capital, debt. 30% price opportunity: beaten down and starting to recover. 85+ exceptional, 70+ strong, 55+ moderate, 40+ limited. * = partial data.",v:r=>r.vs,f:valCell},
     {k:"sec",l:"Sector",c:"l"},{k:"mc",l:"Size",c:"l",f:r=>`<span title="${usd(r.mc)}">${cap(r.mc)}</span>`},
-    {k:"tb",l:"ETFs buy / sell",c:"n",t:"ETFs that chose to buy / sell this stock over the last 5 trading days. Every ETF counts the same.",f:r=>bs(r.tb,r.ts)},{k:"cb",l:"Firms buying",c:"n",t:"How many different fund companies those buying ETFs belong to. For information only; it does not affect the score."},
+    {k:"tb",l:"ETFs buy / sell",c:"n",t:"ETFs that chose to buy / sell this stock over the last 5 trading days. For information only; the score adds up how much weight they moved.",f:r=>bs(r.tb,r.ts)},{k:"cb",l:"Firms buying",c:"n",t:"How many different fund companies those buying ETFs belong to. For information only; it does not affect the score."},
     {k:"net",l:"Net bought, 5D",c:"n",t:"Dollars bought minus sold by all tracked ETFs. For information only; it does not affect the score.",f:r=>`<span class="${cls(r.net)}">${usd(r.net,1)}</span>`},
     {k:"pat",l:"Pattern",c:"l"}];
   const draw=()=>{const q=(st.q||"").trim().toUpperCase();const rows=R.rows.filter(r=>(!q||r.k.includes(q)||(r.n||"").toUpperCase().includes(q)));
@@ -299,27 +301,19 @@ function valDetail(r){
 
 const STYLE_WORD={quant:"computer-model",factor:"rules-based",discretionary:"stock-picking"};
 function etfDetail(r,etfs){
-  const T=[...(etfs||[])].filter(t=>t.sign).sort((a,b)=>Math.abs(b.usd)-Math.abs(a.usd));
-  if(!T.length)return`<div class="ex"><h4>Who is trading it</h4><p class="plain dim">No tracked ETF chose to buy or sell this stock in the last 5 days.</p></div>`;
-  const name=esc(plainName(r)),buy=T.filter(t=>t.sign>0),sell=T.filter(t=>t.sign<0);
-  const net=T.reduce((a,t)=>a+t.usd,0),gross=T.reduce((a,t)=>a+Math.abs(t.usd),0)||1;
-  const n=x=>x+" ETF"+(x===1?"":"s"),few=a=>a.length>3?a.slice(0,3).join(", ")+` and ${a.length-3} more`:joinAnd(a);
-  let s1=`${buy.length?n(buy.length)+" bought":"No ETF bought"} ${name} over the last 5 days and ${sell.length||"none"} sold`;
-  s1+=buy.length&&sell.length?`, for ${usd(Math.abs(net))} more ${net>=0?"bought than sold":"sold than bought"}.`:`, about ${usd(Math.abs(net))} in total.`;
+  const T=[...(etfs||[])].filter(t=>t.sign).sort((a,b)=>Math.abs(b.pct)-Math.abs(a.pct)),CAP=.0025;
+  if(!T.length)return`<div class="ex"><h4>Who is trading it</h4><p class="plain dim">No tracked ETF chose to buy or sell this stock in the last 5 days, so its score is 0.</p></div>`;
+  const name=esc(plainName(r)),buy=T.filter(t=>t.sign>0).length,sell=T.length-buy,n=x=>x+" ETF"+(x===1?"":"s"),p2=v=>pct(v,2,1);
+  const few=a=>a.length>3?a.slice(0,3).join(", ")+` and ${a.length-3} more`:joinAnd(a),counts=t=>Math.max(-CAP,Math.min(CAP,t.pct));
+  let s1=`${buy?n(buy):"No ETF"} chose to put more of ${buy===1?"its":"their"} money into ${name} over the last 5 days, and ${sell||"none"} chose to put in less. Added up, that is <b>${pts(r.comp)}</b>, which is the score.`;
   const nw=T.filter(t=>t.new).map(t=>t.t),ex=T.filter(t=>t.exit).map(t=>t.t);
   if(nw.length)s1+=` It is a brand new holding for ${esc(few(nw))}.`;
   if(ex.length)s1+=` ${esc(few(ex))} sold ${ex.length>1?"their":"its"} entire stake.`;
-  const top=T[0],share=Math.abs(top.usd)/gross,big=T.reduce((a,t)=>Math.abs(t.pct)>Math.abs(a.pct)?t:a),mx=Math.abs(big.pct);
-  const agree=Math.abs(buy.length-sell.length)>=3&&Math.max(buy.length,sell.length)>=2*Math.min(buy.length,sell.length);
-  let s2=T.length>1&&share>=.6?`Most of the trading (${usd(Math.abs(top.usd))} ${top.sign>0?"bought":"sold"}) was by ${esc(top.t)}, a ${STYLE_WORD[top.style]||""} ETF from ${esc(top.co)}. `:"";
-  s2+=mx>=.005?`The biggest move for its size was ${esc(big.t)}, which ${big.sign>0?"put":"took"} ${pct(mx,1)} of the whole ETF ${big.sign>0?"into":"out of"} this stock.`
-     :agree?`The trades are small next to each ETF's size (at most ${pct(mx,2)}), so the signal is how many ETFs agree, not one big bet.`
-     :buy.length&&sell.length?`The ETFs do not agree with each other, so this is a mixed signal.`
-     :`The trades are small next to each ETF's size (at most ${pct(mx,2)}), so treat it as mild interest.`;
-  const mxu=Math.max(...T.map(t=>Math.abs(t.usd)))||1,word=t=>t.new?"New buy":t.exit?"Sold all":t.sign>0?"Bought":"Sold";
-  const line=t=>`<span title="${esc(t.n)}"><b>${esc(t.t)}</b><small>${esc(t.co)}, ${STYLE_WORD[t.style]||esc(t.style)}</small></span><span class="${t.sign>0?"pos":"neg"}" style="font-size:12px">${word(t)}</span><span class="t" style="width:${Math.max(4,Math.round(100*Math.abs(t.usd)/mxu))}%;background:${t.sign>0?"var(--buy)":"var(--sell)"}"></span><span class="a ${cls(t.usd)}">${usd(t.usd,1)}</span>`;
-  const full=mini([["ETF","l"],["Name","l"],["Company","l"],["Style","l"],["Action","l"],["% of the ETF",""],["Dollars",""]],T.map(t=>`<tr><td class="l">${esc(t.t)}</td><td class="l dim">${esc(t.n)}</td><td class="l dim">${esc(t.co)}</td><td class="l dim">${esc(t.style)}</td><td class="l ${t.sign>0?"pos":"neg"}">${word(t)}</td><td class="n">${pct(t.pct,2,1)}</td><td class="n ${cls(t.usd)}">${usd(t.usd,1)}</td></tr>`));
-  return`<div class="ex"><h4>Who is trading it · last 5 days</h4><p class="plain">${s1} ${s2}</p><div class="tl">${T.slice(0,8).map(line).join("")}</div><details class="vdet"><summary>${T.length>8?`Show all ${T.length} ETFs`:"Show the numbers"}</summary>${full}</details></div>`;
+  const top=T[0];s1+=` The biggest move was ${esc(top.t)}, which ${top.sign>0?"added":"cut"} ${pct(Math.abs(top.pct),2)} of its whole portfolio${Math.abs(top.pct)>CAP?" (only 0.25% counts, so one ETF cannot decide the score)":""}.`;
+  const mx=Math.abs(top.pct)||1,word=t=>t.new?"New buy":t.exit?"Sold all":t.sign>0?"Added":"Cut";
+  const line=t=>`<span title="${esc(t.n)}"><b>${esc(t.t)}</b><small>${esc(t.co)}, ${STYLE_WORD[t.style]||esc(t.style)}</small></span><span class="${t.sign>0?"pos":"neg"}" style="font-size:12px">${word(t)}</span><span class="t" style="width:${Math.max(4,Math.round(100*Math.abs(t.pct)/mx))}%;background:${t.sign>0?"var(--buy)":"var(--sell)"}"></span><span class="a ${cls(t.pct)}">${p2(t.pct)}</span>`;
+  const full=mini([["ETF","l"],["Company","l"],["Weight 5 days ago",""],["Price moves",""],["ETF's choice",""],["Weight now",""],["Counts as",""],["Dollars",""]],T.map(t=>`<tr><td class="l" title="${esc(t.n)}">${esc(t.t)}</td><td class="l dim">${esc(t.co)}</td><td class="n dim">${pct(t.w0,2)}</td><td class="n dim">${p2(t.w1-t.w0-t.pct)}</td><td class="n ${cls(t.pct)}">${p2(t.pct)}</td><td class="n dim">${pct(t.w1,2)}</td><td class="n ${cls(t.pct)}">${p2(counts(t))}</td><td class="n dim">${usd(t.usd,1)}</td></tr>`));
+  return`<div class="ex"><h4>Who is trading it · last 5 days</h4><p class="plain">${s1}</p><div class="tl">${T.slice(0,8).map(line).join("")}</div><details class="vdet"><summary>${T.length>8?`Show all ${T.length} ETFs and how each one counts`:"Show how each one counts"}</summary>${full}</details></div>`;
 }
 
 /* ---------- 2. ETF Leaderboard ---------- */

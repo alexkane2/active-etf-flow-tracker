@@ -65,7 +65,7 @@ class FlowTests(unittest.TestCase):
         grown = {k: (sh * 1.1, mv * 1.1) for k, (sh, mv) in base.items()}
         st.put(DAYS[1], "X", dict(grown, AAA=(1100, 110000)), {"so": 1100000})        # 10% inflow, AAA scaled 10%
         by, pairs = data.build_moves(st.universe())
-        self.assertEqual(pairs[("X", DAYS[1])]["method"], "shares outstanding")
+        self.assertAlmostEqual(pairs[("X", DAYS[1])]["g_so"], 1.1)
         self.assertAlmostEqual(pairs[("X", DAYS[1])]["g"], 1.1)
         self.assertEqual(moves_for(by, "X", "AAA"), [])
         st.close()
@@ -83,6 +83,28 @@ class FlowTests(unittest.TestCase):
         self.assertEqual(m[0]["kind"], "add")
         st.close()
 
+    def test_a_late_share_count_does_not_look_like_buying_everything(self):
+        st = Store(["X"], {"t1": ("Co1", ["X"])})
+        base = filler(30)
+        st.put(DAYS[0], "X", dict(base, AAA=(1000, 50000)), {"so": 1000000})
+        grown = {k: (sh * 1.13, mv * 1.13) for k, (sh, mv) in base.items()}
+        st.put(DAYS[1], "X", dict(grown, AAA=(1500, 75000)), {"so": 1000000})         # 13% inflow, count not updated yet
+        by, _ = data.build_moves(st.universe())
+        self.assertEqual([m["k"] for lst in by.values() for m in lst], ["AAA"])         # only the real purchase
+        st.close()
+
+    def test_large_positions_decide_what_the_fund_did(self):
+        st = Store(["X"], {"t1": ("Co1", ["X"])})
+        small = filler(30, sh=100)                                                     # 60% of names, 2% of the money
+        big = {"B%02d" % i: (10000, 500000.0) for i in range(20)}
+        st.us.update({k: [50e9, "United States", "c", "Industrials"] for k in big})
+        json.dump(st.us, open(st.D + "/us.json", "w"))
+        st.put(DAYS[0], "X", dict(small, **big))
+        st.put(DAYS[1], "X", dict(small, **{k: (sh * .92, mv * .92) for k, (sh, mv) in big.items()}))   # 8% paid out from big ones
+        by, _ = data.build_moves(st.universe())
+        self.assertEqual([m for lst in by.values() for m in lst if m["k"] in big], [])
+        st.close()
+
     def test_median_method_without_shares_outstanding(self):
         st = Store(["X"], {"t1": ("Co1", ["X"])})
         base = filler(30)
@@ -90,7 +112,7 @@ class FlowTests(unittest.TestCase):
         grown = {k: (sh * 1.05, mv * 1.05) for k, (sh, mv) in base.items()}
         st.put(DAYS[1], "X", dict(grown, AAA=(1050, 105000)))                         # everything up 5%: pure flow
         by, pairs = data.build_moves(st.universe())
-        self.assertTrue(pairs[("X", DAYS[1])]["method"].startswith("median"))
+        self.assertTrue(pairs[("X", DAYS[1])]["method"].startswith("weighted median"))
         self.assertEqual([m for lst in by.values() for m in lst], [])
         st.close()
 
@@ -105,6 +127,13 @@ class SplitTests(unittest.TestCase):
         self.assertEqual(moves_for(by, "X", "SPLT"), [])
         self.assertEqual(data.split_factor(1000, 200000, 2000, 201000), 2)
         st.close()
+
+
+class PriceJumpTests(unittest.TestCase):
+    def test_a_big_price_jump_is_not_a_split(self):
+        self.assertEqual(data.split_factor(1000, 100000, 1000, 150000), 1.0)
+        self.assertEqual(data.split_factor(1000, 100000, 1000, 50000), 1.0)
+        self.assertEqual(data.split_factor(1000, 100000, 100, 100500), 1 / 10)           # a real 1-for-10
 
 
 class MissingDataTests(unittest.TestCase):
@@ -211,9 +240,9 @@ class EtfVoteTests(unittest.TestCase):
 
 class ScoreTests(unittest.TestCase):
     def test_no_activity_is_neutral(self):
-        self.assertEqual(score.composite({5: {}, 30: {}}, "AAA"), 50.0)
+        self.assertEqual(score.composite({5: {}}, "AAA"), 0.0)
 
-    def test_scores_stay_between_0_and_100(self):
+    def test_one_etf_can_never_add_more_than_the_cap(self):
         teams = {"t%d" % i: ("Co%d" % i, ["X%d" % i]) for i in range(8)}
         funds = sorted(f for c, fl in teams.values() for f in fl)
         st = Store(funds, teams)
@@ -225,10 +254,7 @@ class ScoreTests(unittest.TestCase):
         U = st.universe()
         by, _ = data.build_moves(U)
         r = score.window_scores(U, by, DAYS[-1], 5)["NEW"]
-        self.assertLessEqual(r["ics"], 100)
-        self.assertGreater(r["ics"], 80)
-        weights = sum(score.WEIGHTS.values())
-        self.assertAlmostEqual(weights, 1.0)
+        self.assertAlmostEqual(r["ics"], 8 * 0.25)                                       # 8 ETFs, 0.25 points each at most
         st.close()
 
     def test_balanced_buying_and_selling_is_near_neutral(self):
@@ -243,12 +269,25 @@ class ScoreTests(unittest.TestCase):
         r = score.window_scores(U, by, DAYS[1], 5)["AAA"]
         self.assertAlmostEqual(r["c"]["cons"], 0.0)
         self.assertAlmostEqual(r["c"]["size"], 0.0, places=3)
-        self.assertLess(abs(r["ics"] - 50), 5)
+        self.assertLess(abs(r["ics"]), 0.05)
         st.close()
 
 
-class SimpleScoreTests(unittest.TestCase):
-    """ICS-3.1: ETFs buying two thirds, trade size one third; ETF size plays no part."""
+class WeightScoreTests(unittest.TestCase):
+    """ICS-4.0: the score is the weight ETFs chose to add, capped per ETF and summed."""
+
+    def test_the_score_is_the_weight_added_without_the_price_move(self):
+        st = Store(["X"], {"t1": ("Co1", ["X"])})
+        base = filler(99, sh=1000, px=100.0)                                            # 99 holdings of $100,000
+        st.us.update({k: [50e9, "United States", "c", "Industrials"] for k in base})
+        json.dump(st.us, open(st.D + "/us.json", "w"))
+        st.put(DAYS[0], "X", dict(base, AAA=(1000, 100000), BBB=(1000, 100000)))
+        st.put(DAYS[1], "X", dict(base, AAA=(1000, 150000), BBB=(1100, 110000)))       # AAA +50% in price; BBB 100 shares bought
+        U = st.universe()
+        W = score.window_scores(U, data.build_moves(U)[0], DAYS[1], 5)
+        self.assertNotIn("AAA", W)
+        self.assertAlmostEqual(W["BBB"]["ics"], 100 * 10000 / (99 * 100000 + 260000), places=3)
+        st.close()
 
     def _score(self, n_teams, shares_after, us=None):
         teams = {"t%d" % i: ("Co%d" % i, ["X%d" % i]) for i in range(n_teams)}
@@ -266,12 +305,6 @@ class SimpleScoreTests(unittest.TestCase):
         r = score.window_scores(U, by, DAYS[1], 5)["AAA"]
         st.close()
         return r
-
-    def test_only_two_parts_count(self):
-        self.assertEqual(set(score.WEIGHTS), {"cons", "size"})
-        r = self._score(2, 1500)
-        want = 50 + 50 * sum(w * r["c"][c] for c, w in score.WEIGHTS.items())
-        self.assertAlmostEqual(r["ics"], round(want, 2), places=2)
 
     def test_more_etfs_beat_one_big_buyer(self):
         one = self._score(1, 100000)                       # one ETF, enormous purchase
@@ -298,11 +331,8 @@ class SimpleScoreTests(unittest.TestCase):
         self.assertGreater(small["c"]["usd"], large["c"]["usd"])
         self.assertEqual(small["net"], large["net"])
 
-    def test_selling_lowers_every_part(self):
-        r = self._score(3, 500)
-        self.assertLess(r["ics"], 50)
-        for c in score.WEIGHTS:
-            self.assertLess(r["c"][c], 0)
+    def test_selling_gives_a_minus_score(self):
+        self.assertLess(self._score(3, 500)["ics"], 0)
 
 
 class ValueTests(unittest.TestCase):

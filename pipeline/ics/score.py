@@ -1,22 +1,21 @@
-"""Institutional Conviction Score (ICS), one vote per ETF since ICS-3.0.
+"""The score (ICS-4.0): how much weight the tracked ETFs chose to add to a stock over the last 5 trading days.
 
-ICS = 50 + 50 x (2/3 ETFs + 1/3 TradeSize), clamped 0..100.
-  ETFs      (cons): ETFs buying minus ETFs selling. Every ETF counts the same.
-  TradeSize (size): how big the trades are against each ETF's own assets.
-Neither part depends on how large an ETF is. Each is on a signed -1..+1 scale, so selling counts against a stock in both. A stock with no
-discretionary activity in the window scores exactly 50. Net dollars against market value (usd), persistence, existing conviction and entries/exits are still
-calculated for reference (row["c"]) but no longer count toward the score. See METHODOLOGY.md for every constant below.
-In this file a "team" is one voter, which is one ETF.
+For each ETF: its trades in the stock as a share of the whole ETF. That is the change in the stock's weight with the part
+caused by price moves and by investor money taken out. One ETF counts for at most 0.25 points either way, so no single fund
+can decide a score. The score is the plain sum over all ETFs, in percentage points: 0 means no net choice, minus means they
+cut it. Every ETF counts the same whatever its size.
+
+Votes, dollars, persistence, existing conviction and entries/exits are still calculated for reference (row["c"]) but do not
+count. See METHODOLOGY.md for every constant below. In this file a "team" is one voter, which is one ETF.
 """
 import math
 
 from . import cal
 
-WEIGHTS = {"cons": 2 / 3, "size": 1 / 3}
 WINDOWS = (1, 5, 20, 30, 60)
-COMPOSITE = ((5, 0.8), (30, 0.2))
+SCORE_WINDOW = 5         # trading days
 TEAM_MIN = 1e-5          # an ETF counts as a buyer or seller once its net trade is at least 0.1 bp of its assets
-SIZE_CAP = 0.0025        # one ETF's trade is capped at 0.25% of its assets, so one ETF alone gives at most ~0.24
+SIZE_CAP = 0.0025        # the most one ETF can add to or take off a score: 0.25% of its assets
 SIZE_SCALE = 0.01        # tanh scale: twice the 27-team value (0.005), because summed trade sizes run about twice as large
 DOLLAR_CAP = 0.001       # reference only: one ETF's net dollars are capped at 0.1% of the company's market value (at most ~0.46 alone)
 DOLLAR_SCALE = 0.002     # tanh scale for net dollars / market cap; summed dollars did not change with one vote per ETF
@@ -179,10 +178,10 @@ def window_scores(U, by_date, E, N, quality=None, teams=None, raw=False):
         entry = (new_w - exit_w) / (act_w + 1.0)
         usd = math.tanh(usd_sum / DOLLAR_SCALE)
         comp = {"cons": cons, "size": size, "usd": usd, "pers": pers, "conv": conv, "entry": entry}
-        ics = clamp(50 + 50 * sum(w * comp[c] for c, w in WEIGHTS.items()), 0, 100)
+        ics = 100 * size_sum                                  # the score, in percentage points of weight
         cw = conf_num / conf_den if conf_den else 0.6
         conf = cw * min(1.0, cov / 0.85)
-        row = {"ics": round(ics, 2), "c": {c: round(v, 4) for c, v in comp.items()},
+        row = {"ics": round(ics, 3), "c": {c: round(v, 4) for c, v in comp.items()},
                "tb": nb, "ts": ns, "fb": fb, "fs": fs, "co": len(companies), "cb": len(cos_b), "cs": len(cos_s), "net": round(net),
                "nw": sum(1 for r in teams_rows if r["new"]), "ex": sum(1 for r in teams_rows if r["exit"]),
                "pat": pattern, "conf": round(conf, 3), "cl": conf_label(conf), "hist": round(min(1.0, hist_frac), 3),
@@ -216,8 +215,8 @@ def _pattern(p0, db, ds, recent, early, teams_rows):
 
 
 def composite(scores_by_n, k):
-    """Composite Conviction Score: 80% 5-day, 20% 30-day ICS (50 where a window has no activity)."""
-    return round(sum(w * scores_by_n.get(n, {}).get(k, {}).get("ics", 50.0) for n, w in COMPOSITE), 2)
+    """The score of one stock: its 5-day weight added (0 without activity)."""
+    return scores_by_n.get(SCORE_WINDOW, {}).get(k, {}).get("ics", 0.0)
 
 
 def all_windows(U, by_date, E, quality=None, teams=None, windows=WINDOWS, raw_for=()):

@@ -61,7 +61,7 @@ def buy_time_utc(R):
     return t.astimezone(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
-UNIVERSE = "diversified+dimensional, one vote per ETF"          # which funds vote (saved with each daily list)
+UNIVERSE = "diversified+dimensional, weight added"          # which funds vote (saved with each daily list)
 
 
 def make_week(D, R, cfg, teams, prev, one_off_at=None):
@@ -192,39 +192,32 @@ def build(D, out):
     sdir = D + "/scores"
     comp = {k: score.composite(W, k) for k in set(W[5]) | set(W[30])}
     save("%s/%s.json" % (sdir, E), {"date": E, "method": METHOD_VERSION, "built": now_iso(), "coverage": round(cov, 3),
-                                    "s": {k: [comp[k], W[5].get(k, {}).get("ics", 50),
-                                              W[30].get(k, {}).get("ics", 50)] for k in comp}})
+                                    "s": {k: [comp[k], W[5].get(k, {}).get("ics", 0),
+                                              W[30].get(k, {}).get("ics", 0)] for k in comp}})
     prior = sorted(x[:10] for x in os.listdir(sdir) if x[:10] < E)
     for d in U.dates[1:]:                                   # fill any missing earlier days once (marked reconstructed)
         if d < E and d not in prior:
             Wd = {n: score.window_scores(U, by, d, n, None) for n in (5, 30)}
             cd = {k: score.composite(Wd, k) for k in set(Wd[5]) | set(Wd[30])}
             save("%s/%s.json" % (sdir, d), {"date": d, "method": METHOD_VERSION, "built": now_iso(), "reconstructed": True,
-                                            "s": {k: [cd[k], Wd[5].get(k, {}).get("ics", 50),
-                                                      Wd[30].get(k, {}).get("ics", 50)] for k in cd}})
-    hist = sorted(x[:10] for x in os.listdir(sdir))
-    back5 = cal.add(E, -5)
-    ref = max((d for d in hist if d <= back5), default=None)
-    ref_s = load("%s/%s.json" % (sdir, ref), {}).get("s", {}) if ref else {}
-
+                                            "s": {k: [cd[k], Wd[5].get(k, {}).get("ics", 0),
+                                                      Wd[30].get(k, {}).get("ics", 0)] for k in cd}})
     # ---- stock rankings -----------------------------------------------------------------------------------------
     keys = set().union(*[set(W[n]) for n in W])
     ctx_elig = {}
     for k in keys:
-        why, notes = portfolio.eligibility(U, k, E, W[5], comp.get(k, 50))
+        why, notes = portfolio.eligibility(U, k, E, W[5], comp.get(k, 0))
         ctx_elig[k] = (why, notes)
     rows = []
     for k in keys:
         s = U.sec.get(k, {})
         us = U.us.get(k)
         mc = us[0] if us else s.get("m", 0)
-        c = comp.get(k, 50.0)
-        old = ref_s.get(k, [50.0])[0] if ref else None
-        trend = None if old is None else round(c - old, 1)
+        c = comp.get(k, 0.0)
         r5 = W[5].get(k)
         rows.append({
             "k": k, "n": portfolio.name(U, k), "sec": portfolio.sector(U, k), "mc": mc,
-            "comp": c, "trend": trend, "dir": None if trend is None else ("Rising" if trend >= 5 else "Falling" if trend <= -5 else "Stable"),
+            "comp": c,
             "ics": {str(n): W[n][k]["ics"] for n in W if k in W[n]},
             "hist": {str(n): W[n][k]["hist"] for n in W if k in W[n]},
             "c": r5["c"] if r5 else None,
@@ -247,11 +240,16 @@ def build(D, out):
     for i, r in enumerate(rows, 1):
         r["rank"] = i
     detail = {}
+    start = cal.prev_td(cal.back(E, 5)[0])                  # the close before the 5-day window
+
+    def weight(f, k, d):
+        e = U.at(f, d)
+        return round(e.us[k][1] / e.aum, 6) if e and e.aum and k in e.us else 0.0
     for k, r in W[5].items():
         tl = []
         for t in r.get("teams", []):
             tm = U.teams[t["t"]]
-            tl.append({"t": t["t"], "n": tm["name"], "co": tm["company"], "style": tm["style"], "pct": round(t["pct"], 6),
+            tl.append({"t": t["t"], "n": tm["name"], "co": tm["company"], "style": tm["style"], "pct": round(t["pct"], 6), "w0": weight(t["t"], k, start), "w1": weight(t["t"], k, E),
                        "usd": round(t["usd"]), "sign": t["sign"], "new": t["new"], "exit": t["exit"], "conv": round(t["conv"], 3)})
         detail[k] = sorted(tl, key=lambda x: -x["pct"])
 
@@ -362,21 +360,15 @@ def build(D, out):
 
     # ---- ETF universe -----------------------------------------------------------------------------------------------
     health = load(D + "/health.json", {"funds": {}, "runs": []})
-    meth = {}
-    for (fid, d), p in pairs.items():
-        if d > cal.add(E, -20):
-            meth.setdefault(fid, []).append(p.get("method", "skipped"))
     funds_out = []
     for fid, fc in U.cfg.items():
         e = U.at(fid, E)
         h = health.get("funds", {}).get(fid, {})
-        ms = meth.get(fid, [])
-        so_share = sum(1 for m in ms if m == "shares outstanding") / len(ms) if ms else 0
         tm = U.teams[U.team_of[fid]]
         funds_out.append({"id": fid, "name": load(D + "/funds.json", {}).get(fid, {}).get("name") or fc.get("name", fid),
                           "issuer": fc["issuer"], "style": tm["style"], "conv": fc.get("conv", "close"),
                           "last": e.date if e else None, "fresh": bool(e and e.date == E), "aum": round(e.aum) if e else None,
-                          "n": len(e.pos) if e else None, "so": bool(e and e.meta.get("so")), "so_share": round(so_share, 2),
+                          "n": len(e.pos) if e else None, "so": bool(e and e.meta.get("so")),
                           "flags": U.flags.get(fid, [])[-3:], "fails": h.get("fails", 0), "last_error": h.get("last_error", ""),
                           "last_ok": h.get("last_ok"), "perf": fundperf.get(fid),
                           "bench": (fundperf.get(fid) or {}).get("bench") or quality.fund_benchmark(fc.get("name") or tm["name"]),
@@ -387,7 +379,7 @@ def build(D, out):
     meta = {"method": METHOD_VERSION, "built": now_iso(), "asof": E, "latest_file": U.dates[-1], "coverage": round(cov, 3),
             "fresh": nf, "active": na, "funds": len(U.cfg), "history_days": len(U.dates),
             "first_date": U.dates[0], "windows": list(score.WINDOWS), "weeks_made": made, "live_from": live_from,
-            "weights": score.WEIGHTS, "composite": score.COMPOSITE,
+            "score": {"days": score.SCORE_WINDOW, "cap": score.SIZE_CAP},
             "value_cfg": {"version": value.CFG["version"], "groups": value.CFG["groups"], "categories": value.CFG["categories"],
                           "metrics": {m: {"cat": v["cat"], "label": v["label"], "weight": v["weight"]} for m, v in value.CFG["metrics"].items()}}}
     save(out + "/rankings.json", {"meta": meta, "rows": rows})
