@@ -295,7 +295,7 @@ def build_moves(U):
                 if usd == 0 and kind not in ("new", "exit"):
                     continue
                 by_date.setdefault(e1.date, []).append({
-                    "d": e1.date, "f": fid, "t": team, "k": k, "usd": usd, "pct": pct, "kind": kind,
+                    "d": e1.date, "f": fid, "t": team, "k": k, "usd": usd, "pct": pct, "sh": disc if usd else 0.0, "kind": kind,
                     "w0": m0 / e0.aum if e0.aum else 0.0, "w1": m1 / e1.aum if e1.aum else 0.0, "rk": e0.rank(m0),
                     "conf": conf, "ca": False, "s0": s0a, "s1": s1, "gap": gap, "split": f != 1.0})
     for d, mv in by_date.items():

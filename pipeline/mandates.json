@@ -1,0 +1,10 @@
+{
+ "_about": "What each voting ETF is built to buy. Used by the filter and the 'clustered buyers' flag in Stock Rankings. An ETF missing here shows as Other.",
+ "US large core": ["CGUS","CGBL","JUSA","HELO","JOYT","LCDS","JPEF","DYNF","ENHU","INRO","THRO","LCTU","BLCR","BFLX","BDYN","BROL","GRNY","GSPY","AVUS","AVLC","AVSU","AVUQ","DFAC","DCOR","DXUV","DUHP","DFSU"],
+ "US large growth": ["CGGR","JGRO","LGDS","HEQQ","BGRO","ARKK","ATFV","CNEQ","RONB"],
+ "US large value": ["CGDV","CGCV","LVDS","JAVA","JLVP","JDIV","ENHV","BLCV","AVLV","DFVX","DFUV","DFLV","GVLU","TGLR"],
+ "US small and mid": ["CGMM","MCDS","SCDS","JMEE","JPSV","TSME","TSCV","GRNJ","BCSM","AVUV","AVSC","AVMC","AVMV","FRTY","DFAT","DFSV","DFAS","DUSG","DFMC"],
+ "Global": ["CGGO","CGGE","CGDG","JALL","JGLO","BCGD","BDVL"],
+ "International": ["CGXU","CGIE","CGIC","JIRE","HOLA","JIVE","JIG","JIDE","IDYN","ENHI","LCTD","BIDD","TILC"],
+ "Emerging markets": ["CGNG","JADE","JEMA","JCHI","ENHE","BCEM"]
+}

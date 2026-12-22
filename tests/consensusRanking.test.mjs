@@ -1,0 +1,77 @@
+// Ranking engine checks: node --test tests/consensusRanking.test.mjs (also run by tests/test_ics.py, so every daily build runs them)
+import test from "node:test";
+import assert from "node:assert/strict";
+import { rankStocks, signal, shrink, voteWeights, direction, RULES } from "../lib/consensusRanking.js";
+
+const T = (w = 0.0025, change = 0.2, age = 0) => [w, change, w * 1e8, w * 1e6, age];
+/** stocks: {K: [trade or null per ETF]}, one 10-day period; every ETF held 1% before. */
+const make = (stocks, fund = i => ({ mandate: "M" + (i % 5), co: "C" + (i % 5), style: "quant", aum: 1e9 })) => {
+  const n = Math.max(...Object.values(stocks).map(a => a.length));
+  return { asOf: "2026-12-21", windows: [10], funds: [...Array(n).keys()].map(i => ({ id: "F" + i, asOf: "2026-12-21", ...fund(i) })),
+    pairs: Object.fromEntries(Object.entries(stocks).map(([k, a]) => [k, a.flatMap((t, i) => t ? [[i, 0.01 + t[0], [0.01], [t]]] : [])])) };
+};
+const buy = n => Array(n).fill(T()), sell = n => Array(n).fill(T(-0.0025, -0.2));
+const by = (rows, k) => rows.find(r => r.k === k);
+
+test("breadth is buyers minus sellers over the ETFs that traded", () => {
+  const r = rankStocks(make({ A: [...buy(14), ...sell(3)] }))[0];
+  assert.deepEqual([r.buyers, r.sellers, r.active, r.level], [14, 3, 17, "High"]);
+  assert.ok(Math.abs(r.breadth - 11 / 17) < 1e-9);
+});
+test("shrinkage: 2 of 2 does not beat broad agreement", () => {
+  const rows = rankStocks(make({ TINY: buy(2), BROAD: [...buy(14), ...sell(3)] }));
+  assert.deepEqual(rows.map(r => r.k), ["BROAD", "TINY"]);
+  assert.equal(by(rows, "TINY").breadth, 1);
+  assert.ok(shrink(2) < shrink(17) && shrink(0) === 0);
+});
+test("equal agreement: more ETFs rank higher, and exact ties have a fixed order", () => {
+  assert.deepEqual(rankStocks(make({ ONE: buy(1), B: buy(3), A: buy(3) })).map(r => r.k), ["A", "B", "ONE"]);
+});
+test("one whale trade cannot take over", () => {
+  assert.equal(signal(T(0.9, 50), 10), 1);                                   // a vote never exceeds 1
+  const s = { WHALE: [T(0.9, 50), ...sell(3)], WIDE: buy(4) }, big = i => ({ aum: i ? 1e8 : 1e12 });
+  for (const weighting of ["equal", "sqrtAum"]) {
+    const rows = rankStocks(make(s, big), { weighting });
+    assert.equal(rows[0].k, "WIDE");
+    if (weighting === "equal") assert.ok(by(rows, "WHALE").score < 0);       // three sellers outvote one whale
+  }
+  assert.ok(by(rankStocks(make(s, big), { view: "adds" }), "WHALE").addWeight <= RULES.addCap);
+});
+test("noise and passive scaling (no active trade) are not votes", () => {
+  assert.equal(direction(0), 0);
+  assert.equal(direction(T(0.00005, 0.5)), 0);                               // under 0.01% of the ETF
+  assert.equal(direction(T(0.0005, 0.02)), 0);                               // 2% of the position and small
+  assert.equal(direction(T(0.002, 0.02)), 1);                                // 2% of a very large position is a real trade
+  assert.equal(rankStocks(make({ A: [T(0.0005, 0.02)] })).length, 0);
+});
+test("recent trades count more", () => {
+  assert.ok(signal(T(0.001, 0.2, 0), 10) > signal(T(0.001, 0.2, 9), 10));
+  assert.ok(signal(T(0.001, 0.2, 9), 10) >= 0.5);
+});
+test("missing optional fields fall back instead of failing", () => {
+  const sig = make({ A: [[0.002, null], [0.002, 0.3], [0.002, 0.3]] }, () => ({ aum: null, asOf: null }));
+  sig.pairs.A[0][2] = [null];
+  const r = rankStocks(sig, { weighting: "sqrtAum" })[0];
+  assert.ok(Number.isFinite(r.score));
+  assert.deepEqual([r.raw, r.mandates, r.cluster, r.contributors.find(c => c.fund.id === "F0").direction], [null, 1, null, "Added"]);
+  assert.deepEqual(voteWeights([{ id: "x" }, { id: "y", aum: 4e9 }], "sqrtAum"), [1, 1]);
+});
+test("clustered buyers are flagged, spread-out buyers are not", () => {
+  const c = rankStocks(make({ A: buy(5) }, i => ({ mandate: i < 4 ? "Growth" : "Value", co: "C" + i })))[0];
+  assert.deepEqual([c.cluster.by, c.cluster.name, c.mandates], ["mandate", "Growth", 2]);
+  assert.equal(rankStocks(make({ A: buy(5) }))[0].cluster, null);
+  assert.equal(rankStocks(make({ A: buy(4) }, i => ({ mandate: "M" + i, co: "Same" })))[0].cluster.by, "company");
+});
+test("directions, fresh initiations and filters", () => {
+  const sig = make({ A: [T(0.01, null), T(), T(-0.01, -1), T(-0.0025, -0.2)] }, i => ({ style: i ? "quant" : "discretionary" }));
+  sig.pairs.A[0][2] = [0]; sig.pairs.A[2][1] = 0;
+  const r = rankStocks(sig)[0];
+  assert.deepEqual(Object.fromEntries(r.contributors.map(c => [c.fund.id, c.direction])), { F0: "Initiated", F1: "Added", F2: "Exited", F3: "Trimmed" });
+  assert.equal(rankStocks(sig, { view: "fresh" })[0].fresh, 1);
+  assert.equal(rankStocks(sig, { style: "discretionary" })[0].active, 1);
+  assert.equal(rankStocks(sig, { style: "quant", view: "fresh" }).length, 0);
+});
+test("an ETF whose file is behind the date is marked late", () => {
+  const sig = make({ A: buy(2) }); sig.funds[1].asOf = "2026-12-18";
+  assert.deepEqual(rankStocks(sig)[0].contributors.map(c => c.late), [false, true]);
+});

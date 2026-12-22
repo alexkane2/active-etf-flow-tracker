@@ -16,6 +16,8 @@ Full method, formulas, sources and limitations: [METHODOLOGY.md](METHODOLOGY.md)
 - `legacy.html` and `data/agg.json`: the original Favor Score view and data, kept unchanged.
 - `pipeline/pipeline.py`: reads the holdings files and builds the Favor Score.
 - `pipeline/ics/`: the conviction engine (trade detection, scores, ETF track records, weekly portfolio, performance).
+- `src/lib/consensusRanking.ts`: the ranking engine. After editing it run `sh tools/build_engine.sh` (needs `tsc`), which
+  updates `lib/` and the copy inside `index.html`. `pipeline/mandates.json` says what each ETF is built to buy.
 - `pipeline/funds_config.json`, `pipeline/teams.json`: the funds tracked, and each one's company and style.
 - `state/`: saved holdings snapshots, run health, daily scores and the locked weekly lists.
 - `tests/`: automated checks.

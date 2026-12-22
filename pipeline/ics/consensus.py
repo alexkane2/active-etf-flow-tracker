@@ -1,60 +1,26 @@
-"""Consensus score (CA-2.0): which stocks are the most tracked ETFs adding to, with recent trades counting more?
+"""Consensus ranking (CR-1.0): prepares every ETF's trades for the ranking engine and runs it.
 
-1. For each period (1, 5, 15 and 30 trading days) every tracked ETF gets one vote per stock: +1 if its net trading raised the
-   position by at least 5% (or opened it), -1 if it cut it by at least 5% (or sold all of it), 0 otherwise. The change is
-   measured against the position before the ETF's first trade in the period. Price moves and investor money are already
-   taken out (data.py). Single-theme ETFs never vote.
-2. Each period's number is ETFs adding minus ETFs trimming.
-3. Score = 40% of the 1-day number + 30% of the 5-day + 20% of the 15-day + 10% of the 30-day.
-
-The periods overlap, so this is what makes recent trades count more: a trade on the latest day is in all four and counts 1.0,
-one from 2 to 5 days back 0.6, 6 to 15 days back 0.3, and 16 to 30 days back 0.1. The Value Score plays no part.
+This file turns the detected trades (data.py) into one compact table, data/ics/signals.json: for every ETF and stock, the weight
+now and before each period, and the net trade in each period. The scoring itself is src/lib/consensusRanking.ts. The page runs
+that code in the browser and this file runs the same code with node, so the page and the locked Tuesday list always agree.
 """
-from . import cal
-from .data import MAX_GAP
+import json
+import os
+import subprocess
 
-VERSION = "CA-2.0"
-WINDOWS = (1, 5, 15, 30)
-BLEND = {1: 0.4, 5: 0.3, 15: 0.2, 30: 0.1}   # share of each period in the score; shorter periods weigh more
-MIN_CHANGE = 0.05         # a position must change by at least 5% to count as adding or trimming
+from . import cal, data
+
+VERSION = "CR-1.0"
+WINDOWS = (1, 5, 10, 20)
+RANK_WINDOW = 10          # trading days: the default view, the top 10 and the tracked strategy (RULES.window in the engine)
+ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+MANDATES = {f: m for m, fs in json.load(open(os.path.join(ROOT, "pipeline", "mandates.json"))).items() if m != "_about" for f in fs}
 
 
 def voters(U, E):
-    """Every tracked ETF with a file at most MAX_GAP trading days before E (discretionary, quant and factor alike)."""
-    out = []
-    for f in U.teams:
-        e = U.at(f, E)
-        if e and cal.count_between(e.date, E) <= MAX_GAP:
-            out.append(f)
-    return out
-
-
-def window(U, by_date, E, n, funds=None):
-    """One period, as (votes, changes). changes: {(etf, ticker): how much its trades changed the position it held, 0.08 = +8%;
-    None if it held nothing before}, for every trade however small. votes: {ticker: {"add": ETFs adding, "cut": ETFs trimming, "v": {etf: (+1 or -1, trading days since its last
-    trade in that direction)}}} for every stock with at least one vote."""
-    funds = set(voters(U, E) if funds is None else funds)
-    per = {}                                                  # (fund, ticker) -> moves in the period, oldest first
-    for d in sorted(cal.back(E, n)):
-        for m in by_date.get(d, []):
-            if m["f"] in funds and not m["ca"]:
-                per.setdefault((m["f"], m["k"]), []).append(m)
-    out, chg = {}, {}
-    for (f, k), ms in per.items():
-        w0 = ms[0]["w0"]
-        net = sum(m["pct"] for m in ms)
-        opened = any(m["kind"] == "new" for m in ms) and net > 0
-        closed = any(m["kind"] == "exit" for m in ms) and net < 0
-        rel = net / w0 if w0 > 0 else (1.0 if net > 0 else -1.0 if net < 0 else 0.0)
-        chg[(f, k)] = max(rel, -1.0) if w0 > 0 else None
-        sign = 1 if (opened or rel >= MIN_CHANGE) else -1 if (closed or rel <= -MIN_CHANGE) else 0
-        if not sign:
-            continue
-        last = max(m["d"] for m in ms if m["pct"] * sign > 0)
-        r = out.setdefault(k, {"add": 0, "cut": 0, "v": {}})
-        r["add" if sign > 0 else "cut"] += 1
-        r["v"][f] = (sign, cal.count_between(last, E))
-    return out, chg
+    """Every tracked ETF with a file at most MAX_GAP trading days before E."""
+    es = ((f, U.at(f, E)) for f in U.teams)
+    return [f for f, e in es if e and cal.count_between(e.date, E) <= data.MAX_GAP]
 
 
 def weight(e, k):
@@ -62,50 +28,81 @@ def weight(e, k):
     return e.us[k][1] / e.aum if e and e.aum and k in e.us else 0.0
 
 
-def before(U, f, E, n):
-    """The ETF's last file before the period starts, or its first file when its history is shorter than the period."""
-    return U.at(f, cal.prev_td(cal.back(E, n)[0])) or U.series[f][0]
+def common(U, k):
+    """US-listed common stock or ADR: units, preferreds, notes and funds are left out."""
+    return k in U.us and U.us[k][2] == "c"
+
+
+def signals(U, by_date, E):
+    """The engine's input for signal date E (see the Signals type in src/lib/consensusRanking.ts)."""
+    ids = voters(U, E)
+    ix = {f: i for i, f in enumerate(ids)}
+    days = {n: set(cal.back(E, n)) for n in WINDOWS}
+    # the last file before each period; the ETF's first file when its history is shorter than the period
+    old = {(f, n): U.at(f, cal.prev_td(min(days[n]))) or U.series[f][0] for f in ids for n in WINDOWS}
+    moves = {}
+    for d in sorted(days[max(WINDOWS)]):
+        for m in by_date.get(d, []):
+            if m["f"] in ix and not m["ca"] and m["pct"] and common(U, m["k"]):
+                moves.setdefault((m["k"], m["f"]), []).append(m)
+    pairs = {}
+    for (k, f), ms in moves.items():
+        trades = []
+        for n in WINDOWS:
+            w = [m for m in ms if m["d"] in days[n]]
+            if not w:
+                trades.append(0)
+                continue
+            net, w0 = sum(m["pct"] for m in w), w[0]["w0"]
+            last = max((m["d"] for m in w if m["pct"] * net > 0), default=w[-1]["d"])
+            trades.append([round(net, 6), round(max(net / w0, -1.0), 3) if w0 > 0 else None, round(sum(m["usd"] for m in w)),
+                           round(sum(m["sh"] for m in w)), cal.count_between(last, E)])
+        pairs.setdefault(k, []).append([ix[f], round(weight(U.at(f, E), k), 5), [round(weight(old[f, n], k), 5) for n in WINDOWS], trades])
+    hold, raw = {}, {}
+    for f, i in ix.items():
+        for k, v in U.at(f, E).us.items():
+            if k in pairs and v[0] > 0:
+                hold.setdefault(k, []).append(i)
+        # unadjusted dollars: every share change, including the part caused by investors joining or leaving the ETF
+        for e0, e1 in zip(U.series[f], U.series[f][1:]):
+            if e1.date not in days[max(WINDOWS)] or cal.count_between(e0.date, e1.date) > data.MAX_GAP:
+                continue
+            for k in set(e0.us) | set(e1.us):
+                if k not in pairs:
+                    continue
+                (s0, m0), (s1, m1) = (e.us.get(k, (0.0, 0.0, True))[:2] for e in (e0, e1))
+                ds = s1 - s0 * data.split_factor(s0, m0, s1, m1)
+                px = m1 / s1 if s1 > 0 else m0 / s0 if s0 > 0 else 0
+                for j, n in enumerate(WINDOWS):
+                    if ds and e1.date in days[n]:
+                        r = raw.setdefault(k, [{} for _ in WINDOWS])[j]
+                        r[i] = r.get(i, 0) + ds * px
+    return {"asOf": E, "windows": list(WINDOWS), "default": RANK_WINDOW,
+            "funds": [{"id": f, "name": U.teams[f]["name"], "co": U.teams[f]["company"], "mandate": MANDATES.get(f, "Other"),
+                       "style": U.teams[f]["style"], "aum": round(U.at(f, E).aum), "asOf": U.at(f, E).date} for f in ids],
+            "pairs": pairs, "hold": hold,
+            "raw": {k: [[[i, round(v)] for i, v in r.items() if round(v)] for r in rs] for k, rs in raw.items()}}
+
+
+def rank(sig, **options):
+    """Run the engine: ranked rows, best first."""
+    p = subprocess.run(["node", os.path.join(ROOT, "tools", "rank.mjs")], input=json.dumps({"signals": sig, "options": options}),
+                       capture_output=True, text=True, timeout=120)
+    if p.returncode:
+        raise RuntimeError("ranking engine failed: " + p.stderr[-400:])
+    return json.loads(p.stdout)
 
 
 def scores(U, by_date, E):
-    """{ticker: {"s": score, "own": ETFs holding it now, "nf": voting ETFs, "w": {period: [adding, trimming]},
-    "v": [[etf, its part of the score, days since its last trade, weight now, [weight before each period],
-    [position change from trading in each period, None if it did not trade]], ...]}} for every stock with a vote."""
-    funds = voters(U, E)
-    got = {n: window(U, by_date, E, n, funds) for n in WINDOWS}
-    W, chg = {n: g[0] for n, g in got.items()}, {n: g[1] for n, g in got.items()}
-    old = {(f, n): before(U, f, E, n) for f in funds for n in WINDOWS}
-    out = {}
-    for k in set().union(*W.values()):
-        part, age = {}, {}
-        for n in WINDOWS:
-            for f, (sign, a) in W[n].get(k, {"v": {}})["v"].items():
-                part[f] = part.get(f, 0.0) + BLEND[n] * sign
-                age[f] = min(a, age.get(f, a))
-        own = 0
-        for f in funds:
-            e = U.at(f, E)
-            own += bool(e and k in e.us and e.us[k][0] > 0)
-        out[k] = {"s": round(sum(part.values()), 2) + 0.0, "own": own, "nf": len(funds),
-                  "w": {n: [W[n][k]["add"], W[n][k]["cut"]] if k in W[n] else [0, 0] for n in WINDOWS},
-                  "v": sorted(([f, round(p, 2) + 0.0, age[f], round(weight(U.at(f, E), k), 5),
-                               [round(weight(old[f, n], k), 5) for n in WINDOWS],
-                               [None if chg[n].get((f, k)) is None else round(chg[n][f, k], 3) for n in WINDOWS]]
-                              for f, p in part.items()), key=lambda v: (-v[1], v[2], v[0]))}
-    return out
-
-
-def order(C, k):
-    """Sort key of the ranking: highest score first, ties to more holders, then ticker."""
-    r = C.get(k) or {"s": 0.0, "own": 0}
-    return -r["s"], -r["own"], k
+    """{ticker: engine row} in ranking order for signal date E, default view."""
+    return {r["k"]: r for r in rank(signals(U, by_date, E), window=RANK_WINDOW)}
 
 
 def explain(r):
-    return "%d of %d ETFs hold it. ETFs adding minus trimming: %s." % (
-        r["own"], r["nf"], ", ".join("%+d over %d day%s" % (a - c, n, "" if n == 1 else "s") for n, (a, c) in r["w"].items()))
+    return "%d ETFs bought and %d sold over %d trading days, out of %d that hold or traded it." % (
+        r["buyers"], r["sellers"], RANK_WINDOW, r["covered"])
 
 
 def top(C, n=10):
     """The n highest scores above zero."""
-    return sorted((k for k, r in C.items() if r["s"] > 0), key=lambda k: order(C, k))[:n]
+    return [k for k, r in C.items() if r["score"] > 0][:n]

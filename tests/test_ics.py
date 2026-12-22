@@ -719,69 +719,77 @@ if __name__ == "__main__":
 
 
 class ConsensusTests(unittest.TestCase):
-    """Consensus Accumulation (consensus.py): ETFs holding and adding, recent trades counting more."""
+    """The feed for the ranking engine (consensus.py). The engine itself is tested in consensusRanking.test.mjs, run below."""
 
-    def _run(self, plan, quant=()):
-        """plan: {fund: (day index of the trade, new share count of AAA)}; AAA starts at 1000 shares everywhere."""
-        funds = sorted(plan)
-        st = Store(funds, {"t" + f: ("Co" + f, [f]) for f in funds})
-        for t in st.teams["teams"]:
-            if t["funds"][0] in quant:
-                t["style"] = "quant"
-        base = filler()
-        for f, (i, sh) in plan.items():
-            for j, d in enumerate(DAYS):
-                n = sh if (i is not None and j >= i) else 1000
-                st.put(d, f, dict(base, AAA=(n, n * 100.0)))
-        U = st.universe()
-        by, _ = data.build_moves(U)
-        r = consensus.scores(U, by, DAYS[-1]).get("AAA")
-        st.close()
-        return r
-
-    def test_score_blends_the_four_periods(self):
-        r = self._run({"A": (1, 1300), "B": (4, 1300), "C": (4, 700), "D": (4, 1300), "E": (None, 0)})
-        self.assertEqual(r["w"], {1: [2, 1], 5: [3, 1], 15: [3, 1], 30: [3, 1]})
-        self.assertEqual((r["own"], r["nf"]), (5, 5))
-        self.assertAlmostEqual(r["s"], 0.4 * 1 + 0.3 * 2 + 0.2 * 2 + 0.1 * 2)
-        self.assertAlmostEqual(sum(v[1] for v in r["v"]), r["s"])         # the ETF rows add up to the score
-
-    def test_position_size_before_and_after(self):
-        r = self._run({"A": (4, 1300), "B": (None, 0)})
-        f, part, age, now, was, chg = r["v"][0]
-        tot = 30 * 10000 * 50.0                                          # the 30 filler holdings
-        self.assertEqual((f, age), ("A", 0))
-        self.assertAlmostEqual(now, 130000 / (tot + 130000), places=4)
-        self.assertAlmostEqual(was[0], 100000 / (tot + 100000), places=4)
-        self.assertAlmostEqual(chg[0], 0.30, places=1)
-
-    def test_small_changes_do_not_count(self):
-        r = self._run({"A": (4, 1030), "B": (4, 1300)})                  # +3% is housekeeping, +30% is adding
-        self.assertEqual(r["w"][1], [1, 0])
-
-    def test_recent_trades_count_more(self):
-        self.assertAlmostEqual(sum(consensus.BLEND.values()), 1.0)
-        b = [consensus.BLEND[n] for n in consensus.WINDOWS]
-        self.assertEqual(b, sorted(b, reverse=True))
-        new, old = (self._run({"A": (i, 1300), "B": (None, 0)})["s"] for i in (4, 1))
-        self.assertEqual((new, old), (1.0, 0.6))                        # latest day; 3 days before it
-
-    def test_every_etf_votes_quant_included(self):
-        r = self._run({"A": (4, 1300), "Q": (4, 1300)}, quant=("Q",))
-        self.assertEqual((r["w"][1], r["nf"]), ([2, 0], 2))
-
-    def test_the_locked_tuesday_list_is_the_consensus_top_ten(self):
+    def _signals(self, fill):
+        """fill(fund, day index) -> holdings. Three ETFs, five days."""
         funds = ["A", "B", "C"]
         st = Store(funds, {"t" + f: ("Co" + f, [f]) for f in funds})
         for j, d in enumerate(DAYS):
             for f in funds:
-                a, b = (1300 if j == 4 else 1000), (1300 if j == 4 and f == "A" else 1000)
-                st.put(d, f, dict(filler(), AAA=(a, a * 100.0), BBB=(b, b * 100.0)))
-        st.universe()
+                st.put(d, f, fill(f, j))
+        U = st.universe()
+        sig = consensus.signals(U, data.build_moves(U)[0], DAYS[-1])
+        return st, sig
+
+    def test_engine(self):
+        import subprocess
+        here = os.path.dirname(os.path.abspath(__file__))
+        r = subprocess.run(["node", "--test", os.path.join(here, "consensusRanking.test.mjs")], capture_output=True, text=True)
+        self.assertEqual(r.returncode, 0, r.stdout[-3000:] + r.stderr[-1000:])
+
+    def test_page_and_pipeline_use_the_same_engine(self):
+        import re
+        root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        js = re.sub(r"^export ", "", open(root + "/lib/consensusRanking.js").read(), flags=re.M).strip()
+        self.assertIn(js, open(root + "/index.html").read(), "run tools/build_engine.sh")
+
+    def test_every_voting_etf_has_a_mandate(self):
+        cfg, _ = build.cfg_teams()
+        self.assertEqual([f["id"] for f in cfg["funds"] if not f.get("themed") and f["id"] not in consensus.MANDATES], [])
+
+    def test_investor_money_is_not_a_vote(self):
+        """A creation makes the ETF buy 20% more of everything, a redemption sells 20%: raw dollars move, nobody chose to trade."""
+        def fill(f, j):
+            g = {"A": 1.2, "B": 0.8}.get(f, 1) if j == 4 else 1
+            h = {k: (n * g, m * g) for k, (n, m) in dict(filler(), AAA=(1000, 100000.0), BBB=(1000, 100000.0)).items()}
+            if f == "A" and j == 4:
+                h["BBB"] = (1800, 180000.0)                              # +20% from investors, then +50% by choice
+            return h
+        st, sig = self._signals(fill)
+        st.close()
+        self.assertNotIn("AAA", sig["pairs"])
+        rows = {r["k"]: r for r in consensus.rank(sig, window=10)}
+        self.assertEqual((rows["BBB"]["buyers"], rows["BBB"]["sellers"]), (1, 0))
+        self.assertAlmostEqual(sig["pairs"]["BBB"][0][3][2][1], 0.5, delta=0.01)          # 600 chosen on 1,200 after the inflow
+        self.assertAlmostEqual(rows["BBB"]["raw"], 80000 - 20000, delta=5)                # raw: +800 and -200 shares at $100
+
+    def test_position_before_and_after(self):
+        st, sig = self._signals(lambda f, j: dict(filler(), AAA=((1300, 130000.0) if f == "A" and j == 4 else (1000, 100000.0))))
+        st.close()
+        fi, now, was, tr = sig["pairs"]["AAA"][0]
+        tot = 30 * 10000 * 50.0
+        self.assertEqual((sig["funds"][fi]["id"], tr[0][4]), ("A", 0))
+        self.assertAlmostEqual(now, 130000 / (tot + 130000), places=4)
+        self.assertAlmostEqual(was[0], 100000 / (tot + 100000), places=4)
+        self.assertEqual(sig["hold"]["AAA"], [0, 1, 2])
+
+    def test_the_locked_tuesday_list_is_the_top_of_the_ranking(self):
+        def fill(f, j):
+            a, b = (1300 if j == 4 else 1000), (1300 if j == 4 and f == "A" else 1000)
+            return dict(filler(), AAA=(a, a * 100.0), BBB=(b, b * 100.0))
+        st, sig = self._signals(fill)
         rec, _ = build.make_week(st.D, "2026-12-08", st.cfg, st.teams, None)
         st.close()
-        self.assertEqual(rec["strategies"]["C"], ["AAA", "BBB"])         # 3 of 3 ETFs adding, then 1 of 3
-        self.assertEqual([r["comp"] for r in rec["ac10"]["strict"]], [3.0, 1.0])
+        self.assertEqual(rec["strategies"]["C"], ["AAA", "BBB"])         # 3 of 3 ETFs buying, then 1 of 1
+        self.assertEqual([r["comp"] for r in rec["ac10"]["strict"]], [r["score"] for r in consensus.rank(sig, window=10)])
+
+    def test_the_tuesday_list_is_not_locked_before_tuesday(self):
+        st, _ = self._signals(lambda f, j: dict(filler(), AAA=(1000 + j, 100000.0)))
+        U = st.universe()
+        self.assertEqual(build.ensure_weeks(st.D, st.cfg, st.teams, U, today="2026-12-07")[-1:], ["2026-12-01"])
+        self.assertEqual(build.ensure_weeks(st.D, st.cfg, st.teams, U, today="2026-12-08")[-1:], ["2026-12-08"])
+        st.close()
 
 
 class StaleFileTests(unittest.TestCase):

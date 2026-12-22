@@ -1,4 +1,4 @@
-# Methodology: Institutional Conviction Engine (ICS-7.1)
+# Methodology: Institutional Conviction Engine (ICS-8.0)
 
 This is a research and recommendation tool. It never connects to a broker and never places trades. Every score here
 is a hypothesis until the live track record on the Strategy Performance page says otherwise.
@@ -171,26 +171,35 @@ Daily scores are saved to `state/value_scores/D.json` so they can be checked lat
 
 Labels: 85+ Exceptional, 70+ Strong, 55+ Moderate, 40+ Limited, under 40 Poor.
 
-## 7d. The score: Consensus CA-2.0 (`ics/consensus.py`)
+## 7d. Consensus ranking CR-1.0 (`src/lib/consensusRanking.ts`, fed by `ics/consensus.py`)
 
-Which stocks are the most tracked ETFs adding to, with recent trades counting more?
+How broadly do the ETFs agree on a stock? One engine ranks both the page (in the browser) and the locked Tuesday list (with
+node), so they cannot disagree. `ics/consensus.py` writes its input, `data/ics/signals.json`.
 
-* **Who votes:** every tracked ETF with a file in the last 10 trading days, one vote each. Single-theme ETFs never vote.
-* **Adding or trimming:** for each period (1, 5, 15 and 30 trading days) an ETF's net trading (section 5) is compared with
-  the position it held before its first trade in the period. Up 5% or more, or a new position = adding; down 5% or more, or
-  sold out = trimming. Smaller changes do not count.
-* **1D, 5D, 15D and 30D columns:** ETFs adding minus ETFs trimming in that period.
-* **Score = 40% x 1D + 30% x 5D + 20% x 15D + 10% x 30D.** The periods overlap, so a trade on the latest day counts 1.0, one
-  2 to 5 days back 0.6, 6 to 15 days back 0.3 and 16 to 30 days back 0.1. The weights are a judgement, not a fitted result.
-* **Position size, before and after** (click a stock): the stock's share of each ETF's assets in the last file before the
-  period and in the latest file. "Traded" is the ETF's net trading divided by the position it held before its first trade in
-  the period, so price moves and investor money are out of it; the before and after weights do include price moves. When the
-  saved history is shorter than the period, "before" is the first file.
-* Ties go to the stock held by more ETFs. **The Value Score is shown beside it and plays no part in it.**
-* **The top 10 is the first ten rows of Stock Rankings**: the order of the rows in `data/ics/rankings.json` and `today.rows` in
-  `data/ics/summary.json` (`comp` = score).
+* **Trades** come from section 5: investor money (creations and redemptions), price moves, splits, mergers and rounding noise
+  are already out. Only US-listed common stocks and ADRs count. ETFs with no file in 10 trading days are left out; one whose
+  file is behind the holdings date is marked late in the stock detail.
+* **Period:** 1, 5, 10 (default) or 20 trading days. An ETF's trades in the period are added up into one net trade.
+* **Buyer or seller:** the net trade is at least 0.01% of the ETF, and moves the position by 5% or is worth 0.10% of the ETF.
+* **Breadth = (buyers - sellers) / ETFs that traded it.** Coverage = ETFs that traded it, of those that hold it or traded it.
+* **Vote:** between -1 and +1 for each ETF. Half is the direction, up to a quarter is size (full at 0.25% of the ETF), up to a
+  quarter is how recent its last trade is (full on the latest day). A huge trade or a huge ETF therefore cannot dominate.
+* **Score = 100 x average vote x n / (n + 5)**, n = ETFs that traded it. The last part is the confidence factor: 2 of 2 ETFs
+  agreeing scores below 14 of 17. Confidence is High from 10 ETFs, Medium from 5, else Low.
+* **Every ETF's vote weighs the same.** The engine can weigh by the square root of assets (0.5x to 2x) but this is off: the
+  owner chose one ETF, one vote.
+* **Clustered** marks stocks where 3 or more ETFs bought and 60% or more of them share one mandate or one company. It is a
+  warning and does not change the score. Mandates are in `pipeline/mandates.json`, assigned from each fund's stated aim.
+* **Biggest Conviction Adds** ranks by weight added by the buyers, each ETF capped at 1% of its assets. **Fresh Initiations**
+  ranks by the number of ETFs that went from none to a position, then by the size of those positions.
+* **Filter:** ranks again using only the ETFs of one mandate or style. **Raw $** (optional column) is every share change times
+  price with investor money left in; it is for comparison and is in no score.
+* **The top 10 is the first ten rows of Stock Rankings as it opens** (Consensus, 10 days, all ETFs): the order of the rows in
+  `data/ics/rankings.json` and `today.rows` in `data/ics/summary.json` (`comp` = score). The Value Score plays no part.
 * **Tracked strategy (C):** buys that top 10. Lists locked from Dec 29, 2026 use it; lists locked through Dec 22, 2026 used
-  the earlier score (section 7) and are never changed.
+  the earlier score (section 7) and are never changed. A list is locked on the morning of the buy day, never earlier.
+
+The weights and cut-offs are judgements, not fitted to returns.
 
 ## 7a. 1-day price change (`api/quotes.js`, `pipeline/quotes.py`)
 
@@ -267,7 +276,8 @@ Their picks are still saved inside each weekly file.
 | File | Contents |
 |---|---|
 | `data/ics/summary.json` | Locked weekly list, next week's preview |
-| `data/ics/rankings.json`, `detail.json` | All scored stocks, breakdown by ETF |
+| `data/ics/rankings.json` | All scored stocks, in ranking order |
+| `data/ics/signals.json` | Every ETF's trades and position sizes: the ranking engine's input |
 | `data/ics/etfs.json` | ETF Leaderboard: records and results after each ETF's trades |
 | `data/ics/sectors.json` | Sector rotation |
 | `data/ics/performance.json` | Active Conviction 10 vs SPY values and stats |
@@ -301,6 +311,10 @@ python3 -m unittest discover -s tests     # tests only
 
 ## 14. Version history
 
+* **ICS-8.0, consensus ranking with shrinkage (Dec 22, 2026).** At the owner's request: breadth among the ETFs that traded,
+  a confidence factor, votes capped at 1, clustered-buyer flags, three views, a period selector and a mandate or style filter
+  (section 7d). Replaces the 40/30/20/10 blend, which was never used for a locked list. `detail.json` became `signals.json`.
+  Data is pulled three times a day, every day.
 * **ICS-7.1, one score blended from four periods (Dec 22, 2026).** At the owner's request Stock Rankings shows 1, 5, 15 and 30
   days side by side instead of a period selector, and the score weighs shorter periods more (section 7d), as the score did
   before ICS-4.0. It replaces the 15-day score with a half-life, which was never used for a locked list.
