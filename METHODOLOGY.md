@@ -179,7 +179,7 @@ node), so they cannot disagree. `ics/consensus.py` writes its input, `data/ics/s
 * **Trades** come from section 5: investor money (creations and redemptions), price moves, splits, mergers and rounding noise
   are already out. Only US-listed common stocks and ADRs count. ETFs with no file in 10 trading days are left out; one whose
   file is behind the holdings date is marked late in the stock detail.
-* **Period:** 1, 5, 10 (default) or 20 trading days. An ETF's trades in the period are added up into one net trade.
+* **Period:** always the last 5 trading days, rolling forward each day. An ETF's trades in the period are added up into one net trade.
 * **Buyer or seller:** the net trade is at least 0.01% of the ETF, and moves the position by 5% or is worth 0.10% of the ETF.
 * **Breadth = (buyers - sellers) / ETFs that traded it.** Coverage = ETFs that traded it, of those that hold it or traded it.
 * **Vote:** between -1 and +1 for each ETF. Half is the direction, up to a quarter is size (full at 0.25% of the ETF), up to a
@@ -194,7 +194,7 @@ node), so they cannot disagree. `ics/consensus.py` writes its input, `data/ics/s
   ranks by the number of ETFs that went from none to a position, then by the size of those positions.
 * **Filter:** ranks again using only the ETFs of one mandate or style. **Raw $** (optional column) is every share change times
   price with investor money left in; it is for comparison and is in no score.
-* **The top 10 is the first ten rows of Stock Rankings as it opens** (Consensus, 10 days, all ETFs): the order of the rows in
+* **The top 10 is the first ten rows of Stock Rankings as it opens** (Consensus, all ETFs): the order of the rows in
   `data/ics/rankings.json` and `today.rows` in `data/ics/summary.json` (`comp` = score). The Value Score plays no part.
 * **Tracked strategy (C):** buys that top 10. Lists locked from Dec 29, 2026 use it; lists locked through Dec 22, 2026 used
   the earlier score (section 7) and are never changed. A list is locked on the morning of the buy day, never earlier.
@@ -312,7 +312,7 @@ python3 -m unittest discover -s tests     # tests only
 ## 14. Version history
 
 * **ICS-8.0, consensus ranking with shrinkage (Dec 22, 2026).** At the owner's request: breadth among the ETFs that traded,
-  a confidence factor, votes capped at 1, clustered-buyer flags, three views, a period selector and a mandate or style filter
+  a confidence factor, votes capped at 1, clustered-buyer flags, three views, a rolling 5-day period and a mandate or style filter
   (section 7d). Replaces the 40/30/20/10 blend, which was never used for a locked list. `detail.json` became `signals.json`.
   Data is pulled three times a day, every day.
 * **ICS-7.1, one score blended from four periods (Dec 22, 2026).** At the owner's request Stock Rankings shows 1, 5, 15 and 30

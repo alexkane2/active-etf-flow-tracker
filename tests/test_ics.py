@@ -759,9 +759,9 @@ class ConsensusTests(unittest.TestCase):
         st, sig = self._signals(fill)
         st.close()
         self.assertNotIn("AAA", sig["pairs"])
-        rows = {r["k"]: r for r in consensus.rank(sig, window=10)}
+        rows = {r["k"]: r for r in consensus.rank(sig, window=5)}
         self.assertEqual((rows["BBB"]["buyers"], rows["BBB"]["sellers"]), (1, 0))
-        self.assertAlmostEqual(sig["pairs"]["BBB"][0][3][2][1], 0.5, delta=0.01)          # 600 chosen on 1,200 after the inflow
+        self.assertAlmostEqual(sig["pairs"]["BBB"][0][3][0][1], 0.5, delta=0.01)          # 600 chosen on 1,200 after the inflow
         self.assertAlmostEqual(rows["BBB"]["raw"], 80000 - 20000, delta=5)                # raw: +800 and -200 shares at $100
 
     def test_position_before_and_after(self):
@@ -782,7 +782,7 @@ class ConsensusTests(unittest.TestCase):
         rec, _ = build.make_week(st.D, "2026-12-08", st.cfg, st.teams, None)
         st.close()
         self.assertEqual(rec["strategies"]["C"], ["AAA", "BBB"])         # 3 of 3 ETFs buying, then 1 of 1
-        self.assertEqual([r["comp"] for r in rec["ac10"]["strict"]], [r["score"] for r in consensus.rank(sig, window=10)])
+        self.assertEqual([r["comp"] for r in rec["ac10"]["strict"]], [r["score"] for r in consensus.rank(sig, window=5)])
 
     def test_the_tuesday_list_is_not_locked_before_tuesday(self):
         st, _ = self._signals(lambda f, j: dict(filler(), AAA=(1000 + j, 100000.0)))

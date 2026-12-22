@@ -43,7 +43,7 @@ export interface Row {
 }
 
 export const RULES = {
-  window: 10,          // default lookback, trading days
+  window: 5,           // rolling lookback, trading days
   k: 5,                // shrinkage: agreement among n ETFs is multiplied by n / (n + k)
   minWeight: 0.0001,   // a trade under 0.01% of the ETF is noise
   minChange: 0.05,     // ...and it must move the position by 5%,

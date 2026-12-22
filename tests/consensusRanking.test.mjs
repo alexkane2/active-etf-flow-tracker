@@ -4,10 +4,10 @@ import assert from "node:assert/strict";
 import { rankStocks, signal, shrink, voteWeights, direction, RULES } from "../lib/consensusRanking.js";
 
 const T = (w = 0.0025, change = 0.2, age = 0) => [w, change, w * 1e8, w * 1e6, age];
-/** stocks: {K: [trade or null per ETF]}, one 10-day period; every ETF held 1% before. */
+/** stocks: {K: [trade or null per ETF]}, one 5-day period; every ETF held 1% before. */
 const make = (stocks, fund = i => ({ mandate: "M" + (i % 5), co: "C" + (i % 5), style: "quant", aum: 1e9 })) => {
   const n = Math.max(...Object.values(stocks).map(a => a.length));
-  return { asOf: "2026-12-21", windows: [10], funds: [...Array(n).keys()].map(i => ({ id: "F" + i, asOf: "2026-12-21", ...fund(i) })),
+  return { asOf: "2026-12-21", windows: [5], funds: [...Array(n).keys()].map(i => ({ id: "F" + i, asOf: "2026-12-21", ...fund(i) })),
     pairs: Object.fromEntries(Object.entries(stocks).map(([k, a]) => [k, a.flatMap((t, i) => t ? [[i, 0.01 + t[0], [0.01], [t]]] : [])])) };
 };
 const buy = n => Array(n).fill(T()), sell = n => Array(n).fill(T(-0.0025, -0.2));
@@ -28,7 +28,7 @@ test("equal agreement: more ETFs rank higher, and exact ties have a fixed order"
   assert.deepEqual(rankStocks(make({ ONE: buy(1), B: buy(3), A: buy(3) })).map(r => r.k), ["A", "B", "ONE"]);
 });
 test("one whale trade cannot take over", () => {
-  assert.equal(signal(T(0.9, 50), 10), 1);                                   // a vote never exceeds 1
+  assert.equal(signal(T(0.9, 50), 5), 1);                                   // a vote never exceeds 1
   const s = { WHALE: [T(0.9, 50), ...sell(3)], WIDE: buy(4) }, big = i => ({ aum: i ? 1e8 : 1e12 });
   for (const weighting of ["equal", "sqrtAum"]) {
     const rows = rankStocks(make(s, big), { weighting });
@@ -45,8 +45,8 @@ test("noise and passive scaling (no active trade) are not votes", () => {
   assert.equal(rankStocks(make({ A: [T(0.0005, 0.02)] })).length, 0);
 });
 test("recent trades count more", () => {
-  assert.ok(signal(T(0.001, 0.2, 0), 10) > signal(T(0.001, 0.2, 9), 10));
-  assert.ok(signal(T(0.001, 0.2, 9), 10) >= 0.5);
+  assert.ok(signal(T(0.001, 0.2, 0), 5) > signal(T(0.001, 0.2, 4), 5));
+  assert.ok(signal(T(0.001, 0.2, 4), 5) >= 0.5);
 });
 test("missing optional fields fall back instead of failing", () => {
   const sig = make({ A: [[0.002, null], [0.002, 0.3], [0.002, 0.3]] }, () => ({ aum: null, asOf: null }));

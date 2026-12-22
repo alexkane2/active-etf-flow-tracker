@@ -11,8 +11,8 @@ import subprocess
 from . import cal, data
 
 VERSION = "CR-1.0"
-WINDOWS = (1, 5, 10, 20)
-RANK_WINDOW = 10          # trading days: the default view, the top 10 and the tracked strategy (RULES.window in the engine)
+WINDOWS = (5,)            # rolling 5 trading days, the only period (owner's choice)
+RANK_WINDOW = 5           # the page, the top 10 and the tracked strategy (RULES.window in the engine)
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 MANDATES = {f: m for m, fs in json.load(open(os.path.join(ROOT, "pipeline", "mandates.json"))).items() if m != "_about" for f in fs}
 
