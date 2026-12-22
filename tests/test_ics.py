@@ -474,6 +474,21 @@ class StrategyTests(unittest.TestCase):
         self.assertAlmostEqual(sim["values"][0][1], 9990 * 1.10, places=1)
         self.assertAlmostEqual(sim["values"][1][1], 9990 * 1.21, places=1)
 
+    def test_a_second_switch_the_same_day_trades_on_top_of_the_first(self):
+        bench = {"SPY": {"2026-12-08": 500.0}}
+
+        class FakeU:
+            def price(self, k, d, back=5):
+                return 120.0
+
+        weeks = [{"R": "2026-12-08", "strategies": {"C": ["T%d" % i for i in range(10)], "SPY": ["SPY"]}}]
+        first = {"T%d" % i: 100.0 for i in range(10)}
+        fills = {"2026-12-08": {"prices": first, "local": "9:00 AM CT", "switch": {"picks": ["N%d" % i for i in range(10)], "local": "11:20 AM CT",
+                 "prices": dict({k: 90.0 for k in first}, **{"N%d" % i: 100.0 for i in range(10)})}}}
+        sim = perf.simulate(FakeU(), bench, weeks, "C", "2026-12-08", fills)
+        self.assertEqual([x["at"] for x in sim["log"]], ["9:00 AM CT", "11:20 AM CT"])
+        self.assertAlmostEqual(sim["values"][0][1], 10000 * 0.999 * 0.9 * 0.998 * 1.2, delta=1)     # the -10% before the switch counts
+
     def test_buy_time_is_9am_central_all_year(self):
         self.assertEqual(build.buy_time_utc("2026-12-08"), "2026-12-08T15:00:00Z")      # standard time
         self.assertEqual(build.buy_time_utc("2027-07-06"), "2027-07-06T14:00:00Z")      # daylight saving time

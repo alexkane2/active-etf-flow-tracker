@@ -302,21 +302,16 @@ const wt=(v,sign)=>(sign&&v>0?"+":"")+(v*100).toFixed(2)+"%";
 async function vRank(){
   const [R,G]=await Promise.all([get("rankings"),get("signals")]);VCFG=R.meta.value_cfg||null;if(!QT)setQ(await get("quotes").catch(()=>({q:{}})));
   const [strip,wrap]=layout(),st=S.rk||(S.rk={});
-  const view=RVIEWS.some(x=>x[0]==st.view)?st.view:"consensus",win=G.default,[fk,fv]=(st.f||":").split(":");
+  const view=RVIEWS.some(x=>x[0]==st.view)?st.view:"consensus",win=G.default;
   const go=(k,v)=>{st[k]=v;save();vRank()};
   /* controls */
   const r0=document.createElement("div");r0.className="row";r0.appendChild(seg(RVIEWS,view,v=>go("view",v)));strip.appendChild(r0);
   const r1=document.createElement("div");r1.className="row";
   r1.innerHTML=`<input type="search" id="rq" placeholder="Ticker or name" aria-label="Search" value="${esc(st.q||"")}">`;
-  const uniq=k=>[...new Set(G.funds.map(f=>f[k]))].sort(),n=(k,v)=>G.funds.filter(f=>f[k]==v).length,cap1=x=>x[0].toUpperCase()+x.slice(1);
-  const sel=document.createElement("select");sel.id="rf";sel.setAttribute("aria-label","Which ETFs count");
-  sel.innerHTML=`<option value="">All ${G.funds.length} ETFs</option>`+[["mandate","Mandate"],["style","Style"]].map(([k,l])=>`<optgroup label="${l}">${uniq(k).map(v=>`<option value="${k}:${esc(v)}"${fk==k&&fv==v?" selected":""}>${esc(cap1(v))} (${n(k,v)})</option>`).join("")}</optgroup>`).join("");
-  sel.onchange=()=>go("f",sel.value);r1.appendChild(sel);
-  const rawSeg=seg([["1","Show raw $ flow"]],st.raw?"1":"",()=>go("raw",!st.raw));r1.appendChild(rawSeg);
   r1.insertAdjacentHTML("beforeend",`<span class="dim" id="qnote"></span>`);strip.appendChild(r1);
-  /* ranked by the shared engine, for the chosen ETFs only */
-  const opt=fv?{[fk]:fv}:{},info=Object.fromEntries(R.rows.map(r=>[r.k,r]));
-  const list=Engine.rankStocks(G,{...opt,window:win,view}).filter(x=>info[x.k]).map((x,i)=>({...info[x.k],e:x,pos:i+1}));
+  /* ranked by the shared engine */
+  const info=Object.fromEntries(R.rows.map(r=>[r.k,r]));
+  const list=Engine.rankStocks(G,{window:win,view}).filter(x=>info[x.k]).map((x,i)=>({...info[x.k],e:x,pos:i+1}));
   const span=`over the last ${win} trading days`;
   const first=[{k:"pos",l:"#",c:"n",f:r=>`<span class="rk${r.pos<=10?" t":""}">${r.pos}</span>`},{k:"k",l:"Ticker",c:"k"},{k:"n",l:"Company",c:"l name"}];
   const bsCol={k:"bs",l:"Buyers / sellers",c:"n",t:`ETFs that bought and sold ${span}. Tiny trades do not count.`,v:r=>r.e.buyers-r.e.sellers,f:r=>bs(r.e.buyers,r.e.sellers)};
@@ -331,9 +326,8 @@ async function vRank(){
     fresh:[{k:"fr",l:"New holders",c:"n",t:`ETFs that went from none to a position ${span}`,v:r=>r.e.fresh,f:r=>`<b class="pos">${r.e.fresh}</b>`},
       {k:"who",l:"Who",c:"l",v:false,f:r=>{const a=buyersOf(r,"Initiated");return a.slice(0,3).map(c=>`<b>${esc(c.fund.id)}</b> <span class="dim">${wt(c.now)}</span>`).join(", ")+(a.length>3?` <span class="dim">+${a.length-3}</span>`:"")}},
       {k:"fw",l:"Combined weight",c:"n",t:"The new positions' weights, summed",v:r=>r.e.freshWeight,f:r=>wt(r.e.freshWeight)},bsCol,netCol]}[view];
-  const rawCols=st.raw?[{k:"fa",l:"Flow-adj. $",c:"n",t:"Dollars the ETFs that count above chose to trade, investor money taken out",v:r=>r.e.usd,f:r=>`<span class="${cls(r.e.usd)}">${usd(r.e.usd,1)}</span>`},
-    {k:"rw",l:"Raw $",c:"n",t:"Every share change by every ETF, times price. Includes buying and selling caused only by investors joining or leaving the ETF. Not used in any score.",v:r=>r.e.raw,f:r=>`<span class="${cls(r.e.raw)}">${usd(r.e.raw,1)}</span>`}]:[];
-  const cols=[...first,...mid,...rawCols,
+  const rawCol={k:"rw",l:"Raw cash flow",c:"n",t:`Dollars all the ETFs together put into the stock (+) or took out (-) ${span}: every share change times price. Includes buying and selling caused only by investors joining or leaving an ETF. Not used in the score.`,v:r=>r.e.raw,f:r=>`<span class="${cls(r.e.raw)}">${usd(r.e.raw,1)}</span>`};
+  const cols=[...first,...mid,rawCol,
     {k:"px",l:"Price, 1 day",c:"n",v:r=>Q[r.k]?Q[r.k][1]:null,f:r=>`<span data-q="${esc(r.k)}">${pxCell(r.k)}</span>`},
     {k:"vs",l:"Value Score",c:"n",t:"Value Score 0 to 100, shown for reference. It does not affect the ranking.",v:r=>r.vs,f:valCell},
     {k:"sec",l:"Sector",c:"l"},{k:"mc",l:"Size",c:"l",f:r=>`<span title="${usd(r.mc)}">${cap(r.mc)}</span>`}];

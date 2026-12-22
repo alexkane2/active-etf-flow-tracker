@@ -308,6 +308,10 @@ def build(D, out):
     last_day = min(last_px, max(bench.get("SPY", {"0": 0})))
     fdir = D + "/fills"
     fills = {x[:10]: load(os.path.join(fdir, x), {}) for x in os.listdir(fdir)} if os.path.isdir(fdir) else {}
+    switches = {R: load("%s/switch/%s.json" % (D, R), None) for R in fills}
+    for R, x in switches.items():
+        if x:
+            fills[R]["switch"] = x
     live = [w for w in weekly if not w.get("reconstructed") and not w.get("withheld") and w.get("strategies")]
     first = next((i for i, w in enumerate(live) if w["strategies"].get("C")), None)
     trade_weeks = live[first:] if first is not None else []
@@ -391,12 +395,12 @@ def build(D, out):
     save(out + "/signals.json", sig)
     save(out + "/etfs.json", {"meta": meta, "rows": etfs})
     save(out + "/sectors.json", {"meta": meta, "windows": sectors, "series": sector_series})
-    perf_out = {"meta": meta, "labels": {"C": "Top 10 (Consensus from Dec 29)", "SPY": "S&P 500 (SPY)"},
+    perf_out = {"meta": meta, "labels": {"C": "Top 10 (Consensus from Dec 22)", "SPY": "S&P 500 (SPY)"},
                 "stats": stats,
                 "series": {sid: (s["values"] if s else []) for sid, s in sims.items()},
                 "logs": {sid: (s["log"] if s else []) for sid, s in sims.items()},
-                "weeks": [{"R": w["R"], "picks": w["strategies"].get("C", []),
-                           "at": (fills.get(w["R"]) or {}).get("local") or "close"} for w in trade_weeks]}
+                "weeks": [{"R": w["R"], "picks": (switches.get(w["R"]) or {}).get("picks") or w["strategies"].get("C", []),
+                           "at": (switches.get(w["R"]) or fills.get(w["R"]) or {}).get("local") or "close"} for w in trade_weeks]}
     save(out + "/performance.json", perf_out)
     save(out + "/universe.json", {"meta": meta, "funds": funds_out, "coverage": covhist,
                                   "runs": health.get("runs", [])[-30:]})

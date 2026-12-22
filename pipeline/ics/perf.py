@@ -19,7 +19,8 @@ def simulate(U, bench, weeks, sid, last_day, fills=None):
     """weeks: list of weekly records (dicts with R and strategies). Returns daily values and trade log.
 
     fills: {R: {"prices": {ticker: price}}}: prices captured at 9:00 AM Central on buy day R. Trades on R use them;
-    without them (or for a missing ticker) the close of R is used. Each day is then valued at its close.
+    without them (or for a missing ticker) the close of R is used. fills[R]["switch"] = {picks, prices, local}: a second change
+    of list later that day (state/switch/R.json). Each day is then valued at its close.
     """
     reb = {w["R"]: w for w in weeks}
     fills = fills or {}
@@ -41,32 +42,35 @@ def simulate(U, bench, weeks, sid, last_day, fills=None):
             lastpx[k] = p
         return p or lastpx.get(k)
 
-    prev_w = {}
     for d in days:
         if d in reb:
             w = reb[d]
             picks = w["strategies"].get(sid)
             if picks is not None:
-                fp = (fills.get(d) or {}).get("prices", {})
+                todo = [(picks, fills.get(d) or {})]
+                extra = (fills.get(d) or {}).get("switch")
+                if extra and sid == "C":                     # a second change of list later the same day
+                    todo.append((extra["picks"], extra))
+                for n_trade, (picks, fill) in enumerate(todo):
+                    fp = fill.get("prices", {})
 
-                def tp(k):
-                    return fp.get(k) or px(k, d)
-                val = cash + sum(n * (tp(k) or 0) for k, n in sh.items())
-                cur = {k: n * (tp(k) or 0) / val for k, n in sh.items()} if val else {}
-                good = [k for k in picks if tp(k)]
-                tgt = {k: 1.0 / (len(picks) if sid == "SPY" else 10) for k in good}
-                turn = sum(abs(tgt.get(k, 0) - cur.get(k, 0)) for k in set(tgt) | set(cur)) / 2
-                c = COST * turn * 2 * val
-                costs += c
-                val -= c
-                sh = {k: tgt[k] * val / tp(k) for k in good}
-                cash = val - sum(n * tp(k) for k, n in sh.items())
-                log.append({"R": d, "picks": good, "missing": [k for k in picks if k not in good], "turnover": round(turn, 3),
-                            "cost": round(c, 2), "recon": w.get("reconstructed", False),
-                            **({"one_off": True} if w.get("one_off") else {}),
-                            "at": (fills.get(d) or {}).get("local") or "close",
-                            "prices": {k: round(tp(k), 4) for k in good}})
-                prev_w = tgt
+                    def tp(k):
+                        return fp.get(k) or px(k, d)
+                    val = cash + sum(n * (tp(k) or 0) for k, n in sh.items())
+                    cur = {k: n * (tp(k) or 0) / val for k, n in sh.items()} if val else {}
+                    good = [k for k in picks if tp(k)]
+                    tgt = {k: 1.0 / (len(picks) if sid == "SPY" else 10) for k in good}
+                    turn = sum(abs(tgt.get(k, 0) - cur.get(k, 0)) for k in set(tgt) | set(cur)) / 2
+                    c = COST * turn * 2 * val
+                    costs += c
+                    val -= c
+                    sh = {k: tgt[k] * val / tp(k) for k in good}
+                    cash = val - sum(n * tp(k) for k, n in sh.items())
+                    log.append({"R": d, "picks": good, "missing": [k for k in picks if k not in good], "turnover": round(turn, 3),
+                                "cost": round(c, 2), "recon": w.get("reconstructed", False),
+                                **({"one_off": True} if w.get("one_off") or n_trade else {}),
+                                "at": fill.get("local") or "close",
+                                "prices": {k: round(tp(k), 4) for k in good}})
         v = cash + sum(n * (px(k, d) or 0) for k, n in sh.items())
         vals.append([d, round(v, 2)])
     return {"values": vals, "log": log, "costs": round(costs, 2)}

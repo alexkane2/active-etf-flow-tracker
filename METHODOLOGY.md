@@ -192,12 +192,14 @@ node), so they cannot disagree. `ics/consensus.py` writes its input, `data/ics/s
   warning and does not change the score. Mandates are in `pipeline/mandates.json`, assigned from each fund's stated aim.
 * **Biggest Conviction Adds** ranks by weight added by the buyers, each ETF capped at 1% of its assets. **Fresh Initiations**
   ranks by the number of ETFs that went from none to a position, then by the size of those positions.
-* **Filter:** ranks again using only the ETFs of one mandate or style. **Raw $** (optional column) is every share change times
-  price with investor money left in; it is for comparison and is in no score.
+* **Raw cash flow** (column) is every share change by every tracked ETF times price over the same 5 days, with investor money
+  left in. It is for comparison and is in no score. All 95 ETFs always count; there is no filter.
 * **The top 10 is the first ten rows of Stock Rankings as it opens** (Consensus, all ETFs): the order of the rows in
   `data/ics/rankings.json` and `today.rows` in `data/ics/summary.json` (`comp` = score). The Value Score plays no part.
-* **Tracked strategy (C):** buys that top 10. Lists locked from Dec 29, 2026 use it; lists locked through Dec 22, 2026 used
-  the earlier score (section 7) and are never changed. A list is locked on the morning of the buy day, never earlier.
+* **Tracked strategy (C):** buys that top 10. Lists locked through Dec 22, 2026 used the earlier score (section 7) and are
+  never changed. At the owner's request the strategy moved to the Consensus top 10 later on Dec 22 at live prices
+  (`rebalance.py --switch`, saved in `state/switch/`), on top of that morning's 9:00 AM trade: both trades and the price moves
+  between them count. A list is locked on the morning of the buy day, never earlier.
 
 The weights and cut-offs are judgements, not fitted to returns.
 
@@ -286,6 +288,7 @@ Their picks are still saved inside each weekly file.
 | `state/scores/D.json` | Daily score history |
 | `state/weekly/R.json` | Immutable weekly (Tuesday) lists |
 | `state/daily/D.json` | Each day's top 10 |
+| `state/switch/R.json` | A second change of list later on a buy day, only at the owner's request |
 | `state/fills/R.json` | 9:00 AM Tuesday trade prices |
 
 ## 12. Known limitations
@@ -312,7 +315,7 @@ python3 -m unittest discover -s tests     # tests only
 ## 14. Version history
 
 * **ICS-8.0, consensus ranking with shrinkage (Dec 22, 2026).** At the owner's request: breadth among the ETFs that traded,
-  a confidence factor, votes capped at 1, clustered-buyer flags, three views, a rolling 5-day period and a mandate or style filter
+  a confidence factor, votes capped at 1, clustered-buyer flags, three views, over a rolling 5-day period
   (section 7d). Replaces the 40/30/20/10 blend, which was never used for a locked list. `detail.json` became `signals.json`.
   Data is pulled three times a day, every day.
 * **ICS-7.1, one score blended from four periods (Dec 22, 2026).** At the owner's request Stock Rankings shows 1, 5, 15 and 30
