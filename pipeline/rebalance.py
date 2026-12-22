@@ -104,9 +104,7 @@ def main():
     if now < target and not one_off:
         print("waiting until 9:00 AM Central")
         time.sleep((target - now).total_seconds())
-    ca_new = rec.get("strategies", {}).get("CA") or []                 # the Consensus 10, tested side by side
-    ca_old = (prev.get("strategies", {}).get("CA") or []) if not prev.get("reconstructed") else []
-    syms = sorted(set(new) | set(old) | set(ca_new) | set(ca_old) | {"SPY"})
+    syms = sorted(set(new) | set(old) | {"SPY"})
     prices, stamps, missing, backup = snapshot(syms)
     taken = dt.datetime.now(CT)
     if "SPY" not in prices or len(prices) < len(syms) / 2:

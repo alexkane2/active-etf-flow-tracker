@@ -61,7 +61,7 @@ def buy_time_utc(R):
     return t.astimezone(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
-UNIVERSE = "diversified+dimensional, ETFs buying minus selling"          # which funds vote (saved with each daily list)
+UNIVERSE = "diversified+dimensional, consensus 15 days"          # which funds vote (saved with each daily list)
 
 
 def make_week(D, R, cfg, teams, prev, one_off_at=None):
@@ -91,8 +91,12 @@ def make_week(D, R, cfg, teams, prev, one_off_at=None):
     ctx_d = portfolio.rank_universe(U, by, E, qmap, teams=disc)
     pv = prev or {}
     ps = pv.get("strategies", {})
-    # C is the tracked strategy: the plain top 10 of the Stock Rankings as they stand at the cutoff, whatever the coverage.
-    rec["strategies"]["C"] = portfolio.plain_top(ctx_q)
+    # C is the tracked strategy: the top 10 of the Stock Rankings (15-day Consensus) at the cutoff, whatever the coverage.
+    # Lists locked through Dec 22, 2026 used ETFs bought minus sold over 5 days; that list is still saved as MB.
+    caw = consensus.all_windows(U, by, E, (consensus.RANK_WINDOW,))
+    ca15 = caw[consensus.RANK_WINDOW]
+    rec["strategies"]["C"] = consensus.top(caw)
+    rec["strategies"]["MB"] = portfolio.plain_top(ctx_q)
     if cov < portfolio.MIN_COVERAGE:
         rec["notes"] = ["Only %d%% of funds had files for %s when the list was locked." % (round(cov * 100), E)]
         for sid in ("B", "D", "E1", "E2", "E3", "E4", "E5"):
@@ -110,12 +114,6 @@ def make_week(D, R, cfg, teams, prev, one_off_at=None):
         rec["notes"] = notes
     rec["strategies"]["SPY"] = ["SPY"]
     rec["strategies"]["A"] = legacy_list(D, R)
-    # CA: the Consensus 10, tested side by side with C (consensus.py). It never changes C.
-    caw = consensus.all_windows(U, by, E, (consensus.RANK_WINDOW,))
-    rec["strategies"]["CA"] = consensus.top(caw)
-    rec["ca10"] = [{"k": k, "s": caw[consensus.RANK_WINDOW][k]["s"], "own": caw[consensus.RANK_WINDOW][k]["own"],
-                    "add": caw[consensus.RANK_WINDOW][k]["add"], "cut": caw[consensus.RANK_WINDOW][k]["cut"]}
-                   for k in rec["strategies"]["CA"]]
     rec["eligible"] = len(ctx_q["elig"])
     # the published Active Conviction 10 (strict = C, buffered = D) with details
     prev_rank = {r["k"]: r["rank"] for r in pv.get("ranking", [])}
@@ -128,17 +126,23 @@ def make_week(D, R, cfg, teams, prev, one_off_at=None):
     def rows(picks, prev_picks):
         out = []
         for k in picks:
+            c0 = ctx_q["info"].get(k, {}).get("comp", 0)        # a Consensus pick can have no 5 or 30-day count
             r = w5.get(k) or {"tb": 0, "ts": 0, "fb": 0, "fs": 0, "co": 0, "cb": 0, "cs": 0, "net": 0,
                                "c": {"conv": None}, "cl": None, "conf": None}
             out.append({"k": k, "n": portfolio.name(U, k), "sector": portfolio.sector(U, k), "alloc": 0.10,
-                        "rank": ranks.get(k), "prev_rank": prev_rank.get(k), "comp": ctx_q["info"][k]["comp"],
-                        "chg": round(ctx_q["info"][k]["comp"] - prev_comp[k], 2) if k in prev_comp else None,
+                        "rank": ranks.get(k), "prev_rank": prev_rank.get(k), "comp": c0,
+                        "chg": round(c0 - prev_comp[k], 2) if k in prev_comp else None,
                         "tb": r["tb"], "ts": r["ts"], "fb": r["fb"], "fs": r["fs"], "co": r["co"], "cb": r["cb"], "cs": r["cs"],
                         "net": r["net"], "conv": r["c"]["conv"], "cl": r["cl"], "conf": r["conf"],
                         "status": "Retained" if k in (prev_picks or []) else "New",
-                        "why": portfolio.explain(U, k, w5.get(k), ctx_q["info"][k]["comp"], qmap)})
+                        "why": portfolio.explain(U, k, w5.get(k), c0, qmap)})
         return out
-    rec["ac10"] = {"strict": rows(rec["strategies"]["C"], ps.get("C")), "buffered": rows(rec["strategies"]["D"], ps.get("D"))}
+    strict = rows(rec["strategies"]["C"], ps.get("C"))
+    for i, r in enumerate(strict, 1):                        # score and place in the Consensus ranking
+        v = ca15[r["k"]]
+        r.update({"rank": i, "prev_rank": None, "comp": v["s"], "chg": None, "own": v["own"], "add": v["add"], "cut": v["cut"],
+                  "why": consensus.explain(v)})
+    rec["ac10"] = {"strict": strict, "buffered": rows(rec["strategies"]["D"], ps.get("D"))}
     rec["dropped"] = {"strict": [k for k in (ps.get("C") or []) if k not in rec["strategies"]["C"]],
                       "buffered": [k for k in (ps.get("D") or []) if k not in rec["strategies"]["D"]]}
     near = [k for k in sorted(ctx_q["info"], key=lambda k: -ctx_q["info"][k]["comp"])
@@ -225,7 +229,7 @@ def build(D, out):
         r5 = W[5].get(k)
         rows.append({
             "k": k, "n": portfolio.name(U, k), "sec": portfolio.sector(U, k), "mc": mc,
-            "comp": c,
+            "comp": CA[consensus.RANK_WINDOW].get(k, {}).get("s", 0.0), "mb": c,     # 15-day Consensus; 5-day bought minus sold
             "w": {str(n): [W[n][k]["tb"], W[n][k]["ts"], W[n][k]["net"]] for n in W if k in W[n]},   # bought, sold, net dollars
             "c": r5["c"] if r5 else None,
             "tb": r5["tb"] if r5 else 0, "ts": r5["ts"] if r5 else 0, "fb": r5["fb"] if r5 else 0,
@@ -245,7 +249,7 @@ def build(D, out):
              "s": {k: [v["vs"], *[v["vc"][c]["s"] for c in value.CFG["categories"]], v["vcov"]] for k, v in V.items()}})
     except Exception as e:
         print("value score skipped: %s" % str(e)[:80])
-    rows.sort(key=lambda r: (-r["comp"], -r["net"], r["k"]))
+    rows.sort(key=lambda r: consensus.order(CA, r["k"]))
     for i, r in enumerate(rows, 1):
         r["rank"] = i
     # every ETF behind each count, for every period: [ETF, 1 bought / -1 sold, dollars, 1 brand new / -1 sold all / 0]
@@ -318,31 +322,26 @@ def build(D, out):
         sim = perf.simulate(U, bench, trade_weeks, sid, last_day, fills) if trade_weeks else None
         sims[sid] = sim
         stats[sid] = perf.stats(sim, spy, U, bench) if sim and spy and len(sim["values"]) else {}
-    # the Consensus 10 starts with the first locked week that has it; its "vs SPY" uses SPY over the same days
-    ca_weeks = trade_weeks[next((i for i, w in enumerate(trade_weeks) if w["strategies"].get("CA")), len(trade_weeks)):]
-    sims["CA"] = perf.simulate(U, bench, ca_weeks, "CA", last_day, fills) if ca_weeks else None
-    spy_ca = perf.simulate(U, bench, ca_weeks, "SPY", last_day, fills) if ca_weeks else None
-    stats["CA"] = perf.stats(sims["CA"], spy_ca, U, bench) if sims["CA"] and spy_ca and len(sims["CA"]["values"]) else {}
     live_from = next((w["R"] for w in weekly if not w.get("reconstructed")), None)
 
     # ---- today's list ------------------------------------------------------------------------------------------------
     ctx = portfolio.rank_universe(U, by, E, qmap)
-    picks = portfolio.plain_top(ctx)
+    picks = ca_picks                                         # the top 10 of the Stock Rankings (15-day Consensus)
     ddir = D + "/daily"
     os.makedirs(ddir, exist_ok=True)
     prev_day = sorted(x[:10] for x in os.listdir(ddir) if x[:10] < E)
     prev_rec = load("%s/%s.json" % (ddir, prev_day[-1]), {}) if prev_day else {}
     prev_picks = prev_rec.get("picks", [])
     if prev_day and prev_rec.get("universe") != UNIVERSE:    # saved under other fund rules: compare like with like
-        prev_picks = portfolio.plain_top(portfolio.rank_universe(U, by, prev_day[-1], qmap))
+        prev_picks = consensus.top(consensus.all_windows(U, by, prev_day[-1], (consensus.RANK_WINDOW,)))
     save("%s/%s.json" % (ddir, E), {"date": E, "method": METHOD_VERSION, "universe": UNIVERSE, "built": now_iso(), "picks": picks,
-                                    "ca_picks": ca_picks,
+                                    "mb_picks": portfolio.plain_top(ctx),
                                     "ranking": [[k, ctx["info"][k]["comp"]] for k in ctx["elig"][:50]]})
     w5 = ctx["W"][5]
     blank = {"tb": 0, "ts": 0, "fb": 0, "fs": 0, "cb": 0, "net": 0, "c": {"conv": None}, "cl": None}
     today = {"date": E, "eligible": len(ctx["elig"]), "prev": prev_day[-1] if prev_day else None,
              "out": [k for k in prev_picks if k not in picks], "rows": [
-        {"k": k, "n": portfolio.name(U, k), "sector": portfolio.sector(U, k), "comp": ctx["info"][k]["comp"],
+        {"k": k, "n": portfolio.name(U, k), "sector": portfolio.sector(U, k), "comp": CA[consensus.RANK_WINDOW][k]["s"],
          "new": bool(prev_day) and k not in prev_picks, "tb": r["tb"], "ts": r["ts"], "fb": r["fb"],
          "fs": r["fs"], "cb": r["cb"], "net": r["net"], "conv": r["c"]["conv"], "cl": r["cl"]}
         for k, r in ((k, w5.get(k) or blank) for k in picks)],
@@ -389,7 +388,7 @@ def build(D, out):
     meta = {"method": METHOD_VERSION, "built": now_iso(), "asof": E, "latest_file": U.dates[-1], "coverage": round(cov, 3),
             "fresh": nf, "active": na, "funds": len(U.cfg), "history_days": len(U.dates),
             "first_date": U.dates[0], "first_trades": U.dates[1], "windows": list(score.WINDOWS), "weeks_made": made, "live_from": live_from,
-            "score": {"days": score.SCORE_WINDOW, "unit": "ETFs that bought minus ETFs that sold"},
+            "score": {"days": consensus.RANK_WINDOW, "unit": "ETFs adding minus trimming, recent trades counting more, per 100 ETFs"},
             "ca": {"version": consensus.VERSION, "windows": list(consensus.WINDOWS), "rank": consensus.RANK_WINDOW,
                    "voters": len(consensus.voters(U, E)), "min_change": consensus.MIN_CHANGE},
             "value_cfg": {"version": value.CFG["version"], "groups": value.CFG["groups"], "categories": value.CFG["categories"],
@@ -398,11 +397,11 @@ def build(D, out):
     save(out + "/detail.json", detail)
     save(out + "/etfs.json", {"meta": meta, "rows": etfs})
     save(out + "/sectors.json", {"meta": meta, "windows": sectors, "series": sector_series})
-    perf_out = {"meta": meta, "labels": {"C": "Top 10 most bought", "CA": "Consensus 10 (15-day)", "SPY": "S&P 500 (SPY)"},
-                "stats": stats, "ca_from": ca_weeks[0]["R"] if ca_weeks else next_R,
+    perf_out = {"meta": meta, "labels": {"C": "Top 10 (Consensus from Dec 29)", "SPY": "S&P 500 (SPY)"},
+                "stats": stats,
                 "series": {sid: (s["values"] if s else []) for sid, s in sims.items()},
                 "logs": {sid: (s["log"] if s else []) for sid, s in sims.items()},
-                "weeks": [{"R": w["R"], "picks": w["strategies"].get("C", []), "ca": w["strategies"].get("CA"),
+                "weeks": [{"R": w["R"], "picks": w["strategies"].get("C", []),
                            "at": (fills.get(w["R"]) or {}).get("local") or "close"} for w in trade_weeks]}
     save(out + "/performance.json", perf_out)
     save(out + "/universe.json", {"meta": meta, "funds": funds_out, "coverage": covhist,

@@ -90,8 +90,18 @@ def all_windows(U, by_date, E, windows=WINDOWS):
     return {n: window(U, by_date, E, n, funds) for n in windows}
 
 
+def order(W, k, win=RANK_WINDOW):
+    """Sort key of the ranking: highest score first, ties to more holders, then ticker. No votes in the period = 0."""
+    r = W[win].get(k) or {"s": 0.0, "own": 0}
+    return -r["s"], -r["own"], k
+
+
+def explain(r, win=RANK_WINDOW):
+    return "%d of %d ETFs hold it; %d added and %d trimmed over %d trading days." % (r["own"], r["nf"], r["add"], r["cut"], win)
+
+
 def top(W, n=10, win=RANK_WINDOW):
     """The n highest scores for the ranking period; ties go to more holders, then ticker."""
     w = W[win]
     keys = [k for k, r in w.items() if r["s"] > 0]
-    return sorted(keys, key=lambda k: (-w[k]["s"], -w[k]["own"], k))[:n]
+    return sorted(keys, key=lambda k: order(W, k, win))[:n]

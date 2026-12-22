@@ -759,3 +759,29 @@ class ConsensusTests(unittest.TestCase):
         r = self._run({"A": (4, 1300), "Q": (4, 1300)}, quant=("Q",))
         self.assertEqual((r["add"], r["nf"]), (2, 2))
 
+    def test_the_locked_tuesday_list_is_the_consensus_top_ten(self):
+        funds = ["A", "B", "C"]
+        st = Store(funds, {"t" + f: ("Co" + f, [f]) for f in funds})
+        for j, d in enumerate(DAYS):
+            for f in funds:
+                a, b = (1300 if j == 4 else 1000), (1300 if j == 4 and f == "A" else 1000)
+                st.put(d, f, dict(filler(), AAA=(a, a * 100.0), BBB=(b, b * 100.0)))
+        st.universe()
+        rec, _ = build.make_week(st.D, "2026-12-08", st.cfg, st.teams, None)
+        st.close()
+        self.assertEqual(rec["strategies"]["C"], ["AAA", "BBB"])         # 3 of 3 ETFs adding, then 1 of 3
+        self.assertEqual([r["comp"] for r in rec["ac10"]["strict"]], [100.0, 33.33])
+
+
+class StaleFileTests(unittest.TestCase):
+    def test_blackrock_requests_get_past_the_site_cache(self):
+        import pipeline as P
+        seen, old = [], P.get
+        csvtxt = 'X ETF\nFund Holdings as of,"Dec 21, 2026"\nTicker,Name,Sector,Asset Class,Market Value,Quantity,Location\nAAA,A CO,Energy,Equity,100,2,United States\n'
+        P.get = lambda u, *a, **k: seen.append(u) or csvtxt.encode()
+        try:
+            asof, _, rows = P.f_ishares({"path": "/p"})
+        finally:
+            P.get = old
+        self.assertRegex(seen[0], r"latest-holdings\.csv\?t=\d+$")
+        self.assertEqual((asof, len(rows)), ("2026-12-21", 1))

@@ -417,7 +417,7 @@ function sectorChart(box,M,st){
 function niceStep(x){const p=Math.pow(10,Math.floor(Math.log10(x||1e-4)));const m=x/p;return(m<=1?1:m<=2?2:m<=5?5:10)*p}
 
 /* ---------- 4. Strategy Performance ---------- */
-const COL={C:"#fff",CA:"#cfcfcf",SPY:"#9c9c9c"},DASH={C:"",CA:"2 3",SPY:"6 4"};
+const COL={C:"#fff",SPY:"#9c9c9c"},DASH={C:"",SPY:"6 4"};
 /* Consensus Accumulation: ETFs holding and adding, recent trades counting more (pipeline/ics/consensus.py) */
 async function vCons(R,Dt,strip,wrap,st){
   const M=R.meta.ca,days=R.meta.history_days-1,tf=M.windows.map(n=>[String(n),n+"D"]);
@@ -450,15 +450,15 @@ function caDetail(r,V,E,lab){
 }
 async function vPerf(){
   const p=await get("performance");const [strip,wrap]=layout();
-  const ser=p.series,ids=["C","CA","SPY"].filter(k=>(ser[k]||[]).length);
+  const ser=p.series,ids=["C","SPY"].filter(k=>(ser[k]||[]).length);
   if(!ids.length){strip.remove();wrap.innerHTML=`<p class="empty">No results yet.</p>`;return}
   /* every line starts at $10,000 just before its first buy day; x positions follow the calendar so lines that start later line up */
   const dates=[...new Set(ids.flatMap(k=>ser[k].map(v=>v[0])))].sort(),di=Object.fromEntries(dates.map((d,i)=>[d,i+1]));
   const pts=k=>[[di[ser[k][0][0]]-1,10000],...ser[k].map(v=>[di[v[0]],v[1]])];
   const all=ids.flatMap(k=>pts(k).map(x=>x[1]));const lo=Math.min(...all),hi=Math.max(...all);const n=dates.length+1;const W=640,Hh=150;
   const y=v=>Hh-8-(v-lo)/((hi-lo)||1)*(Hh-20);const x=i=>40+i*(W-50)/Math.max(1,n-1);
-  strip.innerHTML=`<svg viewBox="0 0 ${W} ${Hh}" style="width:100%;max-width:${W}px;height:auto" role="img" aria-label="Growth of $10,000"><text x="0" y="${y(hi)+4}">${usd(hi)}</text><text x="0" y="${y(lo)+4}">${usd(lo)}</text>${ids.map(k=>`<polyline fill="none" stroke="${COL[k]}" stroke-width="${k=="C"?2:1.5}" stroke-dasharray="${DASH[k]}" points="${pts(k).map(v=>x(v[0])+","+y(v[1])).join(" ")}"/>`).join("")}</svg><div class="legend">${ids.map(k=>`<span style="--c:${COL[k]}">${esc(p.labels[k])}</span>`).join("")}</div>${(ser.CA||[]).length?"":`<p class="msg dim">The Consensus 10 (top 10 of the 15-day Consensus view on Stock Rankings) is tracked from its first locked list on ${dtw(p.ca_from)}.</p>`}`;
-  const rows=["C","CA","SPY"].filter(k=>k!="CA"||(ser.CA||[]).length).map(k=>Object.assign({k,l:p.labels[k]},p.stats[k]||{}));
+  strip.innerHTML=`<svg viewBox="0 0 ${W} ${Hh}" style="width:100%;max-width:${W}px;height:auto" role="img" aria-label="Growth of $10,000"><text x="0" y="${y(hi)+4}">${usd(hi)}</text><text x="0" y="${y(lo)+4}">${usd(lo)}</text>${ids.map(k=>`<polyline fill="none" stroke="${COL[k]}" stroke-width="${k=="C"?2:1.5}" stroke-dasharray="${DASH[k]}" points="${pts(k).map(v=>x(v[0])+","+y(v[1])).join(" ")}"/>`).join("")}</svg><div class="legend">${ids.map(k=>`<span style="--c:${COL[k]}">${esc(p.labels[k])}</span>`).join("")}</div>`;
+  const rows=["C","SPY"].map(k=>Object.assign({k,l:p.labels[k]},p.stats[k]||{}));
   table(wrap,[{k:"l",l:"",c:"k",v:false},{k:"value",l:"Value of $10K",c:"n",v:false,f:x=>x.value?"$"+x.value.toLocaleString(undefined,{maximumFractionDigits:0}):"–"},
     {k:"total",l:"Return",c:"n",v:false,f:x=>`<span class="${cls(x.total)}">${pct(x.total,2,1)}</span>`},
     {k:"excess",l:"vs SPY",c:"n",v:false,f:x=>x.k=="SPY"?"–":`<span class="${cls(x.excess)}">${pct(x.excess,2,1)}</span>`},

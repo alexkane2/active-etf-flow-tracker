@@ -139,7 +139,10 @@ def f_jpm(f):
 
 
 def f_ishares(f):
-    txt = get("https://www.ishares.com" + f["path"] + "/latest-holdings.csv").decode("utf-8-sig", "replace")
+    # the site's cache can keep serving an older day's file for hours after a new one is posted; a query it has not seen
+    # before gets the current file
+    url = "https://www.ishares.com%s/latest-holdings.csv?t=%d" % (f["path"], int(datetime.datetime.now().timestamp()))
+    txt = get(url).decode("utf-8-sig", "replace")
     lines = txt.splitlines()
     name = lines[0].strip().strip('"')
     asof = pdate(next(csv.reader([lines[1]]))[1])
