@@ -746,6 +746,15 @@ class ConsensusTests(unittest.TestCase):
         self.assertAlmostEqual(r["s"], 0.4 * 1 + 0.3 * 2 + 0.2 * 2 + 0.1 * 2)
         self.assertAlmostEqual(sum(v[1] for v in r["v"]), r["s"])         # the ETF rows add up to the score
 
+    def test_position_size_before_and_after(self):
+        r = self._run({"A": (4, 1300), "B": (None, 0)})
+        f, part, age, now, was, chg = r["v"][0]
+        tot = 30 * 10000 * 50.0                                          # the 30 filler holdings
+        self.assertEqual((f, age), ("A", 0))
+        self.assertAlmostEqual(now, 130000 / (tot + 130000), places=4)
+        self.assertAlmostEqual(was[0], 100000 / (tot + 100000), places=4)
+        self.assertAlmostEqual(chg[0], 0.30, places=1)
+
     def test_small_changes_do_not_count(self):
         r = self._run({"A": (4, 1030), "B": (4, 1300)})                  # +3% is housekeeping, +30% is adding
         self.assertEqual(r["w"][1], [1, 0])

@@ -255,7 +255,7 @@ def build(D, out):
     detail = {"etfs": {f: [t["name"], t["company"]] for f, t in U.teams.items()},
               "w": {str(n): {k: [[t["t"], t["sign"], round(t["usd"]), 1 if t["new"] else -1 if t["exit"] else 0]
                                  for t in sorted(r["teams"], key=lambda t: -t["usd"]) if t["sign"]] for k, r in W[n].items()} for n in W},
-              # Consensus votes: [ETF, its part of the score, trading days since its last trade]
+              # Consensus votes: [ETF, part of the score, days since its last trade, weight now, [weights before], [changes]]
               "ca": {k: r["v"] for k, r in CA.items()}}
 
     # ---- sector rotation --------------------------------------------------------------------------------------------

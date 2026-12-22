@@ -182,6 +182,10 @@ Which stocks are the most tracked ETFs adding to, with recent trades counting mo
 * **1D, 5D, 15D and 30D columns:** ETFs adding minus ETFs trimming in that period.
 * **Score = 40% x 1D + 30% x 5D + 20% x 15D + 10% x 30D.** The periods overlap, so a trade on the latest day counts 1.0, one
   2 to 5 days back 0.6, 6 to 15 days back 0.3 and 16 to 30 days back 0.1. The weights are a judgement, not a fitted result.
+* **Position size, before and after** (click a stock): the stock's share of each ETF's assets in the last file before the
+  period and in the latest file. "Traded" is the ETF's net trading divided by the position it held before its first trade in
+  the period, so price moves and investor money are out of it; the before and after weights do include price moves. When the
+  saved history is shorter than the period, "before" is the first file.
 * Ties go to the stock held by more ETFs. **The Value Score is shown beside it and plays no part in it.**
 * **The top 10 is the first ten rows of Stock Rankings**: the order of the rows in `data/ics/rankings.json` and `today.rows` in
   `data/ics/summary.json` (`comp` = score).

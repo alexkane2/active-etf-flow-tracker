@@ -439,9 +439,13 @@ async function vCons(R,Dt,strip,wrap,st){
   draw();showQ();liveQ();clearInterval(qTimer);qTimer=setInterval(()=>{if($("#qnote"))liveQ();else clearInterval(qTimer)},60000);
 }
 function caDetail(r,V,E,P){
-  const ago=a=>a==0?"latest day":a==1?"1 day ago":a+" days ago";
-  const line=v=>`<span title="${esc((E[v[0]]||[v[0]])[0])}"><b>${esc(v[0])}</b><small>${esc((E[v[0]]||["",""])[1])}</small></span><span class="${v[1]>0?"pos":"neg"}">${v[1]>0?"Adding":v[1]<0?"Trimming":"Mixed"}, ${ago(v[2])}</span><span class="t" style="width:${Math.max(4,Math.round(100*Math.abs(v[1])))}%;background:${v[1]>0?"var(--buy)":"var(--hatch)"}"></span><span class="a">${v[1]>0?"+":""}${v[1].toFixed(1)}</span>`;
-  return`<div class="ex"><h4>ETFs adding and trimming</h4>${mini([["","l"],...P.map(n=>[n+"D",""])],[["Adding",0,"pos"],["Trimming",1,"neg"]].map(([l,i,c])=>`<tr><td class="l">${l}</td>${P.map(n=>`<td class="n ${r.ca.w[n][i]?c:"dim"}">${r.ca.w[n][i]}</td>`).join("")}</tr>`))}<p class="plain">What each ETF adds to the score of <b>${r.ca.s.toFixed(1)}</b>. The more recent the trade, the more it counts.</p><div class="tl">${V.slice(0,10).map(line).join("")}</div>${V.length>10?`<details class="vdet"><summary>Show all ${V.length} ETFs</summary><div class="tl">${V.slice(10).map(line).join("")}</div></details>`:""}</div>`;
+  const w=v=>(v*100).toFixed(2)+"%";
+  /* one ETF, one period: weight before, weight after, and how much its own trades changed the position */
+  const cell=(v,i)=>{const b=v[4][i],a=v[3],c=v[5][i];const tag=!b&&a?["New","pos"]:b&&!a?["Sold all","neg"]:c==null||!b?["",""]:[(c>0?"+":"")+(Math.abs(c)>=.1?Math.round(c*100):(c*100).toFixed(1))+"%",c>0?"pos":"neg"];
+    return`<td class="l${tag[0]?"":" dim"}" style="white-space:nowrap">${b||a?w(b)+" → "+w(a):"–"}</td><td class="n ${tag[1]}">${tag[0]||'<span class="dim">–</span>'}</td>`};
+  const rows=V.map(v=>`<tr><td class="l" style="white-space:nowrap" title="${esc((E[v[0]]||[v[0]])[0])}"><b>${esc(v[0])}</b> <span class="dim">${esc((E[v[0]]||["",""])[1])}</span></td><td class="n ${cls(v[1])}">${v[1]>0?"+":""}${v[1].toFixed(1)}</td>${P.map((n,i)=>cell(v,i)).join("")}</tr>`);
+  return`<div class="ex"><h4>ETFs adding and trimming</h4>${mini([["","l"],...P.map(n=>[n+"D",""])],[["Adding",0,"pos"],["Trimming",1,"neg"]].map(([l,i,c])=>`<tr><td class="l">${l}</td>${P.map(n=>`<td class="n ${r.ca.w[n][i]?c:"dim"}">${r.ca.w[n][i]}</td>`).join("")}</tr>`))}
+  <h4>Position size, before → after</h4><p class="plain">Share of each ETF held in ${esc(r.k)}. “Traded” is how much the ETF grew or cut its position by buying or selling, with price moves taken out.</p>${mini([["ETF","l"],["Score",""],...P.flatMap(n=>[[n+"D","l"],["Traded",""]])],rows)}</div>`;
 }
 async function vPerf(){
   const p=await get("performance");const [strip,wrap]=layout();
