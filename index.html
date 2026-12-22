@@ -318,8 +318,7 @@ async function vRank(){
   const netCol={k:"nw",l:"Net weight",c:"n",t:"Weight added minus weight removed by trading, summed over the ETFs. 1% = one ETF moved 1% of its assets into the stock. Price moves and investor money are taken out.",v:r=>r.e.netWeight,f:r=>`<span class="${cls(r.e.netWeight)}">${wt(r.e.netWeight,1)}</span>`};
   const buyersOf=(r,d)=>r.e.contributors.filter(c=>c.signal>0&&(!d||c.direction==d)).sort((a,b)=>b.weight-a.weight);
   const mid={
-    consensus:[{k:"sc",l:"Score",c:"n",t:"-100 to +100. The average vote of the ETFs that traded it, reduced when only a few did. A vote is half direction, a quarter size and a quarter how recent.",v:r=>r.e.score,f:r=>`<b class="${cls(r.e.score)}">${r.e.score>0?"+":""}${r.e.score.toFixed(0)}</b>`},
-      {k:"br",l:"Breadth",c:"n",t:"(Buyers - sellers) / ETFs that traded it",v:r=>r.e.breadth,f:r=>`<span class="${cls(r.e.breadth)}">${pct(r.e.breadth,0,1)}</span>`},bsCol,
+    consensus:[{k:"sc",l:"Score",c:"n",t:"-100 to +100. The average vote of the ETFs that traded it, reduced when only a few did. A vote is half direction, a quarter size and a quarter how recent.",v:r=>r.e.score,f:r=>`<b class="${cls(r.e.score)}">${r.e.score>0?"+":""}${r.e.score.toFixed(0)}</b>`},bsCol,
       {k:"cv",l:"Coverage",c:"n",t:"ETFs that traded it, out of those that hold it or traded it",v:r=>r.e.active,f:r=>`${r.e.active} <span class="dim">of ${r.e.covered} ETFs</span>`},netCol],
     adds:[{k:"aw",l:"Weight added",c:"n",t:`Weight the buyers added ${span}, summed. One ETF counts for at most 1%.`,v:r=>r.e.addWeight,f:r=>`<b class="pos">${wt(r.e.addWeight,1)}</b>`},
       {k:"top",l:"Biggest add",c:"l",v:r=>buyersOf(r)[0].weight,f:r=>{const c=buyersOf(r)[0];return`<b>${esc(c.fund.id)}</b> ${wt(c.weight,1)} <span class="dim">${c.before==null?"":wt(c.before)+" → "+wt(c.now)}</span>`}},bsCol,netCol],
