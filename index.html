@@ -173,14 +173,13 @@ async function liveQ(){if(document.hidden)return;try{const r=await fetch("api/qu
 /* ---------- 1. Stock Rankings ---------- */
 async function vRank(){
   const [R,Dt,Sm]=await Promise.all([get("rankings"),get("detail"),get("summary").catch(()=>({}))]);VCFG=R.meta.value_cfg||null;if(!QT)setQ(await get("quotes").catch(()=>({q:{}})));const [strip,wrap]=layout();const st=S.rk||(S.rk={});
-  if(st.mode=="ca"&&R.meta.ca)return vCons(R,Dt,strip,wrap,st);
+  if(R.meta.ca)return vCons(R,Dt,strip,wrap,st);   /* Consensus is the only ranking shown */
   /* periods: those with enough history, then everything so far */
   const days=R.meta.history_days-1,all=R.meta.windows.map(String),tf=all.filter(w=>+w<=days).map(w=>[w,w+"D"]);const rest=all.find(w=>+w>days);
   if(rest)tf.push([rest,"Since "+dt(R.meta.first_trades)]);
   const w=tf.some(x=>x[0]==st.tf)?st.tf:"5",lab=w==rest?"since "+dt(R.meta.first_trades):w=="1"?"in the last day":`in the last ${w} trading days`;
   const r1=document.createElement("div");r1.className="row";
   r1.innerHTML=`<input type="search" id="rq" placeholder="Ticker or name" aria-label="Search" value="${esc(st.q||"")}">`;
-  if(R.meta.ca)r1.appendChild(modeSeg(st));
   r1.appendChild(seg(tf,w,v=>{st.tf=v;save();vRank()}));
   r1.insertAdjacentHTML("beforeend",`<span class="dim" id="qnote" style="font-size:13px"></span>`);
   strip.appendChild(r1);
@@ -417,14 +416,13 @@ function niceStep(x){const p=Math.pow(10,Math.floor(Math.log10(x||1e-4)));const 
 
 /* ---------- 4. Strategy Performance ---------- */
 const COL={C:"#fff",CA:"#cfcfcf",SPY:"#9c9c9c"},DASH={C:"",CA:"2 3",SPY:"6 4"};
-function modeSeg(st){return seg([["most","Most bought"],["ca","Consensus"]],st.mode=="ca"?"ca":"most",v=>{st.mode=v;save();vRank()})}
 /* Consensus Accumulation: discretionary managers holding and adding, recent trades counting more (pipeline/ics/consensus.py) */
 async function vCons(R,Dt,strip,wrap,st){
   const M=R.meta.ca,days=R.meta.history_days-1,tf=M.windows.map(n=>[String(n),n+"D"]);
   const w=tf.some(x=>x[0]==st.ctf)?st.ctf:String(M.rank),n=+w,lab=n==1?"in the last day":`over the last ${n} trading days`;
   const r1=document.createElement("div");r1.className="row";
   r1.innerHTML=`<input type="search" id="rq" placeholder="Ticker or name" aria-label="Search" value="${esc(st.q||"")}">`;
-  r1.appendChild(modeSeg(st));r1.appendChild(seg(tf,w,v=>{st.ctf=v;save();vRank()}));
+  r1.appendChild(seg(tf,w,v=>{st.ctf=v;save();vRank()}));
   r1.insertAdjacentHTML("beforeend",`<span class="dim" id="qnote" style="font-size:13px"></span>`);strip.appendChild(r1);
   strip.insertAdjacentHTML("beforeend",`<p class="msg dim">Stocks most of the ${M.voters} discretionary managers own and keep adding to ${lab}. Score = managers adding minus managers trimming, as a share of all ${M.voters}; recent trades count more. A change under ${Math.round(M.min_change*100)}% of the position is ignored. Quant ETFs do not vote. The Value Score is shown beside it and does not change it.${n>days?` Only ${days} trading days of history so far.`:""}${n==M.rank?" The top 10 on this view is the Consensus 10, tracked on Strategy Performance.":""}</p>`);
   const X=r=>r.ca&&r.ca[w];
