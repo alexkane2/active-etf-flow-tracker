@@ -12,7 +12,7 @@ import tempfile
 import unittest
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "pipeline"))
-from ics import build, cal, data, perf, portfolio, score, value  # noqa: E402
+from ics import build, cal, consensus, data, perf, portfolio, score, value  # noqa: E402
 
 DAYS = ["2026-12-01", "2026-12-02", "2026-12-03", "2026-12-04", "2026-12-07"]
 
@@ -716,3 +716,46 @@ class ValueDataOutage(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class ConsensusTests(unittest.TestCase):
+    """Consensus Accumulation (consensus.py): discretionary managers holding and adding, recent trades counting more."""
+
+    def _run(self, plan, quant=()):
+        """plan: {fund: (day index of the trade, new share count of AAA)}; AAA starts at 1000 shares everywhere."""
+        funds = sorted(plan)
+        st = Store(funds, {"t" + f: ("Co" + f, [f]) for f in funds})
+        for t in st.teams["teams"]:
+            if t["funds"][0] in quant:
+                t["style"] = "quant"
+        base = filler()
+        for f, (i, sh) in plan.items():
+            for j, d in enumerate(DAYS):
+                n = sh if (i is not None and j >= i) else 1000
+                st.put(d, f, dict(base, AAA=(n, n * 100.0)))
+        U = st.universe()
+        by, _ = data.build_moves(U)
+        W = consensus.all_windows(U, by, DAYS[-1], (5,))
+        st.close()
+        return W[5].get("AAA")
+
+    def test_score_is_net_adders_over_all_managers(self):
+        r = self._run({"A": (1, 1300), "B": (4, 1300), "C": (4, 700), "D": (None, 0)})
+        self.assertEqual((r["add"], r["cut"], r["own"], r["nf"]), (2, 1, 4, 4))
+        self.assertGreater(r["s"], 0)
+
+    def test_small_changes_do_not_count(self):
+        r = self._run({"A": (4, 1030), "B": (4, 1300)})                  # +3% is housekeeping, +30% is adding
+        self.assertEqual((r["add"], r["cut"]), (1, 0))
+
+    def test_recent_adds_count_more(self):
+        old = self._run({"A": (1, 1300), "B": (None, 0)})["s"]
+        new = self._run({"A": (4, 1300), "B": (None, 0)})["s"]
+        self.assertEqual(new, 50.0)                                     # traded on the last day: full weight
+        self.assertLess(old, new)
+        self.assertGreater(old, 0)
+
+    def test_quant_etfs_do_not_vote(self):
+        r = self._run({"A": (4, 1300), "Q": (4, 1300)}, quant=("Q",))
+        self.assertEqual((r["add"], r["nf"]), (1, 1))
+

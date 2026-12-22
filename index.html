@@ -175,12 +175,14 @@ async function liveQ(){if(document.hidden)return;try{const r=await fetch("api/qu
 /* ---------- 1. Stock Rankings ---------- */
 async function vRank(){
   const [R,Dt,Sm]=await Promise.all([get("rankings"),get("detail"),get("summary").catch(()=>({}))]);VCFG=R.meta.value_cfg||null;if(!QT)setQ(await get("quotes").catch(()=>({q:{}})));const [strip,wrap]=layout();const st=S.rk||(S.rk={});
+  if(st.mode=="ca"&&R.meta.ca)return vCons(R,Dt,strip,wrap,st);
   /* periods: those with enough history, then everything so far */
   const days=R.meta.history_days-1,all=R.meta.windows.map(String),tf=all.filter(w=>+w<=days).map(w=>[w,w+"D"]);const rest=all.find(w=>+w>days);
   if(rest)tf.push([rest,"Since "+dt(R.meta.first_trades)]);
   const w=tf.some(x=>x[0]==st.tf)?st.tf:"5",lab=w==rest?"since "+dt(R.meta.first_trades):w=="1"?"in the last day":`in the last ${w} trading days`;
   const r1=document.createElement("div");r1.className="row";
   r1.innerHTML=`<input type="search" id="rq" placeholder="Ticker or name" aria-label="Search" value="${esc(st.q||"")}">`;
+  if(R.meta.ca)r1.appendChild(modeSeg(st));
   r1.appendChild(seg(tf,w,v=>{st.tf=v;save();vRank()}));
   r1.insertAdjacentHTML("beforeend",`<span class="dim" id="qnote" style="font-size:14px"></span>`);
   strip.appendChild(r1);
@@ -416,16 +418,50 @@ function sectorChart(box,M,st){
 function niceStep(x){const p=Math.pow(10,Math.floor(Math.log10(x||1e-4)));const m=x/p;return(m<=1?1:m<=2?2:m<=5?5:10)*p}
 
 /* ---------- 4. Strategy Performance ---------- */
-const COL={C:"#fff",SPY:"#9c9c9c"},DASH={C:"",SPY:"6 4"};
+const COL={C:"#fff",CA:"#cfcfcf",SPY:"#9c9c9c"},DASH={C:"",CA:"2 3",SPY:"6 4"};
+function modeSeg(st){return seg([["most","Most bought"],["ca","Consensus"]],st.mode=="ca"?"ca":"most",v=>{st.mode=v;save();vRank()})}
+/* Consensus Accumulation: discretionary managers holding and adding, recent trades counting more (pipeline/ics/consensus.py) */
+async function vCons(R,Dt,strip,wrap,st){
+  const M=R.meta.ca,days=R.meta.history_days-1,tf=M.windows.map(n=>[String(n),n+"D"]);
+  const w=tf.some(x=>x[0]==st.ctf)?st.ctf:String(M.rank),n=+w,lab=n==1?"in the last day":`over the last ${n} trading days`;
+  const r1=document.createElement("div");r1.className="row";
+  r1.innerHTML=`<input type="search" id="rq" placeholder="Ticker or name" aria-label="Search" value="${esc(st.q||"")}">`;
+  r1.appendChild(modeSeg(st));r1.appendChild(seg(tf,w,v=>{st.ctf=v;save();vRank()}));
+  r1.insertAdjacentHTML("beforeend",`<span class="dim" id="qnote" style="font-size:14px"></span>`);strip.appendChild(r1);
+  strip.insertAdjacentHTML("beforeend",`<p class="msg dim">Stocks most of the ${M.voters} discretionary managers own and keep adding to ${lab}. Score = managers adding minus managers trimming, as a share of all ${M.voters}; recent trades count more. A change under ${Math.round(M.min_change*100)}% of the position is ignored. Quant ETFs do not vote. The Value Score is shown beside it and does not change it.${n>days?` Only ${days} trading days of history so far.`:""}${n==M.rank?" The top 10 on this view is the Consensus 10, tracked on Strategy Performance.":""}</p>`);
+  const X=r=>r.ca&&r.ca[w];
+  const list=R.rows.filter(X).sort((a,b)=>X(b)[0]-X(a)[0]||X(b)[1]-X(a)[1]||(a.k<b.k?-1:1));list.forEach((r,i)=>r.cpos=i+1);
+  const cols=[{k:"cpos",l:"#",c:"n",f:r=>`<span class="rk${r.cpos<=10&&X(r)[0]>0?" t":""}">${r.cpos}</span>`},{k:"k",l:"Ticker",c:"k"},{k:"n",l:"Company",c:"l name"},
+    {k:"cs",l:"Score",c:"n",t:"Managers adding minus managers trimming, as a percent of all discretionary managers. Recent trades count more.",v:r=>X(r)[0],f:r=>`<b class="${cls(X(r)[0])}">${X(r)[0]>0?"+":""}${X(r)[0].toFixed(1)}</b>`},
+    {k:"own",l:"Holders",c:"n",t:"Discretionary managers who own it now, out of "+M.voters,v:r=>X(r)[1],f:r=>`${X(r)[1]} <span class="dim">(${Math.round(100*X(r)[1]/M.voters)}%)</span>`},
+    {k:"add",l:"Adding",c:"n",t:"Managers who raised the position by at least "+Math.round(M.min_change*100)+"% or opened it",v:r=>X(r)[2],f:r=>`<span class="${X(r)[2]?"pos":"dim"}">${X(r)[2]}</span>`},
+    {k:"cut",l:"Trimming",c:"n",t:"Managers who cut the position by at least "+Math.round(M.min_change*100)+"% or sold all of it",v:r=>X(r)[3],f:r=>`<span class="${X(r)[3]?"neg":"dim"}">${X(r)[3]}</span>`},
+    {k:"px",l:"Price, 1 day",c:"n",v:r=>Q[r.k]?Q[r.k][1]:null,f:r=>`<span data-q="${esc(r.k)}">${pxCell(r.k)}</span>`},
+    {k:"vs",l:"Value Score",c:"n",t:"Value Score 0 to 100, shown for reference. It does not affect the consensus score.",v:r=>r.vs,f:valCell},
+    {k:"sec",l:"Sector",c:"l"},{k:"mc",l:"Size",c:"l",f:r=>`<span title="${usd(r.mc)}">${cap(r.mc)}</span>`}];
+  const draw=()=>{const q=(st.q||"").trim().toUpperCase();const rows=list.filter(r=>(!q||r.k.includes(q)||(r.n||"").toUpperCase().includes(q)));
+    table(wrap,cols,rows,"t_cons",{sort:"cpos",dir:1,limit:200,expand:r=>caDetail(r,((Dt.ca||{})[w]||{})[r.k]||[],Dt.etfs,lab)+valDetail(r)})};
+  $("#rq").oninput=e=>{st.q=e.target.value;save();draw()};
+  draw();showQ();liveQ();clearInterval(qTimer);qTimer=setInterval(()=>{if($("#qnote"))liveQ();else clearInterval(qTimer)},60000);
+}
+function caDetail(r,V,E,lab){
+  const name=esc(plainName(r)),add=V.filter(v=>v[1]>0),cut=V.filter(v=>v[1]<0);
+  const ago=a=>a==0?"latest day":a==1?"1 day ago":a+" days ago";
+  const line=v=>`<span title="${esc((E[v[0]]||[v[0]])[0])}"><b>${esc(v[0])}</b><small>${esc((E[v[0]]||["",""])[1])}</small></span><span class="${v[1]>0?"pos":"neg"}" style="font-size:14px">${v[1]>0?"Adding":"Trimming"}, ${ago(v[3])}</span><span class="t" style="width:${Math.max(4,Math.round(100*v[2]))}%;background:${v[1]>0?"var(--buy)":"var(--hatch)"}"></span><span class="a">counts ${v[2].toFixed(2)}</span>`;
+  const L=[...add,...cut];
+  return`<div class="ex"><h4>Managers adding and trimming</h4><p class="plain"><b>${add.length||"No"} manager${add.length==1?"":"s"} added to</b> ${name} ${lab} and <b>${cut.length||"none"} trimmed</b>. A trade on the latest day counts 1; older trades count less.</p><div class="tl">${L.slice(0,10).map(line).join("")}</div>${L.length>10?`<details class="vdet"><summary>Show all ${L.length} managers</summary><div class="tl">${L.slice(10).map(line).join("")}</div></details>`:""}</div>`;
+}
 async function vPerf(){
   const p=await get("performance");const [strip,wrap]=layout();
-  const ser=p.series,ids=["C","SPY"].filter(k=>(ser[k]||[]).length);
+  const ser=p.series,ids=["C","CA","SPY"].filter(k=>(ser[k]||[]).length);
   if(!ids.length){strip.remove();wrap.innerHTML=`<p class="empty">No results yet.</p>`;return}
-  const pts=k=>[[null,10000],...ser[k]];
-  const all=ids.flatMap(k=>pts(k).map(x=>x[1]));const lo=Math.min(...all),hi=Math.max(...all);const n=Math.max(...ids.map(k=>pts(k).length));const W=640,Hh=150;
+  /* every line starts at $10,000 just before its first buy day; x positions follow the calendar so lines that start later line up */
+  const dates=[...new Set(ids.flatMap(k=>ser[k].map(v=>v[0])))].sort(),di=Object.fromEntries(dates.map((d,i)=>[d,i+1]));
+  const pts=k=>[[di[ser[k][0][0]]-1,10000],...ser[k].map(v=>[di[v[0]],v[1]])];
+  const all=ids.flatMap(k=>pts(k).map(x=>x[1]));const lo=Math.min(...all),hi=Math.max(...all);const n=dates.length+1;const W=640,Hh=150;
   const y=v=>Hh-8-(v-lo)/((hi-lo)||1)*(Hh-20);const x=i=>40+i*(W-50)/Math.max(1,n-1);
-  strip.innerHTML=`<svg viewBox="0 0 ${W} ${Hh}" style="width:100%;max-width:${W}px;height:auto" role="img" aria-label="Growth of $10,000"><text x="0" y="${y(hi)+4}">${usd(hi)}</text><text x="0" y="${y(lo)+4}">${usd(lo)}</text>${ids.map(k=>`<polyline fill="none" stroke="${COL[k]}" stroke-width="${k=="C"?2:1.5}" stroke-dasharray="${DASH[k]}" points="${pts(k).map((v,i)=>x(i)+","+y(v[1])).join(" ")}"/>`).join("")}</svg><div class="legend">${ids.map(k=>`<span style="--c:${COL[k]}">${esc(p.labels[k])}</span>`).join("")}</div>`;
-  const rows=["C","SPY"].map(k=>Object.assign({k,l:p.labels[k]},p.stats[k]||{}));
+  strip.innerHTML=`<svg viewBox="0 0 ${W} ${Hh}" style="width:100%;max-width:${W}px;height:auto" role="img" aria-label="Growth of $10,000"><text x="0" y="${y(hi)+4}">${usd(hi)}</text><text x="0" y="${y(lo)+4}">${usd(lo)}</text>${ids.map(k=>`<polyline fill="none" stroke="${COL[k]}" stroke-width="${k=="C"?2:1.5}" stroke-dasharray="${DASH[k]}" points="${pts(k).map(v=>x(v[0])+","+y(v[1])).join(" ")}"/>`).join("")}</svg><div class="legend">${ids.map(k=>`<span style="--c:${COL[k]}">${esc(p.labels[k])}</span>`).join("")}</div>${(ser.CA||[]).length?"":`<p class="msg dim">The Consensus 10 (top 10 of the 15-day Consensus view on Stock Rankings) is tracked from its first locked list on ${dtw(p.ca_from)}.</p>`}`;
+  const rows=["C","CA","SPY"].filter(k=>k!="CA"||(ser.CA||[]).length).map(k=>Object.assign({k,l:p.labels[k]},p.stats[k]||{}));
   table(wrap,[{k:"l",l:"",c:"k",v:false},{k:"value",l:"Value of $10K",c:"n",v:false,f:x=>x.value?"$"+x.value.toLocaleString(undefined,{maximumFractionDigits:0}):"–"},
     {k:"total",l:"Return",c:"n",v:false,f:x=>`<span class="${cls(x.total)}">${pct(x.total,2,1)}</span>`},
     {k:"excess",l:"vs SPY",c:"n",v:false,f:x=>x.k=="SPY"?"–":`<span class="${cls(x.excess)}">${pct(x.excess,2,1)}</span>`},
