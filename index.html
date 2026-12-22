@@ -334,7 +334,7 @@ function etfRecord(r){
 /* ---------- 3. Sector Rotation ---------- */
 /* sector chart in black and white: each sector keeps its own mix of brightness and dash, and is named at the end of its line */
 const SEC_ORDER=["Information Technology","Health Care","Financials","Industrials","Communication Services","Consumer Discretionary","Energy","Consumer Staples","Materials","Utilities","Real Estate"];
-const SEC_LINES=[["#fff",""],["#fff","9 4"],["#a8a8a8",""],["#a8a8a8","2 3"],["#fff","2 3"],["#a8a8a8","9 4"],["#fff","10 3 2 3"],["#767676",""],["#a8a8a8","10 3 2 3"],["#767676","9 4"],["#767676","2 3"]];
+const SEC_LINES=[["#4e9fff",""],["#ff6b6b",""],["#3ddc97",""],["#f5a623",""],["#b388ff",""],["#ff7ac6",""],["#ffd84d",""],["#2fd4e0",""],["#c2a37a",""],["#9be15d",""],["#ff9f6e",""]];   /* one color per sector, solid lines */
 const secStyle=s=>{const l=SEC_LINES[Math.max(0,SEC_ORDER.indexOf(s))];return{c:l[0],dash:l[1]}};
 const SEC_SHORT={"Information Technology":"Tech","Communication Services":"Comm. Services","Consumer Discretionary":"Cons. Discretionary","Consumer Staples":"Cons. Staples"};
 const secName=s=>SEC_SHORT[s]||s;
