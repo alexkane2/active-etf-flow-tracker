@@ -1,4 +1,6 @@
-# Active ETF Flow Tracker
+# The Active Fund Manager's Tool
+
+Formerly the Active ETF Flow Tracker (the repository, site address and scheduled tasks keep that name).
 
 Finds the stocks that the most active ETFs are choosing to buy, using the full
 holdings files the funds post every night. Research tool only: it never places trades.
