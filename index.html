@@ -4,18 +4,16 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>The Active Fund Manager's Tool</title>
-<meta name="claude:search" content="Stock tool that shows which stocks 95 active ETFs are buying and selling the most over a chosen period. Tables of stocks, ETFs, sectors and a tracked top 10, with a value score for each stock. Dark, minimal and black and white, with gothic blackletter and a single shaft of light. Formerly Active ETF Flow Tracker.">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600;700&family=Manufacturing+Consent&display=swap" rel="stylesheet">
+<meta name="claude:search" content="Stock tool that shows which stocks 95 active ETFs are buying and selling the most over a chosen period. Tables of stocks, ETFs, sectors and a tracked top 10, with a value score for each stock. Dark, minimal and black and white, set in Helvetica with a single shaft of light. Formerly Active ETF Flow Tracker.">
 <style>
-/* As little as possible: a gothic title, one shaft of light, and the numbers. Black and white only.
+/* As little as possible: Helvetica, one shaft of light, and the numbers. White on black only.
    Buying is bright, selling is gray; signs and headings say the same in words. */
 :root{
   color-scheme:dark;
   --ink:#040404; --panel:#0c0c0c; --line:#1f1f1f; --text:#e9e9e9; --muted:#a6a6a6;
   --amber:#fff; --buy:#fff; --sell:#949494; --hatch:#5e5e5e; --chip:#1a1a1a;
-  --gothic:"Manufacturing Consent","UnifrakturMaguntia","Old English Text MT",serif;
-  --body:"Hanken Grotesk",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --gothic:"Helvetica Neue",Helvetica,Arial,sans-serif;
+  --body:"Helvetica Neue",Helvetica,Arial,sans-serif;
   --night:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n' x='0' y='0' width='1' height='1'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' seed='4' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 .13 -.05'/%3E%3C/filter%3E%3Crect width='220' height='220' filter='url(%23n)'/%3E%3C/svg%3E") 0 0/220px,url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1600 1000' preserveAspectRatio='none'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='.9' y1='0' x2='.6' y2='1'%3E%3Cstop offset='0' stop-color='%23fff' stop-opacity='.5'/%3E%3Cstop offset='.22' stop-color='%23fff' stop-opacity='.22'/%3E%3Cstop offset='.5' stop-color='%23fff' stop-opacity='.085'/%3E%3Cstop offset='.85' stop-color='%23fff' stop-opacity='0'/%3E%3C/linearGradient%3E%3Cfilter id='b' x='-50%25' y='-50%25' width='200%25' height='200%25'%3E%3CfeGaussianBlur stdDeviation='62'/%3E%3C/filter%3E%3C/defs%3E%3Cpath d='M1200-160H1700V1080H1420Z' fill='url(%23g)' filter='url(%23b)'/%3E%3C/svg%3E") 0 0/100vw 100vh no-repeat,#040404;
 }
 *{box-sizing:border-box}
@@ -24,13 +22,13 @@ body{background:var(--night);background-attachment:fixed;color:var(--text);font:
 button,select{font:inherit;color:inherit;cursor:pointer}
 :focus-visible{outline:1px solid #fff;outline-offset:3px}
 /* title */
-header{flex:none;padding:26px 24px 14px;text-align:center}
-h1{margin:0;font:400 clamp(34px,5vw,68px)/1.05 var(--gothic);color:#fff}
+header{flex:none;padding:28px 24px 14px;text-align:left}
+h1{margin:0;font:700 clamp(30px,4.4vw,56px)/1 var(--gothic);letter-spacing:-.035em;color:#fff}
 .asof{text-wrap:balance;font-size:13px;color:#b4b4b4;margin:8px 0 16px} .asof b{color:#e9e9e9;font-weight:500} .asof .warn{text-decoration:underline}
-nav{display:flex;flex-wrap:wrap;justify-content:center;gap:4px 34px}
-nav button{background:none;border:0;padding:4px 0;font:400 23px/1.2 var(--gothic);color:#8f8f8f;white-space:nowrap;transition:color .15s}
+nav{display:flex;flex-wrap:wrap;justify-content:flex-start;gap:4px 28px}
+nav button{background:none;border:0;border-bottom:1px solid transparent;padding:4px 0;font:500 15px/1.2 var(--gothic);color:#8f8f8f;white-space:nowrap;transition:color .15s}
 nav button:hover{color:#d0d0d0}
-nav button[aria-current="page"]{color:#fff}
+nav button[aria-current="page"]{color:#fff;border-bottom-color:#fff}
 /* controls */
 main{flex:1;min-height:0;display:flex;flex-direction:column}
 .strip{flex:none;padding:10px 24px 14px;display:flex;flex-direction:column;gap:10px;max-height:46vh;overflow:auto}
@@ -45,7 +43,7 @@ input[type=search],select{background:none;border:0;border-bottom:1px solid #555;
 input[type=search]{width:190px;outline:none} input[type=search]:focus{border-color:#fff} input[type=search]::placeholder{color:var(--muted)}
 .msg{font-size:14px;max-width:96ch;margin:0} .msg b{font-weight:600}
 .dim,.msg.dim{color:var(--muted)}
-.shead{font:400 25px/1.2 var(--gothic);color:#fff}
+.shead{font:700 20px/1.2 var(--gothic);letter-spacing:-.015em;color:#fff}
 /* tables */
 .wrap{flex:1;min-height:0;overflow:auto;scrollbar-color:#3a3a3a transparent}
 .wrap::-webkit-scrollbar{width:10px;height:10px}.wrap::-webkit-scrollbar-thumb{background:#3a3a3a}.wrap::-webkit-scrollbar-corner{background:none}
@@ -88,8 +86,8 @@ svg text{font:13px var(--body);fill:var(--muted)}
 .stip div{display:grid;grid-template-columns:34px 1fr auto;gap:8px;align-items:center;line-height:1.6}
 .stip .n{color:var(--text);font-variant-numeric:tabular-nums}
 .ex{display:flex;flex-direction:column;gap:10px;max-width:920px}
-.ex h4{margin:0;font:400 27px/1.2 var(--gothic);color:#fff}
-.ex h4 b{font:600 24px/1 var(--body);margin-right:2px}
+.ex h4{margin:0;font:700 20px/1.2 var(--gothic);letter-spacing:-.015em;color:#fff}
+.ex h4 b{font:700 20px/1 var(--body);margin-right:2px}
 .plain{margin:0;font-size:16px;line-height:1.55;max-width:70ch} .plain b{font-weight:600;color:#fff}
 .vb{display:grid;grid-template-columns:minmax(120px,170px) minmax(80px,180px) minmax(130px,auto) 1fr;gap:8px 18px;align-items:center;font-size:14px}
 .vb .t{position:relative;height:3px;background:#262626}
@@ -109,8 +107,8 @@ sup.dim{font-size:10px;margin-left:1px}
   td.k,th.k{position:sticky;left:0;background:#060606;z-index:1} th.k{z-index:3}
 }
 @media (max-width:560px){
-  header{padding:18px 16px 8px} h1{font-size:clamp(36px,11.5vw,50px);text-wrap:balance} .asof{margin:8px 0 10px;font-size:12.5px}
-  nav{gap:0 24px} nav button{font-size:21px;padding:6px 0}
+  header{padding:18px 16px 8px} h1{font-size:clamp(28px,9vw,40px);text-wrap:balance} .asof{margin:8px 0 10px;font-size:12.5px}
+  nav{gap:0 24px} nav button{font-size:15px;padding:6px 0}
   .strip{padding:8px 16px 12px} th,td{padding:10px 9px} th:first-child,td:first-child{padding-left:16px} tr.d td{padding:16px 16px 28px} .dbox{left:16px;max-width:calc(100vw - 32px)}
   .tl{grid-template-columns:1fr auto auto} .tl .t{display:none} .vb{grid-template-columns:128px 1fr auto} .vb .km{grid-column:1/-1;margin:-4px 0 4px}
   .mgr>table>thead>tr>th:last-child,.mgr>table>tbody>tr:not(.d)>td:last-child{padding-right:24px} td.name{max-width:130px} input[type=search]{width:140px;font-size:16px}
