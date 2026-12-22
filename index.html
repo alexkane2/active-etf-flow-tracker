@@ -18,15 +18,15 @@
 }
 *{box-sizing:border-box}
 html,body{height:100%;margin:0}
-body{background:var(--night);background-attachment:fixed;color:var(--text);font:15px/1.45 var(--body);display:flex;flex-direction:column;overflow:hidden}
+body{background:var(--night);background-attachment:fixed;color:var(--text);font:13px/1.45 var(--body);display:flex;flex-direction:column;overflow:hidden}
 button,select{font:inherit;color:inherit;cursor:pointer}
 :focus-visible{outline:1px solid #fff;outline-offset:3px}
 /* title */
 header{flex:none;padding:28px 24px 14px;text-align:left}
-h1{margin:0;font:700 clamp(30px,4.4vw,56px)/1 var(--gothic);letter-spacing:-.035em;color:#fff}
+h1{margin:0;font:700 13px/1 var(--gothic);letter-spacing:0;color:#fff}
 .asof{text-wrap:balance;font-size:13px;color:#b4b4b4;margin:8px 0 16px} .asof b{color:#e9e9e9;font-weight:500} .asof .warn{text-decoration:underline}
 nav{display:flex;flex-wrap:wrap;justify-content:flex-start;gap:4px 28px}
-nav button{background:none;border:0;border-bottom:1px solid transparent;padding:4px 0;font:500 15px/1.2 var(--gothic);color:#8f8f8f;white-space:nowrap;transition:color .15s}
+nav button{background:none;border:0;border-bottom:1px solid transparent;padding:4px 0;font:500 13px/1.2 var(--gothic);color:#8f8f8f;white-space:nowrap;transition:color .15s}
 nav button:hover{color:#d0d0d0}
 nav button[aria-current="page"]{color:#fff;border-bottom-color:#fff}
 /* controls */
@@ -39,11 +39,11 @@ main{flex:1;min-height:0;display:flex;flex-direction:column}
 .seg button[aria-pressed="true"]{color:#fff;border-color:#fff}
 .chip{background:none;border:0;border-bottom:1px solid #666;padding:6px 0;color:var(--text)}
 .chip:hover{border-color:#fff}
-input[type=search],select{background:none;border:0;border-bottom:1px solid #555;border-radius:0;color:var(--text);padding:6px 0;font:15px var(--body)}
+input[type=search],select{background:none;border:0;border-bottom:1px solid #555;border-radius:0;color:var(--text);padding:6px 0;font:13px var(--body)}
 input[type=search]{width:190px;outline:none} input[type=search]:focus{border-color:#fff} input[type=search]::placeholder{color:var(--muted)}
-.msg{font-size:14px;max-width:96ch;margin:0} .msg b{font-weight:600}
+.msg{font-size:13px;max-width:96ch;margin:0} .msg b{font-weight:600}
 .dim,.msg.dim{color:var(--muted)}
-.shead{font:700 20px/1.2 var(--gothic);letter-spacing:-.015em;color:#fff}
+.shead{font:700 13px/1.2 var(--gothic);letter-spacing:0;color:#fff}
 /* tables */
 .wrap{flex:1;min-height:0;overflow:auto;scrollbar-color:#3a3a3a transparent}
 .wrap::-webkit-scrollbar{width:10px;height:10px}.wrap::-webkit-scrollbar-thumb{background:#3a3a3a}.wrap::-webkit-scrollbar-corner{background:none}
@@ -61,13 +61,13 @@ tbody tr.r{cursor:pointer} tbody tr.r:hover td{background:#ffffff0d}
 tbody tr.open td{border-bottom-color:transparent}
 .rk{color:#6f6f6f} .rk.t{color:var(--text)}
 .pos{color:var(--buy)} .neg{color:var(--sell)}
-.mv{margin-left:7px;font-size:12px;font-weight:400;color:var(--muted)}
+.mv{margin-left:7px;font-size:13px;font-weight:400;color:var(--muted)}
 .bar{display:inline-block;height:3px;vertical-align:middle;margin-left:4px}
 .mgr>table>thead>tr>th:last-child,.mgr>table>tbody>tr:not(.d)>td:last-child{padding-right:56px}
 /* opened rows */
 tr.d td{text-align:left;white-space:normal;padding:18px 24px 34px;border-bottom-color:#ffffff30}
 .dbox{position:sticky;left:24px;max-width:calc(100vw - 58px);display:flex;flex-direction:column;gap:26px}
-.mini{border-collapse:collapse;width:auto;min-width:0;font-size:14px}
+.mini{border-collapse:collapse;width:auto;min-width:0;font-size:13px}
 .mini th,.mini td{padding:5px 20px 5px 0!important} .mini th{position:static;background:none;cursor:default}
 .mini-wrap{overflow-x:auto;max-width:100%}
 .inc{color:var(--muted);font-style:italic}
@@ -86,32 +86,32 @@ svg text{font:13px var(--body);fill:var(--muted)}
 .stip div{display:grid;grid-template-columns:34px 1fr auto;gap:8px;align-items:center;line-height:1.6}
 .stip .n{color:var(--text);font-variant-numeric:tabular-nums}
 .ex{display:flex;flex-direction:column;gap:10px;max-width:920px}
-.ex h4{margin:0;font:700 20px/1.2 var(--gothic);letter-spacing:-.015em;color:#fff}
-.ex h4 b{font:700 20px/1 var(--body);margin-right:2px}
-.plain{margin:0;font-size:16px;line-height:1.55;max-width:70ch} .plain b{font-weight:600;color:#fff}
-.vb{display:grid;grid-template-columns:minmax(120px,170px) minmax(80px,180px) minmax(130px,auto) 1fr;gap:8px 18px;align-items:center;font-size:14px}
+.ex h4{margin:0;font:700 13px/1.2 var(--gothic);letter-spacing:0;color:#fff}
+.ex h4 b{font:700 13px/1 var(--body);margin-right:2px}
+.plain{margin:0;font-size:13px;line-height:1.55;max-width:70ch} .plain b{font-weight:600;color:#fff}
+.vb{display:grid;grid-template-columns:minmax(120px,170px) minmax(80px,180px) minmax(130px,auto) 1fr;gap:8px 18px;align-items:center;font-size:13px}
 .vb .t{position:relative;height:3px;background:#262626}
 .vb .t b{position:absolute;left:0;top:0;bottom:0}
-.vb .vh{grid-column:1/-1;margin-top:10px;font-weight:600;font-size:15px} .vh b{font-weight:600;margin:0 6px} .vh small{font-weight:400;font-size:13px;color:var(--muted)}
+.vb .vh{grid-column:1/-1;margin-top:10px;font-weight:600;font-size:13px} .vh b{font-weight:600;margin:0 6px} .vh small{font-weight:400;font-size:13px;color:var(--muted)}
 .vb .pos,.tl .pos{font-weight:500}
 .vb .km{color:var(--muted)}
 .tl{display:grid;grid-template-columns:minmax(150px,auto) auto minmax(60px,140px) auto;gap:8px 18px;align-items:center}
 .tl b{font-weight:600;color:#fff} .tl small{color:var(--muted);font-size:13px;margin-left:8px}
 .tl .t{height:3px}
 .tl .a{font-variant-numeric:tabular-nums;text-align:right}
-.vdet summary{cursor:pointer;color:var(--muted);font-size:14px;margin:4px 0} .vdet summary:hover{color:#fff}
-sup.dim{font-size:10px;margin-left:1px}
+.vdet summary{cursor:pointer;color:var(--muted);font-size:13px;margin:4px 0} .vdet summary:hover{color:#fff}
+sup.dim{font-size:13px;margin-left:1px}
 @media (max-width:1100px),(hover:none){
   /* narrow or touch: the table scrolls sideways, so the ticker stays put on plain black */
   body{background-attachment:scroll} .wrap{background:#060606} th{background:#060606}
   td.k,th.k{position:sticky;left:0;background:#060606;z-index:1} th.k{z-index:3}
 }
 @media (max-width:560px){
-  header{padding:18px 16px 8px} h1{font-size:clamp(28px,9vw,40px);text-wrap:balance} .asof{margin:8px 0 10px;font-size:12.5px}
-  nav{gap:0 24px} nav button{font-size:15px;padding:6px 0}
+  header{padding:18px 16px 8px} h1{font-size:13px;text-wrap:balance} .asof{margin:8px 0 10px;font-size:13px}
+  nav{gap:0 24px} nav button{font-size:13px;padding:6px 0}
   .strip{padding:8px 16px 12px} th,td{padding:10px 9px} th:first-child,td:first-child{padding-left:16px} tr.d td{padding:16px 16px 28px} .dbox{left:16px;max-width:calc(100vw - 32px)}
   .tl{grid-template-columns:1fr auto auto} .tl .t{display:none} .vb{grid-template-columns:128px 1fr auto} .vb .km{grid-column:1/-1;margin:-4px 0 4px}
-  .mgr>table>thead>tr>th:last-child,.mgr>table>tbody>tr:not(.d)>td:last-child{padding-right:24px} td.name{max-width:130px} input[type=search]{width:140px;font-size:16px}
+  .mgr>table>thead>tr>th:last-child,.mgr>table>tbody>tr:not(.d)>td:last-child{padding-right:24px} td.name{max-width:130px} input[type=search]{width:140px;font-size:13px}
 }
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
@@ -182,7 +182,7 @@ async function vRank(){
   r1.innerHTML=`<input type="search" id="rq" placeholder="Ticker or name" aria-label="Search" value="${esc(st.q||"")}">`;
   if(R.meta.ca)r1.appendChild(modeSeg(st));
   r1.appendChild(seg(tf,w,v=>{st.tf=v;save();vRank()}));
-  r1.insertAdjacentHTML("beforeend",`<span class="dim" id="qnote" style="font-size:14px"></span>`);
+  r1.insertAdjacentHTML("beforeend",`<span class="dim" id="qnote" style="font-size:13px"></span>`);
   strip.appendChild(r1);
   strip.insertAdjacentHTML("beforeend",`<p class="msg dim">Stocks the ${R.meta.funds} ETFs bought the most ${lab}: how many ETFs bought it, minus how many sold it.</p>`);
   /* top 10 changes since the previous trading day (5-day list): In = joined, Out = dropped */
@@ -305,7 +305,7 @@ function valDetail(r){
 function etfDetail(r,T,E,lab){
   const name=esc(plainName(r)),buy=T.filter(t=>t[1]>0),sell=T.filter(t=>t[1]<0).reverse(),net=T.reduce((a,t)=>a+t[2],0),mx=Math.max(1,...T.map(t=>Math.abs(t[2])));
   const word=t=>t[3]>0?"New holding":t[3]<0?"Sold all":t[1]>0?"Bought more":"Sold some";
-  const line=t=>`<span title="${esc(E[t[0]][0])}"><b>${esc(t[0])}</b><small>${esc(E[t[0]][1])}</small></span><span class="${t[1]>0?"pos":"neg"}" style="font-size:14px">${word(t)}</span><span class="t" style="width:${Math.max(4,Math.round(100*Math.abs(t[2])/mx))}%;background:${t[1]>0?"var(--buy)":"var(--hatch)"}"></span><span class="a ${cls(t[2])}">${usd(t[2],1)}</span>`;
+  const line=t=>`<span title="${esc(E[t[0]][0])}"><b>${esc(t[0])}</b><small>${esc(E[t[0]][1])}</small></span><span class="${t[1]>0?"pos":"neg"}" style="font-size:13px">${word(t)}</span><span class="t" style="width:${Math.max(4,Math.round(100*Math.abs(t[2])/mx))}%;background:${t[1]>0?"var(--buy)":"var(--hatch)"}"></span><span class="a ${cls(t[2])}">${usd(t[2],1)}</span>`;
   const L=[...buy,...sell];
   return`<div class="ex"><h4>Who bought and sold</h4><p class="plain"><b>${buy.length||"No"} ETF${buy.length==1?"":"s"} bought</b> ${name} ${lab} and <b>${sell.length||"none"} sold</b>. Together they ${net>=0?"bought":"sold"} ${usd(Math.abs(net))} more than they ${net>=0?"sold":"bought"}.</p><div class="tl">${L.slice(0,10).map(line).join("")}</div>${L.length>10?`<details class="vdet"><summary>Show all ${L.length} ETFs</summary><div class="tl">${L.slice(10).map(line).join("")}</div></details>`:""}</div>`;
 }
@@ -357,7 +357,7 @@ async function vSector(){
     for(let i=a;i<N;i++){c+=f.net[i];p+=f.hold[i]?f.net[i]/f.hold[i]:0;cash[x].push(c);pct[x].push(p)}});
   const top=document.createElement("div");top.className="row";top.style.justifyContent="space-between";
   top.innerHTML=`<div><b class="shead">What the tracked ETFs bought and sold, ${lab}</b>
-    <div class="dim" style="font-size:14px">Net buying (above 0) or selling by the ${s.meta.funds} ETFs in this tracker, as a share of what they hold in each sector.</div></div>`;
+    <div class="dim" style="font-size:13px">Net buying (above 0) or selling by the ${s.meta.funds} ETFs in this tracker, as a share of what they hold in each sector.</div></div>`;
   top.appendChild(seg(tfs,tf,v=>{st.tf=v;save();vSector()}));strip.appendChild(top);
   const box=document.createElement("div");box.className="schart";strip.appendChild(box);
   const draw=()=>sectorChart(box,{days,pct,cash,secs},st);draw();
@@ -425,7 +425,7 @@ async function vCons(R,Dt,strip,wrap,st){
   const r1=document.createElement("div");r1.className="row";
   r1.innerHTML=`<input type="search" id="rq" placeholder="Ticker or name" aria-label="Search" value="${esc(st.q||"")}">`;
   r1.appendChild(modeSeg(st));r1.appendChild(seg(tf,w,v=>{st.ctf=v;save();vRank()}));
-  r1.insertAdjacentHTML("beforeend",`<span class="dim" id="qnote" style="font-size:14px"></span>`);strip.appendChild(r1);
+  r1.insertAdjacentHTML("beforeend",`<span class="dim" id="qnote" style="font-size:13px"></span>`);strip.appendChild(r1);
   strip.insertAdjacentHTML("beforeend",`<p class="msg dim">Stocks most of the ${M.voters} discretionary managers own and keep adding to ${lab}. Score = managers adding minus managers trimming, as a share of all ${M.voters}; recent trades count more. A change under ${Math.round(M.min_change*100)}% of the position is ignored. Quant ETFs do not vote. The Value Score is shown beside it and does not change it.${n>days?` Only ${days} trading days of history so far.`:""}${n==M.rank?" The top 10 on this view is the Consensus 10, tracked on Strategy Performance.":""}</p>`);
   const X=r=>r.ca&&r.ca[w];
   const list=R.rows.filter(X).sort((a,b)=>X(b)[0]-X(a)[0]||X(b)[1]-X(a)[1]||(a.k<b.k?-1:1));list.forEach((r,i)=>r.cpos=i+1);
@@ -445,7 +445,7 @@ async function vCons(R,Dt,strip,wrap,st){
 function caDetail(r,V,E,lab){
   const name=esc(plainName(r)),add=V.filter(v=>v[1]>0),cut=V.filter(v=>v[1]<0);
   const ago=a=>a==0?"latest day":a==1?"1 day ago":a+" days ago";
-  const line=v=>`<span title="${esc((E[v[0]]||[v[0]])[0])}"><b>${esc(v[0])}</b><small>${esc((E[v[0]]||["",""])[1])}</small></span><span class="${v[1]>0?"pos":"neg"}" style="font-size:14px">${v[1]>0?"Adding":"Trimming"}, ${ago(v[3])}</span><span class="t" style="width:${Math.max(4,Math.round(100*v[2]))}%;background:${v[1]>0?"var(--buy)":"var(--hatch)"}"></span><span class="a">counts ${v[2].toFixed(2)}</span>`;
+  const line=v=>`<span title="${esc((E[v[0]]||[v[0]])[0])}"><b>${esc(v[0])}</b><small>${esc((E[v[0]]||["",""])[1])}</small></span><span class="${v[1]>0?"pos":"neg"}" style="font-size:13px">${v[1]>0?"Adding":"Trimming"}, ${ago(v[3])}</span><span class="t" style="width:${Math.max(4,Math.round(100*v[2]))}%;background:${v[1]>0?"var(--buy)":"var(--hatch)"}"></span><span class="a">counts ${v[2].toFixed(2)}</span>`;
   const L=[...add,...cut];
   return`<div class="ex"><h4>Managers adding and trimming</h4><p class="plain"><b>${add.length||"No"} manager${add.length==1?"":"s"} added to</b> ${name} ${lab} and <b>${cut.length||"none"} trimmed</b>. A trade on the latest day counts 1; older trades count less.</p><div class="tl">${L.slice(0,10).map(line).join("")}</div>${L.length>10?`<details class="vdet"><summary>Show all ${L.length} managers</summary><div class="tl">${L.slice(10).map(line).join("")}</div></details>`:""}</div>`;
 }
