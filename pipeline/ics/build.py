@@ -61,7 +61,7 @@ def buy_time_utc(R):
     return t.astimezone(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
-UNIVERSE = "diversified+dimensional, weight added"          # which funds vote (saved with each daily list)
+UNIVERSE = "diversified+dimensional, full-size holdings"          # which funds vote (saved with each daily list)
 
 
 def make_week(D, R, cfg, teams, prev, one_off_at=None):
@@ -249,9 +249,9 @@ def build(D, out):
         tl = []
         for t in r.get("teams", []):
             tm = U.teams[t["t"]]
-            tl.append({"t": t["t"], "n": tm["name"], "co": tm["company"], "style": tm["style"], "pct": round(t["pct"], 6), "w0": weight(t["t"], k, start), "w1": weight(t["t"], k, E),
+            tl.append({"t": t["t"], "n": tm["name"], "co": tm["company"], "style": tm["style"], "pct": round(t["pct"], 6), "w0": weight(t["t"], k, start), "w1": weight(t["t"], k, E), "full": round(t["full"], 6), "part": round(t["part"], 4),
                        "usd": round(t["usd"]), "sign": t["sign"], "new": t["new"], "exit": t["exit"], "conv": round(t["conv"], 3)})
-        detail[k] = sorted(tl, key=lambda x: -x["pct"])
+        detail[k] = sorted(tl, key=lambda x: -x["part"])
 
     # ---- sector rotation --------------------------------------------------------------------------------------------
     sectors = {}
@@ -379,7 +379,7 @@ def build(D, out):
     meta = {"method": METHOD_VERSION, "built": now_iso(), "asof": E, "latest_file": U.dates[-1], "coverage": round(cov, 3),
             "fresh": nf, "active": na, "funds": len(U.cfg), "history_days": len(U.dates),
             "first_date": U.dates[0], "windows": list(score.WINDOWS), "weeks_made": made, "live_from": live_from,
-            "score": {"days": score.SCORE_WINDOW, "cap": score.SIZE_CAP},
+            "score": {"days": score.SCORE_WINDOW, "unit": "full-size holdings"},
             "value_cfg": {"version": value.CFG["version"], "groups": value.CFG["groups"], "categories": value.CFG["categories"],
                           "metrics": {m: {"cat": v["cat"], "label": v["label"], "weight": v["weight"]} for m, v in value.CFG["metrics"].items()}}}
     save(out + "/rankings.json", {"meta": meta, "rows": rows})

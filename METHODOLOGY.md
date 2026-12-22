@@ -1,4 +1,4 @@
-# Methodology: Institutional Conviction Engine (ICS-4.0)
+# Methodology: Institutional Conviction Engine (ICS-5.0)
 
 This is a research and recommendation tool. It never connects to a broker and never places trades. Every score here
 is a hypothesis until the live track record on the Strategy Performance page says otherwise.
@@ -12,7 +12,7 @@ is a hypothesis until the live track record on the Strategy Performance page say
 | Bad files | Used as-is | Stale, duplicate, truncated and missing files are detected and never read as sales |
 | Corporate actions | Not handled | Splits, cash takeovers, ticker changes and mergers are detected and excluded |
 | Counting | Each ETF counted separately | Each ETF counted separately (ICS-1.0 to 2.0 counted ETFs run by the same team as one vote) |
-| Score | Judgment only, no neutral guarantee | One plain number: weight added by choice, 0 with no activity |
+| Score | Judgment only, no neutral guarantee | One plain number: full-size holdings bought by choice, 0 with no activity |
 | Portfolio | Top 10 by score, no rules | Eligibility rules, sector cap, cash when short, locked weekly record |
 | Testing | None | Point-in-time strategy simulation, walk-forward signal check, 19 automated tests |
 
@@ -123,18 +123,25 @@ companies the buyers come from; it does not affect the score.
 
 ## 7. The score (`ics/score.py`)
 
-**Score = the weight the 95 ETFs chose to add over the last 5 trading days, added up, in percentage points.**
+**Score = how many full-size holdings' worth of a stock the 95 ETFs chose to buy over the last 5 trading days, net.**
 
-1. For each ETF, add up its weight added (section 5) in the stock over the 5 days.
-2. Limit it to 0.25 points either way, so no single ETF can decide a score. Under 0.001% it counts as no choice.
-3. Add up all ETFs. 0 means no net choice; a minus means they cut the stock.
+1. For each ETF, add up the weight it chose to add to the stock over the 5 days (section 5). Under 0.001% is no choice.
+2. Divide by a full-size holding in that ETF: its average holding, or the stock's own weight if that is larger (now, or as it
+   would be without the change). A brand new average-size holding is +1, selling one completely is −1, making a holding a fifth
+   of itself bigger is about +0.2.
+3. Add up all ETFs. 0 means no net choice; a minus means they sold.
 
-Example: +1.63% means the ETFs together moved 1.63 percentage points of their portfolios into the stock by choice. The other
-columns show the same sum over other periods. Opening a row shows every ETF: weight 5 days ago, price moves, its choice, weight
-now, and how much of it counts.
+No cap is needed: an ETF cannot buy more than the whole holding or sell more than it has, so it always counts for between −1
+and +1. Neither an ETF's size nor the number of stocks it holds gives it more say. A 1% buy is routine for an ETF with 40 stocks
+and huge for one with 1,000, and this counts them that way.
 
-Stocks are ranked by this number, ties by net dollars bought. Without the limit, single concentrated funds decide the list:
-on Dec 18, 2026, one ETF supplied 97% of IQV's total and all of ABSI's.
+Opening a row shows every ETF: weight 5 days ago, price moves, its choice, weight now, a normal holding, and what it counts as.
+Stocks are ranked by the score, ties by net dollars bought.
+
+**Alternatives tested** (top 10 on each of the days to Dec 18, 2026). Plain weight added with no limit: single ETFs decided 6 of 10 names
+on Dec 18. Weight added limited to 0.25% per ETF: worked, but the limit was arbitrary. Change against the ETF's average holding only:
+favored the largest companies, whose weights are far above average everywhere (5.7 of 10 names worth over $500B, against 2.0 here).
+None of this was judged on returns.
 
 Votes, net dollars, persistence, existing conviction and entries / exits are still calculated and saved for reference, and the
 Pattern column uses persistence. They do not affect the score. Nothing here has been tuned on returns.
@@ -285,8 +292,10 @@ python3 -m unittest discover -s tests     # tests only
 
 ## 14. Version history
 
+* **ICS-5.0, measured against each ETF's own holdings (Dec 21, 2026).** At the owner's request the 0.25% limit was removed and each
+  ETF's change is divided by a full-size holding in that ETF (section 7).
 * **ICS-4.0, the score is weight added (Dec 21, 2026).** At the owner's request the 0 to 100 score built from votes and trade size
-  was replaced by one plain number (section 7). The 30-day part was dropped.
+  was replaced by one plain number, the weight ETFs chose to add. The 30-day part was dropped.
 * **Trade capture fixed (Dec 21, 2026).** (1) Inflows are now measured from each ETF's own holdings, not its shares outstanding,
   which were a day late on 74 of 1,231 ETF-days and created false trades, such as ENHV appearing to buy 213 of 305 stocks on
   Dec 15. About 1,400 of 8,250 recorded trades disappeared. (2) A one-day price jump of about 50% is no longer mistaken for a
@@ -298,7 +307,7 @@ python3 -m unittest discover -s tests     # tests only
   were the same either way.
 * **ICS-3.0, one vote per ETF (Dec 21, 2026).** At the owner's request ETFs are no longer grouped into teams and no ETF is
   weighted by its record. The Manager Leaderboard became the ETF Leaderboard. Two scales were widened to fit (section 7).
-  Weekly lists already locked are unchanged; no list was locked under ICS-3.0 or 3.1.
+  Weekly lists already locked are unchanged; no list was locked under ICS-3.0, 3.1 or 4.0.
 * **Complete Value Score data (Dec 21, 2026).** Prices, market values and statements now come from Yahoo Finance for every
   ranked stock, with Nasdaq as the backup (section 7b). Scored stocks went from 779 of 1,061 to all but three.
 * **Value Score VS-3.0 (Dec 21, 2026).** 70% free cash flow yield, return on invested capital and debt; 30% price.

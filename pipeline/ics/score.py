@@ -1,12 +1,13 @@
-"""The score (ICS-4.0): how much weight the tracked ETFs chose to add to a stock over the last 5 trading days.
+"""The score (ICS-5.0): how many full-size holdings' worth of a stock the tracked ETFs chose to buy in the last 5 trading days.
 
-For each ETF: its trades in the stock as a share of the whole ETF. That is the change in the stock's weight with the part
-caused by price moves and by investor money taken out. One ETF counts for at most 0.25 points either way, so no single fund
-can decide a score. The score is the plain sum over all ETFs, in percentage points: 0 means no net choice, minus means they
-cut it. Every ETF counts the same whatever its size.
+For each ETF: the weight it chose to add to the stock (its trades as a share of the ETF, so price moves and investor money
+are out) divided by a full-size holding in that ETF: its average holding, or the stock's own weight if that is larger. So +1
+is a brand new full-size holding, -1 is selling a full-size one completely, and +0.2 is making the holding a fifth of itself bigger. An
+ETF can never count for more than 1 either way, because it cannot buy more than the whole holding or sell more than it has.
+The score is the plain sum over all ETFs. Neither the size of an ETF nor how many stocks it holds gives it more say.
 
-Votes, dollars, persistence, existing conviction and entries/exits are still calculated for reference (row["c"]) but do not
-count. See METHODOLOGY.md for every constant below. In this file a "team" is one voter, which is one ETF.
+Votes, weight, dollars, persistence, existing conviction and entries/exits are still calculated for reference (row["c"]) but
+do not count. See METHODOLOGY.md for every constant below. In this file a "team" is one voter, which is one ETF.
 """
 import math
 
@@ -15,7 +16,7 @@ from . import cal
 WINDOWS = (1, 5, 20, 30, 60)
 SCORE_WINDOW = 5         # trading days
 TEAM_MIN = 1e-5          # an ETF counts as a buyer or seller once its net trade is at least 0.1 bp of its assets
-SIZE_CAP = 0.0025        # the most one ETF can add to or take off a score: 0.25% of its assets
+SIZE_CAP = 0.0025        # reference only: one ETF's trade is capped at 0.25% of its assets
 SIZE_SCALE = 0.01        # tanh scale: twice the 27-team value (0.005), because summed trade sizes run about twice as large
 DOLLAR_CAP = 0.001       # reference only: one ETF's net dollars are capped at 0.1% of the company's market value (at most ~0.46 alone)
 DOLLAR_SCALE = 0.002     # tanh scale for net dollars / market cap; summed dollars did not change with one vote per ETF
@@ -95,7 +96,7 @@ def window_scores(U, by_date, E, N, quality=None, teams=None, raw=False):
             continue
         B = S = 0.0
         nb = ns = 0
-        size_sum = 0.0
+        size_sum = units = 0.0
         cv_num = cv_den = 0.0
         new_w = exit_w = act_w = 0.0
         db = ds = 0.0
@@ -139,6 +140,10 @@ def window_scores(U, by_date, E, N, quality=None, teams=None, raw=False):
             elif sign < 0:
                 S += qt; ns += 1
             size_sum += qt * clamp(pct, -SIZE_CAP, SIZE_CAP)
+            e = U.at(U.teams[t]["funds"][0], E)
+            full = e.full(k, pct) if e else 0.0
+            part = clamp(pct / full, -1, 1) if full else 0.0      # only rounding between days can take it past 1
+            units += part
             cv_num += qt * sign * ct
             cv_den += qt * abs(sign)
             act_w += qt
@@ -165,7 +170,7 @@ def window_scores(U, by_date, E, N, quality=None, teams=None, raw=False):
                 cos_b.add(U.teams[t]["company"])
             elif sign < 0:
                 cos_s.add(U.teams[t]["company"])
-            teams_rows.append({"t": t, "pct": pct, "usd": a["usd"], "sign": sign, "new": new, "exit": ext, "conv": ct,
+            teams_rows.append({"t": t, "pct": pct, "usd": a["usd"], "sign": sign, "new": new, "exit": ext, "conv": ct, "full": full, "part": part,
                                "funds": {f: round(v) for f, v in a["funds"].items() if round(v)}})
         if not teams_rows:
             continue
@@ -178,7 +183,7 @@ def window_scores(U, by_date, E, N, quality=None, teams=None, raw=False):
         entry = (new_w - exit_w) / (act_w + 1.0)
         usd = math.tanh(usd_sum / DOLLAR_SCALE)
         comp = {"cons": cons, "size": size, "usd": usd, "pers": pers, "conv": conv, "entry": entry}
-        ics = 100 * size_sum                                  # the score, in percentage points of weight
+        ics = units                                           # the score, in full-size holdings
         cw = conf_num / conf_den if conf_den else 0.6
         conf = cw * min(1.0, cov / 0.85)
         row = {"ics": round(ics, 3), "c": {c: round(v, 4) for c, v in comp.items()},
@@ -215,7 +220,7 @@ def _pattern(p0, db, ds, recent, early, teams_rows):
 
 
 def composite(scores_by_n, k):
-    """The score of one stock: its 5-day weight added (0 without activity)."""
+    """The score of one stock: its 5-day sum (0 without activity)."""
     return scores_by_n.get(SCORE_WINDOW, {}).get(k, {}).get("ics", 0.0)
 
 

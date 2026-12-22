@@ -87,7 +87,7 @@ def explain(U, k, r5, comp, quality):
     teams = sorted((t for t in r5.get("teams", []) if t["sign"] > 0), key=lambda t: -t["pct"])
     names = [t["t"] for t in teams[:3]]
     big = teams[0] if teams else None
-    s = "%d ETFs from %d %s chose to add weight over 5 trading days (%s%s); score %+.2f%%." % (
+    s = "%d ETFs from %d %s chose to buy more over 5 trading days (%s%s); score %+.2f." % (
         r5["tb"], r5["cb"], "company" if r5["cb"] == 1 else "companies", ", ".join(names),
         " and others" if len(teams) > 3 else "", comp)
     if big:

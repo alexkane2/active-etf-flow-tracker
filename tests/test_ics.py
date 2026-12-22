@@ -242,7 +242,7 @@ class ScoreTests(unittest.TestCase):
     def test_no_activity_is_neutral(self):
         self.assertEqual(score.composite({5: {}}, "AAA"), 0.0)
 
-    def test_one_etf_can_never_add_more_than_the_cap(self):
+    def test_a_new_full_size_holding_counts_as_one(self):
         teams = {"t%d" % i: ("Co%d" % i, ["X%d" % i]) for i in range(8)}
         funds = sorted(f for c, fl in teams.values() for f in fl)
         st = Store(funds, teams)
@@ -254,7 +254,7 @@ class ScoreTests(unittest.TestCase):
         U = st.universe()
         by, _ = data.build_moves(U)
         r = score.window_scores(U, by, DAYS[-1], 5)["NEW"]
-        self.assertAlmostEqual(r["ics"], 8 * 0.25)                                       # 8 ETFs, 0.25 points each at most
+        self.assertAlmostEqual(r["ics"], 8, places=2)                                    # 8 ETFs, one full holding each
         st.close()
 
     def test_balanced_buying_and_selling_is_near_neutral(self):
@@ -274,9 +274,9 @@ class ScoreTests(unittest.TestCase):
 
 
 class WeightScoreTests(unittest.TestCase):
-    """ICS-4.0: the score is the weight ETFs chose to add, capped per ETF and summed."""
+    """ICS-5.0: each ETF's chosen change, as a share of a full-size holding in that ETF, summed."""
 
-    def test_the_score_is_the_weight_added_without_the_price_move(self):
+    def test_the_score_is_the_change_against_the_holding_without_the_price_move(self):
         st = Store(["X"], {"t1": ("Co1", ["X"])})
         base = filler(99, sh=1000, px=100.0)                                            # 99 holdings of $100,000
         st.us.update({k: [50e9, "United States", "c", "Industrials"] for k in base})
@@ -286,7 +286,7 @@ class WeightScoreTests(unittest.TestCase):
         U = st.universe()
         W = score.window_scores(U, data.build_moves(U)[0], DAYS[1], 5)
         self.assertNotIn("AAA", W)
-        self.assertAlmostEqual(W["BBB"]["ics"], 100 * 10000 / (99 * 100000 + 260000), places=3)
+        self.assertAlmostEqual(W["BBB"]["ics"], 10000 / 110000, places=3)              # 100 of the 1,100 shares it now has
         st.close()
 
     def _score(self, n_teams, shares_after, us=None):
@@ -306,9 +306,10 @@ class WeightScoreTests(unittest.TestCase):
         st.close()
         return r
 
-    def test_more_etfs_beat_one_big_buyer(self):
+    def test_one_huge_buy_counts_as_one_holding_so_several_buyers_beat_it(self):
         one = self._score(1, 100000)                       # one ETF, enormous purchase
-        three = self._score(3, 1500)                       # three ETFs, moderate purchases
+        three = self._score(3, 6000)                       # three ETFs, a normal-size holding each
+        self.assertLessEqual(one["ics"], 1)
         self.assertGreater(three["ics"], one["ics"])
         self.assertLess(one["c"]["size"], 0.5)
         self.assertLess(one["c"]["usd"], 0.5)
@@ -330,6 +331,28 @@ class WeightScoreTests(unittest.TestCase):
         large = self._score(2, 3000, us={"AAA": [1e12, "United States", "c", "Industrials"]})
         self.assertGreater(small["c"]["usd"], large["c"]["usd"])
         self.assertEqual(small["net"], large["net"])
+
+    def test_the_number_of_stocks_an_etf_holds_gives_it_no_extra_say(self):
+        got = []
+        for n in (20, 400):                                                             # the same new average-size holding
+            names = {"N%03d" % i: (1000, 100000.0) for i in range(n)}
+            st = Store(["X"], {"t1": ("Co1", ["X"])})
+            st.us.update({k: [50e9, "United States", "c", "Industrials"] for k in names})
+            json.dump(st.us, open(st.D + "/us.json", "w"))
+            st.put(DAYS[0], "X", names)
+            st.put(DAYS[1], "X", dict(names, NEW=(1000, 100000.0)))
+            U = st.universe()
+            got.append(score.window_scores(U, data.build_moves(U)[0], DAYS[1], 5)["NEW"]["ics"])
+            st.close()
+        self.assertEqual(got, [1.0, 1.0])
+
+    def test_selling_everything_is_minus_one(self):
+        st = Store(["X"], {"t1": ("Co1", ["X"])})
+        st.put(DAYS[0], "X", dict(filler(), AAA=(10000, 600000)))
+        st.put(DAYS[1], "X", filler())
+        U = st.universe()
+        self.assertAlmostEqual(score.window_scores(U, data.build_moves(U)[0], DAYS[1], 5)["AAA"]["ics"], -1, places=1)
+        st.close()
 
     def test_selling_gives_a_minus_score(self):
         self.assertLess(self._score(3, 500)["ics"], 0)
