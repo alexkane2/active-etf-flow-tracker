@@ -1,4 +1,4 @@
-# Methodology: Institutional Conviction Engine (ICS-7.0)
+# Methodology: Institutional Conviction Engine (ICS-7.1)
 
 This is a research and recommendation tool. It never connects to a broker and never places trades. Every score here
 is a hypothesis until the live track record on the Strategy Performance page says otherwise.
@@ -171,24 +171,20 @@ Daily scores are saved to `state/value_scores/D.json` so they can be checked lat
 
 Labels: 85+ Exceptional, 70+ Strong, 55+ Moderate, 40+ Limited, under 40 Poor.
 
-## 7d. The score: Consensus Accumulation CA-1.1 (`ics/consensus.py`)
+## 7d. The score: Consensus CA-2.0 (`ics/consensus.py`)
 
-Which stocks are most of the tracked ETFs holding **and** still adding to? This is the Stock Rankings
-table, for 1, 5, 15 and 30 trading days. **The top 10 is the first ten rows of Stock Rankings on the 15-day view**, which is
-the default, the order of the rows in `data/ics/rankings.json` and `today.rows` in `data/ics/summary.json` (`comp` = score).
+Which stocks are the most tracked ETFs adding to, with recent trades counting more?
 
-* **Who votes:** every tracked ETF with a file in the last 10 trading days (95 on Dec 21, 2026): discretionary, quant
-  and factor alike, one vote each. Single-theme ETFs never vote (section 3). (CA-1.0 counted discretionary ETFs only.)
-* **Adding or trimming:** each ETF's net trading over the period (section 5, so price moves and investor money are already
-  removed) is compared with the position it held before its first trade in the period. Up 5% or more, or a new position =
-  adding; down 5% or more, or sold out = trimming. Smaller changes do not count.
-* **Recent trades count more:** a vote counts 0.5 ^ (days ago / half the period), where days ago is when the ETF last traded
-  in that direction. On the latest day it counts 1; on the 5-day view a trade 4 days ago counts 0.33; on the 15 and 30-day
-  views the oldest count about 0.25.
-* **Score = 100 x (adders - trimmers, weighted) / all voting ETFs.** This is the share of ETFs that own it times the net
-  share of those owners adding, so widely held stocks that keep being bought rank first. Holders, Adding and Trimming are
-  shown beside it. Ties go to more holders.
-* **The Value Score is shown beside it and plays no part in it.**
+* **Who votes:** every tracked ETF with a file in the last 10 trading days, one vote each. Single-theme ETFs never vote.
+* **Adding or trimming:** for each period (1, 5, 15 and 30 trading days) an ETF's net trading (section 5) is compared with
+  the position it held before its first trade in the period. Up 5% or more, or a new position = adding; down 5% or more, or
+  sold out = trimming. Smaller changes do not count.
+* **1D, 5D, 15D and 30D columns:** ETFs adding minus ETFs trimming in that period.
+* **Score = 40% x 1D + 30% x 5D + 20% x 15D + 10% x 30D.** The periods overlap, so a trade on the latest day counts 1.0, one
+  2 to 5 days back 0.6, 6 to 15 days back 0.3 and 16 to 30 days back 0.1. The weights are a judgement, not a fitted result.
+* Ties go to the stock held by more ETFs. **The Value Score is shown beside it and plays no part in it.**
+* **The top 10 is the first ten rows of Stock Rankings**: the order of the rows in `data/ics/rankings.json` and `today.rows` in
+  `data/ics/summary.json` (`comp` = score).
 * **Tracked strategy (C):** buys that top 10. Lists locked from Dec 29, 2026 use it; lists locked through Dec 22, 2026 used
   the earlier score (section 7) and are never changed.
 
@@ -301,8 +297,11 @@ python3 -m unittest discover -s tests     # tests only
 
 ## 14. Version history
 
+* **ICS-7.1, one score blended from four periods (Dec 22, 2026).** At the owner's request Stock Rankings shows 1, 5, 15 and 30
+  days side by side instead of a period selector, and the score weighs shorter periods more (section 7d), as the score did
+  before ICS-4.0. It replaces the 15-day score with a half-life, which was never used for a locked list.
 * **ICS-7.0, Consensus is the only list (Dec 22, 2026).** At the owner's request the top 10, the Tuesday buy list and
-  everything that reads them (`today.rows`, the order of `rankings.json`) use the 15-day Consensus score, first for the
+  everything that reads them (`today.rows`, the order of `rankings.json`) use the Consensus score, first for the
   Dec 29, 2026 list. The separate Consensus 10 test line was dropped because it would be the same list.
 * **Stale BlackRock files fixed (Dec 22, 2026).** The iShares site's cache kept serving an older day's holdings file after the
   new one was posted, so up to 15 ETFs looked a day late. Each request now carries a fresh query (`f_ishares`).

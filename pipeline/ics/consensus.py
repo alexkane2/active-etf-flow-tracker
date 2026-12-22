@@ -1,31 +1,22 @@
-"""Consensus Accumulation (CA-1.1): which stocks are most of the tracked ETFs holding and still adding to?
+"""Consensus score (CA-2.0): which stocks are the most tracked ETFs adding to, with recent trades counting more?
 
-For one period of N trading days, every tracked ETF votes (single-theme ETFs never do; see data.py):
+1. For each period (1, 5, 15 and 30 trading days) every tracked ETF gets one vote per stock: +1 if its net trading raised the
+   position by at least 5% (or opened it), -1 if it cut it by at least 5% (or sold all of it), 0 otherwise. The change is
+   measured against the position before the ETF's first trade in the period. Price moves and investor money are already
+   taken out (data.py). Single-theme ETFs never vote.
+2. Each period's number is ETFs adding minus ETFs trimming.
+3. Score = 40% of the 1-day number + 30% of the 5-day + 20% of the 15-day + 10% of the 30-day.
 
-  * Each ETF's net trading in the stock over the period is compared with the position it had before its first trade in the
-    period. It is an adder if it raised the position by at least 5% (or opened it), a trimmer if it cut it by at least 5%
-    (or sold all of it). Smaller changes are housekeeping and do not count. Price moves and investor money are already
-    taken out (data.py).
-  * Recent decisions count more: a vote is worth 0.5 ** (age / half_life), where age is how many trading days ago the ETF
-    last traded in that direction and half_life is half the period (1 day: every trade counts 1; 5 days: a trade 4 days
-    ago counts 0.33; 15 and 30 days: the oldest trades count about 0.25).
-  * Score = 100 x (weighted adders - weighted trimmers) / all tracked ETFs with a recent file.
-    That equals ownership (share of ETFs that hold it) x net share of those holders adding, so a stock most ETFs
-    own and keep buying ranks first, and one bought by a few rarely does.
-
-The Value Score is shown beside it and never changes it.
+The periods overlap, so this is what makes recent trades count more: a trade on the latest day is in all four and counts 1.0,
+one from 2 to 5 days back 0.6, 6 to 15 days back 0.3, and 16 to 30 days back 0.1. The Value Score plays no part.
 """
 from . import cal
 from .data import MAX_GAP
 
-VERSION = "CA-1.1"
+VERSION = "CA-2.0"
 WINDOWS = (1, 5, 15, 30)
-RANK_WINDOW = 15          # the Consensus 10 uses the 15-day score
+BLEND = {1: 0.4, 5: 0.3, 15: 0.2, 30: 0.1}   # share of each period in the score; shorter periods weigh more
 MIN_CHANGE = 0.05         # a position must change by at least 5% to count as adding or trimming
-
-
-def half_life(n):
-    return max(1.0, n / 2.0)
 
 
 def voters(U, E):
@@ -39,21 +30,16 @@ def voters(U, E):
 
 
 def window(U, by_date, E, n, funds=None):
-    """{ticker: {"s": score, "own": holders now, "add": adders, "cut": trimmers, "wa": weighted adders,
-    "wc": weighted trimmers, "nf": voting ETFs, "v": [[etf, +1/-1, weight, age], ...]}} for stocks any voter traded."""
+    """One period: {ticker: {"add": ETFs adding, "cut": ETFs trimming, "v": {etf: (+1 or -1, trading days since its last
+    trade in that direction)}}} for every stock with at least one vote."""
     funds = set(voters(U, E) if funds is None else funds)
-    nf = len(funds)
-    days = cal.back(E, n)
-    dayset = set(days)
-    H = half_life(n)
     per = {}                                                  # (fund, ticker) -> moves in the period, oldest first
-    for d in days:
+    for d in sorted(cal.back(E, n)):
         for m in by_date.get(d, []):
-            if m["f"] in funds and not m["ca"] and d in dayset:
+            if m["f"] in funds and not m["ca"]:
                 per.setdefault((m["f"], m["k"]), []).append(m)
     out = {}
     for (f, k), ms in per.items():
-        ms.sort(key=lambda m: m["d"])
         w0 = ms[0]["w0"]
         net = sum(m["pct"] for m in ms)
         opened = any(m["kind"] == "new" for m in ms) and net > 0
@@ -62,46 +48,46 @@ def window(U, by_date, E, n, funds=None):
         sign = 1 if (opened or rel >= MIN_CHANGE) else -1 if (closed or rel <= -MIN_CHANGE) else 0
         if not sign:
             continue
-        last = max(m["d"] for m in ms if m["pct"] * sign > 0 or m["kind"] in (("new",) if sign > 0 else ("exit",)))
-        age = cal.count_between(last, E)
-        wt = 0.5 ** (age / H)
-        r = out.setdefault(k, {"add": 0, "cut": 0, "wa": 0.0, "wc": 0.0, "v": []})
-        if sign > 0:
-            r["add"] += 1; r["wa"] += wt
-        else:
-            r["cut"] += 1; r["wc"] += wt
-        r["v"].append([f, sign, round(wt, 3), age])
-    for k, r in out.items():
-        own = 0
-        for f in funds:
-            e = U.at(f, E)
-            if e and k in e.us and e.us[k][0] > 0:
-                own += 1
-        r["own"] = own
-        r["nf"] = nf
-        r["s"] = round(100.0 * (r["wa"] - r["wc"]) / nf, 2) if nf else 0.0
-        r["wa"], r["wc"] = round(r["wa"], 3), round(r["wc"], 3)
-        r["v"].sort(key=lambda v: (-v[1], v[3], v[0]))
+        last = max(m["d"] for m in ms if m["pct"] * sign > 0)
+        r = out.setdefault(k, {"add": 0, "cut": 0, "v": {}})
+        r["add" if sign > 0 else "cut"] += 1
+        r["v"][f] = (sign, cal.count_between(last, E))
     return out
 
 
-def all_windows(U, by_date, E, windows=WINDOWS):
+def scores(U, by_date, E):
+    """{ticker: {"s": score, "own": ETFs holding it now, "nf": voting ETFs, "w": {period: [adding, trimming]},
+    "v": [[etf, its part of the score, days since its last trade], ...]}} for every stock with a vote in any period."""
     funds = voters(U, E)
-    return {n: window(U, by_date, E, n, funds) for n in windows}
+    W = {n: window(U, by_date, E, n, funds) for n in WINDOWS}
+    out = {}
+    for k in set().union(*W.values()):
+        part, age = {}, {}
+        for n in WINDOWS:
+            for f, (sign, a) in W[n].get(k, {"v": {}})["v"].items():
+                part[f] = part.get(f, 0.0) + BLEND[n] * sign
+                age[f] = min(a, age.get(f, a))
+        own = 0
+        for f in funds:
+            e = U.at(f, E)
+            own += bool(e and k in e.us and e.us[k][0] > 0)
+        out[k] = {"s": round(sum(part.values()), 2) + 0.0, "own": own, "nf": len(funds),
+                  "w": {n: [W[n][k]["add"], W[n][k]["cut"]] if k in W[n] else [0, 0] for n in WINDOWS},
+                  "v": sorted(([f, round(p, 2) + 0.0, age[f]] for f, p in part.items()), key=lambda v: (-v[1], v[2], v[0]))}
+    return out
 
 
-def order(W, k, win=RANK_WINDOW):
-    """Sort key of the ranking: highest score first, ties to more holders, then ticker. No votes in the period = 0."""
-    r = W[win].get(k) or {"s": 0.0, "own": 0}
+def order(C, k):
+    """Sort key of the ranking: highest score first, ties to more holders, then ticker."""
+    r = C.get(k) or {"s": 0.0, "own": 0}
     return -r["s"], -r["own"], k
 
 
-def explain(r, win=RANK_WINDOW):
-    return "%d of %d ETFs hold it; %d added and %d trimmed over %d trading days." % (r["own"], r["nf"], r["add"], r["cut"], win)
+def explain(r):
+    return "%d of %d ETFs hold it. ETFs adding minus trimming: %s." % (
+        r["own"], r["nf"], ", ".join("%+d over %d day%s" % (a - c, n, "" if n == 1 else "s") for n, (a, c) in r["w"].items()))
 
 
-def top(W, n=10, win=RANK_WINDOW):
-    """The n highest scores for the ranking period; ties go to more holders, then ticker."""
-    w = W[win]
-    keys = [k for k, r in w.items() if r["s"] > 0]
-    return sorted(keys, key=lambda k: order(W, k, win))[:n]
+def top(C, n=10):
+    """The n highest scores above zero."""
+    return sorted((k for k, r in C.items() if r["s"] > 0), key=lambda k: order(C, k))[:n]

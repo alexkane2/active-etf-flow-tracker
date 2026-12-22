@@ -735,29 +735,31 @@ class ConsensusTests(unittest.TestCase):
                 st.put(d, f, dict(base, AAA=(n, n * 100.0)))
         U = st.universe()
         by, _ = data.build_moves(U)
-        W = consensus.all_windows(U, by, DAYS[-1], (5,))
+        r = consensus.scores(U, by, DAYS[-1]).get("AAA")
         st.close()
-        return W[5].get("AAA")
+        return r
 
-    def test_score_is_net_adders_over_all_managers(self):
-        r = self._run({"A": (1, 1300), "B": (4, 1300), "C": (4, 700), "D": (None, 0)})
-        self.assertEqual((r["add"], r["cut"], r["own"], r["nf"]), (2, 1, 4, 4))
-        self.assertGreater(r["s"], 0)
+    def test_score_blends_the_four_periods(self):
+        r = self._run({"A": (1, 1300), "B": (4, 1300), "C": (4, 700), "D": (4, 1300), "E": (None, 0)})
+        self.assertEqual(r["w"], {1: [2, 1], 5: [3, 1], 15: [3, 1], 30: [3, 1]})
+        self.assertEqual((r["own"], r["nf"]), (5, 5))
+        self.assertAlmostEqual(r["s"], 0.4 * 1 + 0.3 * 2 + 0.2 * 2 + 0.1 * 2)
+        self.assertAlmostEqual(sum(v[1] for v in r["v"]), r["s"])         # the ETF rows add up to the score
 
     def test_small_changes_do_not_count(self):
         r = self._run({"A": (4, 1030), "B": (4, 1300)})                  # +3% is housekeeping, +30% is adding
-        self.assertEqual((r["add"], r["cut"]), (1, 0))
+        self.assertEqual(r["w"][1], [1, 0])
 
-    def test_recent_adds_count_more(self):
-        old = self._run({"A": (1, 1300), "B": (None, 0)})["s"]
-        new = self._run({"A": (4, 1300), "B": (None, 0)})["s"]
-        self.assertEqual(new, 50.0)                                     # traded on the last day: full weight
-        self.assertLess(old, new)
-        self.assertGreater(old, 0)
+    def test_recent_trades_count_more(self):
+        self.assertAlmostEqual(sum(consensus.BLEND.values()), 1.0)
+        b = [consensus.BLEND[n] for n in consensus.WINDOWS]
+        self.assertEqual(b, sorted(b, reverse=True))
+        new, old = (self._run({"A": (i, 1300), "B": (None, 0)})["s"] for i in (4, 1))
+        self.assertEqual((new, old), (1.0, 0.6))                        # latest day; 3 days before it
 
     def test_every_etf_votes_quant_included(self):
         r = self._run({"A": (4, 1300), "Q": (4, 1300)}, quant=("Q",))
-        self.assertEqual((r["add"], r["nf"]), (2, 2))
+        self.assertEqual((r["w"][1], r["nf"]), ([2, 0], 2))
 
     def test_the_locked_tuesday_list_is_the_consensus_top_ten(self):
         funds = ["A", "B", "C"]
@@ -770,7 +772,7 @@ class ConsensusTests(unittest.TestCase):
         rec, _ = build.make_week(st.D, "2026-12-08", st.cfg, st.teams, None)
         st.close()
         self.assertEqual(rec["strategies"]["C"], ["AAA", "BBB"])         # 3 of 3 ETFs adding, then 1 of 3
-        self.assertEqual([r["comp"] for r in rec["ac10"]["strict"]], [100.0, 33.33])
+        self.assertEqual([r["comp"] for r in rec["ac10"]["strict"]], [3.0, 1.0])
 
 
 class StaleFileTests(unittest.TestCase):
