@@ -338,10 +338,10 @@ async function vRank(){
 }
 /* opened row: each contributing ETF */
 function whoDetail(r,win){
-  const chg=c=>c==null?"New":(c>0?"+":"")+(Math.abs(c)>=.1?Math.round(c*100):(c*100).toFixed(1))+"%",num=v=>(v>0?"+":"")+v.toLocaleString("en-US");
+  const num=v=>(v>0?"+":"")+v.toLocaleString("en-US");
   const nw=' style="white-space:nowrap"',etf=(f)=>`<td class="l"${nw} title="${esc(f.name)}"><b>${esc(f.id)}</b> <span class="dim">${esc(f.co)}</span></td>`;
-  const who=mini([["ETF","l"],["Mandate","l"],["Direction","l"],["Position, before → after","l"],["Traded",""],["Weight",""],["Shares",""],["Last trade","l"],["File date","l"]],
-    r.e.contributors.map(c=>{const k=cls(c.signal);return`<tr>${etf(c.fund)}<td class="l dim"${nw}>${esc(c.fund.mandate)}</td><td class="l ${k}">${c.direction}</td><td class="l"${nw}>${c.before==null?"–":wt(c.before)} → ${wt(c.now)}</td><td class="n ${k}">${chg(c.change)}</td><td class="n ${k}">${wt(c.weight,1)}</td><td class="n">${c.shares==null?"–":num(c.shares)}</td><td class="l"${nw}>${c.age?c.age+(c.age==1?" day ago":" days ago"):"Latest day"}</td><td class="l${c.late?" neg":""}"${nw}${c.late?' title="This ETF has not posted its latest file yet"':""}>${dt(c.fund.asOf)}${c.late?" (late)":""}</td></tr>`}));
+  const who=mini([["ETF","l"],["Mandate","l"],["Direction","l"],["Position, before → after","l"],["Weight",""],["Shares",""],["Last trade","l"],["File date","l"]],
+    r.e.contributors.map(c=>{const k=cls(c.signal);return`<tr>${etf(c.fund)}<td class="l dim"${nw}>${esc(c.fund.mandate)}</td><td class="l ${k}">${c.direction}</td><td class="l"${nw}>${c.before==null?"–":wt(c.before)} → ${wt(c.now)}</td><td class="n ${k}">${wt(c.weight,1)}</td><td class="n">${c.shares==null?"–":num(c.shares)}</td><td class="l"${nw}>${c.age?c.age+(c.age==1?" day ago":" days ago"):"Latest day"}</td><td class="l${c.late?" neg":""}"${nw}${c.late?' title="This ETF has not posted its latest file yet"':""}>${dt(c.fund.asOf)}${c.late?" (late)":""}</td></tr>`}));
   return`<div class="ex" style="max-width:none"><h4>Who bought and sold ${esc(r.k)}, last ${win} trading days</h4>${r.e.cluster?`<p class="plain">${Math.round(r.e.cluster.share*100)}% of the buyers are ${esc(r.e.cluster.name)} ETFs.</p>`:""}${who}</div>`;
 }
 function valCell(r){if(r.vs==null)return`<span class="dim" title="${esc(r.vl||"No data")}">–</span>`;const c=r.vs>=70?"pos":r.vs<40?"neg":"";return`<span class="${c}" title="${esc(r.vl)}${r.vpartial?" (partial data)":""}">${r.vs.toFixed(0)}${r.vpartial||r.vcap?'<sup class="dim">*</sup>':""}</span>`}
