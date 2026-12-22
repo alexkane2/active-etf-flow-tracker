@@ -424,7 +424,6 @@ async function vCons(R,Dt,strip,wrap,st){
   r1.innerHTML=`<input type="search" id="rq" placeholder="Ticker or name" aria-label="Search" value="${esc(st.q||"")}">`;
   r1.appendChild(seg(tf,w,v=>{st.ctf=v;save();vRank()}));
   r1.insertAdjacentHTML("beforeend",`<span class="dim" id="qnote" style="font-size:13px"></span>`);strip.appendChild(r1);
-  strip.insertAdjacentHTML("beforeend",`<p class="msg dim">Stocks most of the ${M.voters} ETFs own and keep adding to ${lab}. Score = ETFs adding minus ETFs trimming, as a share of all ${M.voters}; recent trades count more. A change under ${Math.round(M.min_change*100)}% of the position is ignored. The Value Score is shown beside it and does not change it.${n>days?` Only ${days} trading days of history so far.`:""}${n==M.rank?" The top 10 on this view is the Consensus 10, tracked on Strategy Performance.":""}</p>`);
   const X=r=>r.ca&&r.ca[w];
   const list=R.rows.filter(X).sort((a,b)=>X(b)[0]-X(a)[0]||X(b)[1]-X(a)[1]||(a.k<b.k?-1:1));list.forEach((r,i)=>r.cpos=i+1);
   const cols=[{k:"cpos",l:"#",c:"n",f:r=>`<span class="rk${r.cpos<=10&&X(r)[0]>0?" t":""}">${r.cpos}</span>`},{k:"k",l:"Ticker",c:"k"},{k:"n",l:"Company",c:"l name"},
