@@ -371,14 +371,17 @@ function plainName(r){let n=String(r.n||r.k).replace(/\/THE$/i,"").replace(/\+/g
   if(n===n.toUpperCase())n=n.toLowerCase().replace(/\b[a-z]/g,c=>c.toUpperCase());return n||r.k}
 const joinAnd=a=>a.length<2?a.join(""):a.slice(0,-1).join(", ")+" and "+a[a.length-1];
 /* each Value Score part: plain label, words for good / middle / weak, and a phrase for the summary */
+const vv=(r,m)=>{const p=r.vm[m];return p&&p.v!=null?p.v:null};
 const VPLAIN={
-  under:{l:"Price vs. cash profits",lf:"Price vs. profits",w:["Cheap","Fairly priced","Expensive"],g:r=>r.vkind=="fin"?"the stock is cheap for the profit it makes":"the stock is cheap for the cash it makes",b:r=>r.vkind=="fin"?"the stock is pricey for the profit it makes":"the stock is pricey for the cash it makes"},
-  quality:{l:"Business quality",w:["Strong","OK","Weak"],g:r=>"the business earns strong returns on its money",b:r=>"the business earns weak returns on its money"},
-  debt:{l:"Debt safety",lf:"Financial cushion",wf:["Thick","OK","Thin"],w:["Safe","Manageable","Risky"],g:r=>r.vkind=="fin"?"it has a thick financial cushion":r.vm.lev&&r.vm.lev.v<=0?"it has more cash than debt":"its debt is low compared with similar companies",b:r=>r.vkind=="fin"?"its financial cushion is thin":"its debt is heavy compared with similar companies"},
+  under:{l:"Price vs. cash profits",lf:"Price vs. profits",w:["Cheap","Fairly priced","Expensive"],
+    why:(r,ok)=>{const fin=r.vkind=="fin",v=vv(r,fin?"ey":"fcfy"),k=fin?"profit":"cash";return v==null?(ok?"it's cheap":"it's expensive"):v<0?(fin?"it's losing money":"it spends more cash than it brings in"):`it's ${ok?"cheap":"expensive"} ($${(v*100).toFixed(2)} of ${k} a year per $100 of stock)`}},
+  quality:{l:"Business quality",w:["Strong","OK","Weak"],
+    why:(r,ok)=>{const v=vv(r,r.vkind=="fin"?"roe":"roic");return v==null?(ok?"it's a strong business":"it's a weak business"):v<0?"the business loses money":`the business earns ${ok?"a strong":"only"} ${pc0(v)} a year on the money put into it`}},
+  debt:{l:"Debt safety",lf:"Financial cushion",wf:["Thick","OK","Thin"],w:["Safe","Manageable","Risky"],
+    why:(r,ok)=>{const v=vv(r,"lev");return r.vkind=="fin"?`its financial cushion is ${ok?"thick":"thin"}`:ok?(v!=null&&v<=0?"it has more cash than debt":"it has little debt"):v>=99?"it doesn't earn enough to cover its debt":"it carries a lot of debt"}},
   bottom:{l:"Room to recover",w:["Still beaten down","Partly rebounded","Already rebounded"],
-    g:r=>{const d=r.vm.dd&&r.vm.dd.v;return d!=null?`it trades ${Math.round(d*100)}% below its yearly high (room to bounce back)`:"it trades well below its yearly high"},
-    b:r=>{const u=r.vm.up&&r.vm.up.v;return u!=null?`it has already climbed ${pc0(u)} off its low for the year`:"it has already rebounded"}},
-  momentum:{l:"Price trend",w:["Turning up","Mixed","Still falling"],g:r=>"the price is turning up",b:r=>"the price is still falling"}};
+    why:(r,ok)=>{const v=vv(r,ok?"dd":"up");return v==null?(ok?"it's well below its yearly high":"it has already rebounded"):ok?`it's ${pc0(v)} below its yearly high`:`it's already up ${pc0(v)} from its yearly low`}},
+  momentum:{l:"Price trend",w:["Turning up","Mixed","Still falling"],why:(r,ok)=>ok?"its price is turning up":"its price is still falling"}};
 const pc0=v=>Math.round(Math.abs(v)*100)+"%",pc1=v=>(Math.abs(v)*100).toFixed(1)+"%";
 const updn=(v,u,d)=>v>=0?u:d;
 const VPL={ey:v=>v<0?"Losing money":`Makes $${(v*100).toFixed(2)} of profit a year per $100 of stock`,cushion:v=>`Owns $${(v*100).toFixed(0)} free and clear per $100 of assets`,
@@ -421,16 +424,20 @@ function valDetail(r){
   if(!r.vc)return`<div class="ex"><h4>Value Score</h4><p class="plain dim">There is no Value Score for this one, because it is not a common stock.</p></div>`;
   const name=plainName(r),good=[],bad=[];
   const bar=c=>{const P=VPLAIN[c],v=(r.vc[c]||{}).s,L=lvl(v);
-    if(L===0)good.push(P.g(r));if(L===2)bad.push(P.b(r));
+    if(L===0||L===2)(L===0?good:bad).push({t:P.why(r,L===0),x:C.categories[c].weight*Math.abs(v-50)});
     const col=L===0?"var(--buy)":L===2?"var(--hatch)":"#8a8a8a";
     const W=r.vkind=="fin"&&P.wf||P.w;return`<span>${r.vkind=="fin"&&P.lf||P.l}</span><span class="t">${v==null?"":`<b style="width:${Math.max(3,v)}%;background:${col}"></b>`}</span><span class="w ${L===0?"pos":L===2?"neg":L===1?"":"dim"}">${v==null?"No data":W[L]}</span><span class="km">${v==null?"":esc(keyMetric(r,c,L))}</span>`};
   const bars=Object.entries(C.groups).map(([g,G])=>{const v=(r.vg||{})[g];
     return`<span class="vh">${esc(G.label)} <b>${v==null?"–":v.toFixed(0)}</b> <small>${Math.round(G.weight*100)}% of the score</small></span>`+Object.keys(C.categories).filter(c=>C.categories[c].group==g).map(bar).join("")}).join("");
   let txt;
   if(r.vs==null)txt=`No full year of financial statements is available for ${esc(name)}, so it cannot be scored.`;
-  else{const ans=r.vs>=85?"fits very well":r.vs>=70?"fits well":r.vs>=55?"partly fits":r.vs>=40?"mostly doesn't fit":"doesn't fit";
-    const parts=[];if(good.length)parts.push(joinAnd(good));if(bad.length)parts.push((good.length?"but ":"")+joinAnd(bad));
-    txt=`The Value Score looks for good businesses at a good price, with a boost if the stock is beaten down and starting to recover. ${esc(name)} <b>${ans}</b>`+(parts.length?`: ${esc(parts.join(", "))}.`:`: nothing stands out strongly either way.`)+(r.vcap?` ${esc(r.vcap)}.`.replace(/\.\.$/,"."):"")}
+  else{
+    /* why this stock got this score: its two biggest reasons, then the main one pulling the other way */
+    const top=(a,k)=>a.sort((p,q)=>q.x-p.x).slice(0,k).map(o=>o.t).join(" and "),n=`${name.replace(/,? Inc$/i,"")} scores ${r.vs.toFixed(0)}`;
+    const hi=r.vs>=55,main=hi?good:bad,other=hi?bad:good;
+    txt=main.length?`${n} because ${top(main,2)}.`+(other.length?` ${hi?"Holding it back":"Helping it"}: ${top(other,1)}.`:"")
+      :other.length?`${n} because most of it is average. ${hi?"Holding it back":"Helping it"}: ${top(other,1)}.`:`${n} because nothing about it stands out as very good or very bad.`;
+    txt=esc(txt)+(r.vcap?` ${esc(r.vcap)}.`.replace(/\.\.$/,"."):"")}
   /* the full numbers stay one click away */
   const sc=x=>x==null?'<span class="dim">–</span>':`<span class="${x>=70?"pos":x<40?"neg":""}">${x.toFixed(0)}</span>`;
   const read=(m)=>{const p=r.vm[m];if(!p||p.s==null)return null;const f=VSHORT[m];return f?f(p.v,r):null};
