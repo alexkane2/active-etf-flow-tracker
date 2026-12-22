@@ -5,6 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>The Active Fund Manager's Tool</title>
 <meta name="claude:search" content="Stock tool that shows which stocks 95 active ETFs are buying and selling the most over a chosen period. Tables of stocks, ETFs, sectors and a tracked top 10, with a value score for each stock. Dark, minimal and black and white, set in Helvetica with a single shaft of light. Formerly Active ETF Flow Tracker.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Grenze+Gotisch:wght@500&display=swap" rel="stylesheet">
 <style>
 /* As little as possible: Helvetica, one shaft of light, and the numbers. White on black only.
    Buying is bright, selling is gray; signs and headings say the same in words. */
@@ -23,8 +25,8 @@ button,select{font:inherit;color:inherit;cursor:pointer}
 :focus-visible{outline:1px solid #fff;outline-offset:3px}
 /* title */
 header{flex:none;padding:28px 24px 14px;text-align:left}
-h1{margin:0;font:700 13px/1 var(--gothic);letter-spacing:0;color:#fff}
-.asof{text-wrap:balance;font-size:13px;color:#b4b4b4;margin:8px 0 16px} .asof b{color:#e9e9e9;font-weight:500} .asof .warn{text-decoration:underline}
+h1{margin:0;font:500 40px/1 "Grenze Gotisch","UnifrakturMaguntia",serif;letter-spacing:.01em;color:#fff}
+.asof{text-wrap:balance;font-size:13px;color:#b4b4b4;margin:10px 0 16px} .asof b{color:#e9e9e9;font-weight:500} .asof .warn{text-decoration:underline}
 nav{display:flex;flex-wrap:wrap;justify-content:flex-start;gap:4px 28px}
 nav button{background:none;border:0;border-bottom:1px solid transparent;padding:4px 0;font:500 13px/1.2 var(--gothic);color:#8f8f8f;white-space:nowrap;transition:color .15s}
 nav button:hover{color:#d0d0d0}
@@ -107,7 +109,7 @@ sup.dim{font-size:13px;margin-left:1px}
   td.k,th.k{position:sticky;left:0;background:#060606;z-index:1} th.k{z-index:3}
 }
 @media (max-width:560px){
-  header{padding:18px 16px 8px} h1{font-size:13px;text-wrap:balance} .asof{margin:8px 0 10px;font-size:13px}
+  header{padding:18px 16px 8px} h1{font-size:30px;text-wrap:balance} .asof{margin:8px 0 10px;font-size:13px}
   nav{gap:0 24px} nav button{font-size:13px;padding:6px 0}
   .strip{padding:8px 16px 12px} th,td{padding:10px 9px} th:first-child,td:first-child{padding-left:16px} tr.d td{padding:16px 16px 28px} .dbox{left:16px;max-width:calc(100vw - 32px)}
   .tl{grid-template-columns:1fr auto auto} .tl .t{display:none} .vb{grid-template-columns:128px 1fr auto} .vb .km{grid-column:1/-1;margin:-4px 0 4px}
