@@ -233,7 +233,7 @@ def build(D, out):
         r5 = W[5].get(k)
         rows.append({
             "k": k, "n": portfolio.name(U, k), "sec": portfolio.sector(U, k), "mc": mc,
-            "comp": CA.get(k, {}).get("score", 0.0), "mb": c,     # Consensus score; 5-day bought minus sold
+            "comp": CA.get(k, {}).get("score", 50.0), "mb": c,     # Consensus score; 5-day bought minus sold
             "c": r5["c"] if r5 else None,
             "tb": r5["tb"] if r5 else 0, "ts": r5["ts"] if r5 else 0, "fb": r5["fb"] if r5 else 0,
             "fs": r5["fs"] if r5 else 0, "co": r5["co"] if r5 else 0, "cb": r5["cb"] if r5 else 0, "cs": r5["cs"] if r5 else 0, "net": r5["net"] if r5 else 0,
@@ -386,7 +386,7 @@ def build(D, out):
     meta = {"method": METHOD_VERSION, "built": now_iso(), "asof": E, "latest_file": U.dates[-1], "coverage": round(cov, 3),
             "fresh": nf, "active": na, "funds": len(U.cfg), "history_days": len(U.dates),
             "first_date": U.dates[0], "first_trades": U.dates[1], "windows": list(score.WINDOWS), "weeks_made": made, "live_from": live_from,
-            "score": {"days": list(consensus.WINDOWS), "unit": "-100 to +100: agreement among the ETFs that traded it, recent periods counting most"},
+            "score": {"days": list(consensus.WINDOWS), "unit": "0 to 100, 50 = no lean: agreement among the ETFs that traded it, recent periods counting most"},
             "ca": {"version": consensus.VERSION, "windows": list(consensus.WINDOWS), "rank": consensus.RANK_WINDOW,
                    "voters": len(sig["funds"])},
             "value_cfg": {"version": value.CFG["version"], "groups": value.CFG["groups"], "categories": value.CFG["categories"],

@@ -100,9 +100,9 @@ def scores(U, by_date, E):
 
 def explain(r):
     return "%d ETFs bought and %d sold over %d trading days, out of %d that hold or traded it. Score by period: %s." % (
-        r["buyers"], r["sellers"], RANK_WINDOW, r["covered"], ", ".join("%s days %+.0f" % (n, x) for n, x in r["parts"].items()))
+        r["buyers"], r["sellers"], RANK_WINDOW, r["covered"], ", ".join("%s days %.0f" % (n, x) for n, x in r["parts"].items()))
 
 
 def top(C, n=10):
-    """The n highest scores above zero."""
-    return [k for k, r in C.items() if r["score"] > 0][:n]
+    """The n highest scores above 50 (more buying than selling)."""
+    return [k for k, r in C.items() if r["score"] > 50][:n]

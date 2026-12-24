@@ -185,7 +185,8 @@ node), so they cannot disagree. `ics/consensus.py` writes its input, `data/ics/s
 * **Breadth = (buyers - sellers) / ETFs that traded it.** Coverage = ETFs that traded it, of those that hold it or traded it.
 * **Vote:** between -1 and +1 for each ETF. Half is the direction, up to a quarter is size (full at 0.25% of the ETF), up to a
   quarter is how recent its last trade is (full on the latest day). A huge trade or a huge ETF therefore cannot dominate.
-* **Score of one period = 100 x average vote x n / (n + 5)**, n = ETFs that traded it. The last part is the confidence factor: 2 of 2 ETFs
+* **Score of one period = 50 + 50 x average vote x n / (n + 5)**, from 0 to 100: 50 = no lean, above = buying, below = selling.
+  Stocks nobody traded in a period get 50 for it. Here n = ETFs that traded it. The last part is the confidence factor: 2 of 2 ETFs
   agreeing scores below 14 of 17. It is part of the score and is not shown separately.
 * **Most in Favor score = 40% x 5D + 30% x 15D + 20% x 30D + 10% x 60D.** The periods overlap, so it tapers: a trade from the last
   5 days counts in all four (1.0), 6 to 15 days back 0.6, 16 to 30 days back 0.3, 31 to 60 days back 0.1, older not at all. Buying
@@ -319,6 +320,8 @@ python3 -m unittest discover -s tests     # tests only
 
 ## 14. Version history
 
+* **ICS-8.2, scores from 0 to 100 (Dec 24, 2026).** At the owner's request 50 is the midpoint instead of 0. Only the scale changed;
+  a few near-ties swapped places because scores now keep two decimals.
 * **ICS-8.1, tapered score (Dec 24, 2026).** At the owner's request Most in Favor blends 5, 15, 30 and 60 days (40/30/20/10) instead
   of using 5 days only (section 7d). First used for the Dec 29, 2026 list.
 * **ICS-8.0, consensus ranking with shrinkage (Dec 22, 2026).** At the owner's request: breadth among the ETFs that traded,

@@ -58,6 +58,9 @@ export const RULES = {
   clusterShare: 0.6, clusterMin: 3,
 };
 
+/** Balance of the votes (-1 all selling, +1 all buying) as a score from 0 to 100; 50 = no lean either way. */
+export const toScore = (balance: number) => Math.round(100 * (50 + 50 * balance)) / 100;
+
 const clamp = (x: number, a: number, b: number) => Math.min(b, Math.max(a, x));
 
 /** +1 bought, -1 sold, 0 too small to mean anything. */
@@ -135,7 +138,7 @@ export function rankStocks(sig: Signals, opt: Options = {}): Row[] {
     const sum = (a: Contributor[], f: (c: Contributor) => number) => a.reduce((x, c) => x + f(c), 0);
     const confidence = shrink(active), raw = sig.raw?.[k]?.[wi];
     rows.push({
-      k, score: Math.round(1000 * (votes / weights) * confidence) / 10, breadth: (up.length - down) / Math.max(active, 1),
+      k, score: toScore((votes / weights) * confidence), breadth: (up.length - down) / Math.max(active, 1),
       buyers: up.length, sellers: down, active, covered: ids.size, holders: held.length,
       confidence, level: active >= 10 ? "High" : active >= 5 ? "Medium" : "Low",
       mandates: new Set(up.map(c => c.fund.mandate ?? "Other")).size, cluster: clusterOf(up),
@@ -167,7 +170,7 @@ export function rankBlend(sig: Signals, opt: Omit<Options, "window" | "view"> = 
     let score = 0;
     windows.forEach((w, i) => {
       const r = by[i].get(k);
-      parts[w] = r?.score ?? 0;
+      parts[w] = r?.score ?? 50;                          // nobody traded it: no lean
       score += (RULES.blend[w] ?? 0) * parts[w];
       r?.contributors.forEach(c => { if (!seen.has(c.fund.id)) seen.set(c.fund.id, c); });
     });
@@ -176,7 +179,7 @@ export function rankBlend(sig: Signals, opt: Omit<Options, "window" | "view"> = 
     rows.push({
       ...any, ...(base ? {} : { breadth: 0, buyers: 0, sellers: 0, active: 0, covered: any.holders, confidence: 0, level: "Low" as const, mandates: 0,
         netWeight: 0, addWeight: 0, usd: 0, fresh: 0, freshWeight: 0, raw: raw ? raw.reduce((a, [, v]) => a + v, 0) : null }),
-      score: Math.round(score * 10) / 10, parts, contributors, cluster: clusterOf(contributors.filter(c => c.signal > 0)),
+      score: Math.round(score * 100) / 100, parts, contributors, cluster: clusterOf(contributors.filter(c => c.signal > 0)),
     });
   }
   return rows.sort((a, b) => b.score - a.score || b.active - a.active || b.holders - a.holders || (a.k < b.k ? -1 : 1));

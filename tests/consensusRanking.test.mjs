@@ -1,7 +1,7 @@
 // Ranking engine checks: node --test tests/consensusRanking.test.mjs (also run by tests/test_ics.py, so every daily build runs them)
 import test from "node:test";
 import assert from "node:assert/strict";
-import { rankStocks, rankBlend, signal, shrink, voteWeights, direction, RULES } from "../lib/consensusRanking.js";
+import { rankStocks, rankBlend, signal, shrink, voteWeights, direction, toScore, RULES } from "../lib/consensusRanking.js";
 
 const T = (w = 0.0025, change = 0.2, age = 0) => [w, change, w * 1e8, w * 1e6, age];
 /** stocks: {K: [trade or null per ETF]}, one 5-day period; every ETF held 1% before. */
@@ -33,9 +33,16 @@ test("one whale trade cannot take over", () => {
   for (const weighting of ["equal", "sqrtAum"]) {
     const rows = rankStocks(make(s, big), { weighting });
     assert.equal(rows[0].k, "WIDE");
-    if (weighting === "equal") assert.ok(by(rows, "WHALE").score < 0);       // three sellers outvote one whale
+    if (weighting === "equal") assert.ok(by(rows, "WHALE").score < 50);       // three sellers outvote one whale
   }
   assert.ok(by(rankStocks(make(s, big), { view: "adds" }), "WHALE").addWeight <= RULES.addCap);
+});
+test("the scale runs from 0 to 100 with 50 as the midpoint", () => {
+  assert.deepEqual([toScore(-1), toScore(0), toScore(1)], [0, 50, 100]);
+  const rows = rankStocks(make({ UP: buy(5), EVEN: [...buy(3), ...sell(3)], DOWN: sell(5) }));
+  assert.deepEqual(rows.map(r => r.k), ["UP", "EVEN", "DOWN"]);
+  assert.equal(by(rows, "EVEN").score, 50);
+  assert.ok(Math.abs(by(rows, "UP").score + by(rows, "DOWN").score - 100) < 0.02);
 });
 test("noise and passive scaling (no active trade) are not votes", () => {
   assert.equal(direction(0), 0);
@@ -88,7 +95,7 @@ test("the score tapers: newer trades beat older ones, and nothing counts after 6
   assert.ok(Math.abs(Object.values(RULES.blend).reduce((a, b) => a + b) - 1) < 1e-9);
   const rows = rankBlend(blendSig({ D2: Array(6).fill(2), D10: Array(6).fill(10), D20: Array(6).fill(20), D45: Array(6).fill(45), D70: Array(6).fill(70) }));
   assert.deepEqual(rows.map(r => r.k), ["D2", "D10", "D20", "D45"]);
-  assert.ok(rows.every((r, i) => !i || r.score < rows[i - 1].score) && rows[3].score > 0);
+  assert.ok(rows.every((r, i) => !i || r.score < rows[i - 1].score) && rows[3].score > 50);
   for (const r of rows) assert.ok(Math.abs(r.score - Object.entries(RULES.blend).reduce((a, [w, x]) => a + x * r.parts[w], 0)) < 0.06);
 });
 test("buying that keeps going builds up: more ETFs joining over the weeks score higher than one burst of the same recent size", () => {
