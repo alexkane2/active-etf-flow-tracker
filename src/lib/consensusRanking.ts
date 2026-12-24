@@ -35,15 +35,20 @@ export type Direction = "Initiated" | "Added" | "Trimmed" | "Exited";
 export interface Contributor {
   fund: Fund; direction: Direction; signal: number; weight: number; change: number | null; usd: number | null; shares: number | null;
   age: number; before: number | null; now: number; late: boolean;
+  window: number;                                        // the period this trade is measured over
 }
 export interface Row {
   k: string; score: number; breadth: number; buyers: number; sellers: number; active: number; covered: number; holders: number;
   confidence: number; level: "High" | "Medium" | "Low"; mandates: number; cluster: { by: "mandate" | "company"; name: string; share: number } | null;
+  parts?: Record<number, number>;                        // blended view: the score of each period
   netWeight: number; addWeight: number; usd: number; raw: number | null; fresh: number; freshWeight: number; contributors: Contributor[];
 }
 
 export const RULES = {
-  window: 5,           // rolling lookback, trading days
+  window: 5,           // rolling lookback of one period, trading days
+  // Most in Favor: share of each period's score. The periods overlap, so a trade from the last 5 days counts in all four (1.0),
+  // one 6 to 15 days back 0.6, 16 to 30 days back 0.3, 31 to 60 days back 0.1, and older ones not at all.
+  blend: { 5: 0.4, 15: 0.3, 30: 0.2, 60: 0.1 } as Record<number, number>,
   k: 5,                // shrinkage: agreement among n ETFs is multiplied by n / (n + k)
   minWeight: 0.0001,   // a trade under 0.01% of the ETF is noise
   minChange: 0.05,     // ...and it must move the position by 5%,
@@ -119,7 +124,7 @@ export function rankStocks(sig: Signals, opt: Options = {}): Row[] {
       contributors.push({
         fund, signal: s, weight: t[0], change: t[1], usd: t[2] ?? null, shares: t[3] ?? null, age: t[4] ?? window - 1, before: was, now,
         direction: d > 0 ? (was === 0 && now > 0 ? "Initiated" : "Added") : (now === 0 ? "Exited" : "Trimmed"),
-        late: !!fund.asOf && fund.asOf < sig.asOf,
+        late: !!fund.asOf && fund.asOf < sig.asOf, window,
       });
     }
     if (!contributors.length) continue;
@@ -145,4 +150,34 @@ export function rankStocks(sig: Signals, opt: Options = {}): Row[] {
   if (view === "adds") return rows.filter(r => r.addWeight > 0).sort((a, b) => b.addWeight - a.addWeight || tie(a, b));
   if (view === "fresh") return rows.filter(r => r.fresh > 0).sort((a, b) => b.fresh - a.fresh || b.freshWeight - a.freshWeight || tie(a, b));
   return rows.sort((a, b) => b.score - a.score || tie(a, b));
+}
+
+/**
+ * Most in Favor: the consensus score of each period, blended so that recent trades weigh most and older ones taper off.
+ * Buying that keeps going shows up in every period and builds the score up; buying that stops fades out over 60 days.
+ * Counts, weights and dollars on the row are those of the shortest period. Contributors are every ETF with a vote in any period,
+ * each shown over the shortest period in which it has one (its latest decision).
+ */
+export function rankBlend(sig: Signals, opt: Omit<Options, "window" | "view"> = {}): Row[] {
+  const windows = [...sig.windows].sort((a, b) => a - b);
+  const by = windows.map(window => new Map(rankStocks(sig, { ...opt, window }).map(r => [r.k, r])));
+  const rows: Row[] = [];
+  for (const k of new Set(by.flatMap(m => [...m.keys()]))) {
+    const parts: Record<number, number> = {}, seen = new Map<string, Contributor>();
+    let score = 0;
+    windows.forEach((w, i) => {
+      const r = by[i].get(k);
+      parts[w] = r?.score ?? 0;
+      score += (RULES.blend[w] ?? 0) * parts[w];
+      r?.contributors.forEach(c => { if (!seen.has(c.fund.id)) seen.set(c.fund.id, c); });
+    });
+    const contributors = [...seen.values()].sort((a, b) => a.window - b.window || b.signal - a.signal || (a.fund.id < b.fund.id ? -1 : 1));
+    const base = by[0].get(k), any = base ?? by.map(m => m.get(k)).find(r => r)!, raw = sig.raw?.[k]?.[sig.windows.indexOf(windows[0])];
+    rows.push({
+      ...any, ...(base ? {} : { breadth: 0, buyers: 0, sellers: 0, active: 0, covered: any.holders, confidence: 0, level: "Low" as const, mandates: 0,
+        netWeight: 0, addWeight: 0, usd: 0, fresh: 0, freshWeight: 0, raw: raw ? raw.reduce((a, [, v]) => a + v, 0) : null }),
+      score: Math.round(score * 10) / 10, parts, contributors, cluster: clusterOf(contributors.filter(c => c.signal > 0)),
+    });
+  }
+  return rows.sort((a, b) => b.score - a.score || b.active - a.active || b.holders - a.holders || (a.k < b.k ? -1 : 1));
 }

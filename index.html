@@ -153,7 +153,10 @@ const Engine=(()=>{
  * The same code ranks the page in the browser and the locked Tuesday list on the server, so they cannot disagree.
  */
 const RULES = {
-    window: 5, // rolling lookback, trading days
+    window: 5, // rolling lookback of one period, trading days
+    // Most in Favor: share of each period's score. The periods overlap, so a trade from the last 5 days counts in all four (1.0),
+    // one 6 to 15 days back 0.6, 16 to 30 days back 0.3, 31 to 60 days back 0.1, and older ones not at all.
+    blend: { 5: 0.4, 15: 0.3, 30: 0.2, 60: 0.1 },
     k: 5, // shrinkage: agreement among n ETFs is multiplied by n / (n + k)
     minWeight: 0.0001, // a trade under 0.01% of the ETF is noise
     minChange: 0.05, // ...and it must move the position by 5%,
@@ -233,7 +236,7 @@ function rankStocks(sig, opt = {}) {
             contributors.push({
                 fund, signal: s, weight: t[0], change: t[1], usd: t[2] ?? null, shares: t[3] ?? null, age: t[4] ?? window - 1, before: was, now,
                 direction: d > 0 ? (was === 0 && now > 0 ? "Initiated" : "Added") : (now === 0 ? "Exited" : "Trimmed"),
-                late: !!fund.asOf && fund.asOf < sig.asOf,
+                late: !!fund.asOf && fund.asOf < sig.asOf, window,
             });
         }
         if (!contributors.length)
@@ -263,7 +266,37 @@ function rankStocks(sig, opt = {}) {
         return rows.filter(r => r.fresh > 0).sort((a, b) => b.fresh - a.fresh || b.freshWeight - a.freshWeight || tie(a, b));
     return rows.sort((a, b) => b.score - a.score || tie(a, b));
 }
-return{RULES,direction,signal,shrink,voteWeights,rankStocks};
+/**
+ * Most in Favor: the consensus score of each period, blended so that recent trades weigh most and older ones taper off.
+ * Buying that keeps going shows up in every period and builds the score up; buying that stops fades out over 60 days.
+ * Counts, weights and dollars on the row are those of the shortest period. Contributors are every ETF with a vote in any period,
+ * each shown over the shortest period in which it has one (its latest decision).
+ */
+function rankBlend(sig, opt = {}) {
+    const windows = [...sig.windows].sort((a, b) => a - b);
+    const by = windows.map(window => new Map(rankStocks(sig, { ...opt, window }).map(r => [r.k, r])));
+    const rows = [];
+    for (const k of new Set(by.flatMap(m => [...m.keys()]))) {
+        const parts = {}, seen = new Map();
+        let score = 0;
+        windows.forEach((w, i) => {
+            const r = by[i].get(k);
+            parts[w] = r?.score ?? 0;
+            score += (RULES.blend[w] ?? 0) * parts[w];
+            r?.contributors.forEach(c => { if (!seen.has(c.fund.id))
+                seen.set(c.fund.id, c); });
+        });
+        const contributors = [...seen.values()].sort((a, b) => a.window - b.window || b.signal - a.signal || (a.fund.id < b.fund.id ? -1 : 1));
+        const base = by[0].get(k), any = base ?? by.map(m => m.get(k)).find(r => r), raw = sig.raw?.[k]?.[sig.windows.indexOf(windows[0])];
+        rows.push({
+            ...any, ...(base ? {} : { breadth: 0, buyers: 0, sellers: 0, active: 0, covered: any.holders, confidence: 0, level: "Low", mandates: 0,
+                netWeight: 0, addWeight: 0, usd: 0, fresh: 0, freshWeight: 0, raw: raw ? raw.reduce((a, [, v]) => a + v, 0) : null }),
+            score: Math.round(score * 10) / 10, parts, contributors, cluster: clusterOf(contributors.filter(c => c.signal > 0)),
+        });
+    }
+    return rows.sort((a, b) => b.score - a.score || b.active - a.active || b.holders - a.holders || (a.k < b.k ? -1 : 1));
+}
+return{RULES,direction,signal,shrink,voteWeights,rankStocks,rankBlend};
 })();
 /* engine:end */
 
@@ -311,15 +344,16 @@ async function vRank(){
   r1.insertAdjacentHTML("beforeend",`<span class="dim" id="qnote"></span>`);strip.appendChild(r1);
   /* ranked by the shared engine */
   const info=Object.fromEntries(R.rows.map(r=>[r.k,r]));
-  const list=Engine.rankStocks(G,{window:win,view}).filter(x=>info[x.k]).map((x,i)=>({...info[x.k],e:x,pos:i+1}));
-  const span=`over the last ${win} trading days`;
+  const list=(view=="consensus"?Engine.rankBlend(G):Engine.rankStocks(G,{window:win,view})).filter(x=>info[x.k]).map((x,i)=>({...info[x.k],e:x,pos:i+1}));
+  const span=`over the last ${win} trading days`,saved=R.meta.history_days-1,B=Engine.RULES.blend,sg=v=>`${v>0?"+":""}${v.toFixed(0)}`;
   const first=[{k:"pos",l:"#",c:"n",f:r=>`<span class="rk${r.pos<=10?" t":""}">${r.pos}</span>`},{k:"k",l:"Ticker",c:"k"},{k:"n",l:"Company",c:"l name"}];
   const bsCol={k:"bs",l:"Buyers / sellers",c:"n",t:`ETFs that bought and sold ${span}. Tiny trades do not count.`,v:r=>r.e.buyers-r.e.sellers,f:r=>bs(r.e.buyers,r.e.sellers)};
-  const netCol={k:"nw",l:"Net weight",c:"n",t:"Weight added minus weight removed by trading, summed over the ETFs. 1% = one ETF moved 1% of its assets into the stock. Price moves and investor money are taken out.",v:r=>r.e.netWeight,f:r=>`<span class="${cls(r.e.netWeight)}">${wt(r.e.netWeight,1)}</span>`};
+  const netCol={k:"nw",l:"Net weight",c:"n",t:`Weight added minus weight removed by trading ${span}, summed over the ETFs. 1% = one ETF moved 1% of its assets into the stock. Price moves and investor money are taken out.`,v:r=>r.e.netWeight,f:r=>`<span class="${cls(r.e.netWeight)}">${wt(r.e.netWeight,1)}</span>`};
   const buyersOf=(r,d)=>r.e.contributors.filter(c=>c.signal>0&&(!d||c.direction==d)).sort((a,b)=>b.weight-a.weight);
   const mid={
-    consensus:[{k:"sc",l:"Score",c:"n",t:"-100 to +100. The average vote of the ETFs that traded it, reduced when only a few did. A vote is half direction, a quarter size and a quarter how recent.",v:r=>r.e.score,f:r=>`<b class="${cls(r.e.score)}">${r.e.score>0?"+":""}${r.e.score.toFixed(0)}</b>`},bsCol,
-      {k:"cv",l:"Coverage",c:"n",t:"ETFs that traded it, out of those that hold it or traded it",v:r=>r.e.active,f:r=>`${r.e.active} <span class="dim">of ${r.e.covered} ETFs</span>`},netCol],
+    consensus:[{k:"sc",l:"Score",c:"n",t:"-100 to +100. A blend of the four periods: "+G.windows.map(n=>`${Math.round(B[n]*100)}% ${n}D`).join(", ")+". Recent trades count most and older ones taper off.",v:r=>r.e.score,f:r=>`<b class="${cls(r.e.score)}">${sg(r.e.score)}</b>`},
+      ...G.windows.map(n=>({k:"p"+n,l:n+"D",c:"n",t:`Score of the last ${n} trading days alone, ${Math.round(B[n]*100)}% of the total.${n>saved?` Only ${saved} days are saved so far.`:""}`,v:r=>r.e.parts[n],f:r=>`<span class="${cls(Math.round(r.e.parts[n]))}">${sg(r.e.parts[n])}</span>`})),bsCol,
+      {k:"cv",l:"Coverage",c:"n",t:`ETFs that traded it ${span}, out of those that hold it or traded it`,v:r=>r.e.active,f:r=>`${r.e.active} <span class="dim">of ${r.e.covered} ETFs</span>`},netCol],
     adds:[{k:"aw",l:"Weight added",c:"n",t:`Weight the buyers added ${span}, summed. One ETF counts for at most 1%.`,v:r=>r.e.addWeight,f:r=>`<b class="pos">${wt(r.e.addWeight,1)}</b>`},
       {k:"top",l:"Biggest add",c:"l",v:r=>buyersOf(r)[0].weight,f:r=>{const c=buyersOf(r)[0];return`<b>${esc(c.fund.id)}</b> ${wt(c.weight,1)} <span class="dim">${c.before==null?"":wt(c.before)+" → "+wt(c.now)}</span>`}},bsCol,netCol],
     fresh:[{k:"fr",l:"New holders",c:"n",t:`ETFs that went from none to a position ${span}`,v:r=>r.e.fresh,f:r=>`<b class="pos">${r.e.fresh}</b>`},
@@ -332,17 +366,17 @@ async function vRank(){
     {k:"sec",l:"Sector",c:"l"},{k:"mc",l:"Size",c:"l",f:r=>`<span title="${usd(r.mc)}">${cap(r.mc)}</span>`}];
   const draw=()=>{const q=(st.q||"").trim().toUpperCase();const rows=list.filter(r=>!q||r.k.includes(q)||(r.n||"").toUpperCase().includes(q));
     if(!rows.length){wrap.innerHTML=`<p class="empty">No stocks match.</p>`;return}
-    table(wrap,cols,rows,"t_"+view,{sort:"pos",dir:1,limit:200,expand:r=>whoDetail(r,win)+valDetail(r)})};
+    table(wrap,cols,rows,"t_"+view,{sort:"pos",dir:1,limit:200,expand:r=>whoDetail(r,view=="consensus"?0:win)+valDetail(r)})};
   $("#rq").oninput=e=>{st.q=e.target.value;save();draw()};
   draw();showQ();liveQ();clearInterval(qTimer);qTimer=setInterval(()=>{if($("#qnote"))liveQ();else clearInterval(qTimer)},60000);
 }
-/* opened row: each contributing ETF */
+/* opened row: each contributing ETF; win 0 = the blended view, each ETF over the period of its latest decision */
 function whoDetail(r,win){
   const num=v=>(v>0?"+":"")+v.toLocaleString("en-US");
   const nw=' style="white-space:nowrap"',etf=(f)=>`<td class="l"${nw} title="${esc(f.name)}"><b>${esc(f.id)}</b> <span class="dim">${esc(f.co)}</span></td>`;
-  const who=mini([["ETF","l"],["Mandate","l"],["Direction","l"],["Position, before → after","l"],["Weight",""],["Shares",""],["Last trade","l"],["File date","l"]],
-    r.e.contributors.map(c=>{const k=cls(c.signal);return`<tr>${etf(c.fund)}<td class="l dim"${nw}>${esc(c.fund.mandate)}</td><td class="l ${k}">${c.direction}</td><td class="l"${nw}>${c.before==null?"–":wt(c.before)} → ${wt(c.now)}</td><td class="n ${k}">${wt(c.weight,1)}</td><td class="n">${c.shares==null?"–":num(c.shares)}</td><td class="l"${nw}>${c.age?c.age+(c.age==1?" day ago":" days ago"):"Latest day"}</td><td class="l${c.late?" neg":""}"${nw}${c.late?' title="This ETF has not posted its latest file yet"':""}>${dt(c.fund.asOf)}${c.late?" (late)":""}</td></tr>`}));
-  return`<div class="ex" style="max-width:none"><h4>Who bought and sold ${esc(r.k)}, last ${win} trading days</h4>${r.e.cluster?`<p class="plain">${Math.round(r.e.cluster.share*100)}% of the buyers are ${esc(r.e.cluster.name)} ETFs.</p>`:""}${who}</div>`;
+  const who=mini([["ETF","l"],["Mandate","l"],["Direction","l"],...(win?[]:[["Period","l"]]),["Position, before → after","l"],["Weight",""],["Shares",""],["Last trade","l"],["File date","l"]],
+    r.e.contributors.map(c=>{const k=cls(c.signal);return`<tr>${etf(c.fund)}<td class="l dim"${nw}>${esc(c.fund.mandate)}</td><td class="l ${k}">${c.direction}</td>${win?"":`<td class="l dim">${c.window}D</td>`}<td class="l"${nw}>${c.before==null?"–":wt(c.before)} → ${wt(c.now)}</td><td class="n ${k}">${wt(c.weight,1)}</td><td class="n">${c.shares==null?"–":num(c.shares)}</td><td class="l"${nw}>${c.age?c.age+(c.age==1?" day ago":" days ago"):"Latest day"}</td><td class="l${c.late?" neg":""}"${nw}${c.late?' title="This ETF has not posted its latest file yet"':""}>${dt(c.fund.asOf)}${c.late?" (late)":""}</td></tr>`}));
+  return`<div class="ex" style="max-width:none"><h4>Who bought and sold ${esc(r.k)}${win?`, last ${win} trading days`:""}</h4>${r.e.cluster?`<p class="plain">${Math.round(r.e.cluster.share*100)}% of the buyers are ${esc(r.e.cluster.name)} ETFs.</p>`:""}${who}</div>`;
 }
 function valCell(r){if(r.vs==null)return`<span class="dim" title="${esc(r.vl||"No data")}">–</span>`;const c=r.vs>=70?"pos":r.vs<40?"neg":"";return`<span class="${c}" title="${esc(r.vl)}${r.vpartial?" (partial data)":""}">${r.vs.toFixed(0)}${r.vpartial||r.vcap?'<sup class="dim">*</sup>':""}</span>`}
 const VFMT={ey:v=>pct(v,1),cushion:v=>pct(v,1),fpe:(v,r)=>v==null?"loss expected":v.toFixed(1)+"x",

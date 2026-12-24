@@ -1,4 +1,4 @@
-"""Consensus ranking (CR-1.0): prepares every ETF's trades for the ranking engine and runs it.
+"""Consensus ranking (CR-2.0): prepares every ETF's trades for the ranking engine and runs it.
 
 This file turns the detected trades (data.py) into one compact table, data/ics/signals.json: for every ETF and stock, the weight
 now and before each period, and the net trade in each period. The scoring itself is src/lib/consensusRanking.ts. The page runs
@@ -10,9 +10,9 @@ import subprocess
 
 from . import cal, data
 
-VERSION = "CR-1.0"
-WINDOWS = (5,)            # rolling 5 trading days, the only period (owner's choice)
-RANK_WINDOW = 5           # the page, the top 10 and the tracked strategy (RULES.window in the engine)
+VERSION = "CR-2.0"
+WINDOWS = (5, 15, 30, 60) # rolling periods, trading days; RULES.blend in the engine says how much each counts
+RANK_WINDOW = 5           # the period behind the buyer, weight and cash columns
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 MANDATES = {f: m for m, fs in json.load(open(os.path.join(ROOT, "pipeline", "mandates.json"))).items() if m != "_about" for f in fs}
 
@@ -85,7 +85,7 @@ def signals(U, by_date, E):
 
 
 def rank(sig, **options):
-    """Run the engine: ranked rows, best first."""
+    """Run the engine: ranked rows, best first. The blended score, or one period with window=n."""
     p = subprocess.run(["node", os.path.join(ROOT, "tools", "rank.mjs")], input=json.dumps({"signals": sig, "options": options}),
                        capture_output=True, text=True, timeout=120)
     if p.returncode:
@@ -95,12 +95,12 @@ def rank(sig, **options):
 
 def scores(U, by_date, E):
     """{ticker: engine row} in ranking order for signal date E, default view."""
-    return {r["k"]: r for r in rank(signals(U, by_date, E), window=RANK_WINDOW)}
+    return {r["k"]: r for r in rank(signals(U, by_date, E))}
 
 
 def explain(r):
-    return "%d ETFs bought and %d sold over %d trading days, out of %d that hold or traded it." % (
-        r["buyers"], r["sellers"], RANK_WINDOW, r["covered"])
+    return "%d ETFs bought and %d sold over %d trading days, out of %d that hold or traded it. Score by period: %s." % (
+        r["buyers"], r["sellers"], RANK_WINDOW, r["covered"], ", ".join("%s days %+.0f" % (n, x) for n, x in r["parts"].items()))
 
 
 def top(C, n=10):

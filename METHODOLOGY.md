@@ -171,7 +171,7 @@ Daily scores are saved to `state/value_scores/D.json` so they can be checked lat
 
 Labels: 85+ Exceptional, 70+ Strong, 55+ Moderate, 40+ Limited, under 40 Poor.
 
-## 7d. Consensus ranking CR-1.0 (`src/lib/consensusRanking.ts`, fed by `ics/consensus.py`)
+## 7d. Consensus ranking CR-2.0 (`src/lib/consensusRanking.ts`, fed by `ics/consensus.py`)
 
 How broadly do the ETFs agree on a stock? One engine ranks both the page (in the browser) and the locked Tuesday list (with
 node), so they cannot disagree. `ics/consensus.py` writes its input, `data/ics/signals.json`.
@@ -179,13 +179,18 @@ node), so they cannot disagree. `ics/consensus.py` writes its input, `data/ics/s
 * **Trades** come from section 5: investor money (creations and redemptions), price moves, splits, mergers and rounding noise
   are already out. Only US-listed common stocks and ADRs count. ETFs with no file in 10 trading days are left out; one whose
   file is behind the holdings date is marked late in the stock detail.
-* **Period:** always the last 5 trading days, rolling forward each day. An ETF's trades in the period are added up into one net trade.
+* **Periods:** the last 5, 15, 30 and 60 trading days, rolling forward each day. An ETF's trades in a period are added up into
+  one net trade.
 * **Buyer or seller:** the net trade is at least 0.01% of the ETF, and moves the position by 5% or is worth 0.10% of the ETF.
 * **Breadth = (buyers - sellers) / ETFs that traded it.** Coverage = ETFs that traded it, of those that hold it or traded it.
 * **Vote:** between -1 and +1 for each ETF. Half is the direction, up to a quarter is size (full at 0.25% of the ETF), up to a
   quarter is how recent its last trade is (full on the latest day). A huge trade or a huge ETF therefore cannot dominate.
-* **Score = 100 x average vote x n / (n + 5)**, n = ETFs that traded it. The last part is the confidence factor: 2 of 2 ETFs
+* **Score of one period = 100 x average vote x n / (n + 5)**, n = ETFs that traded it. The last part is the confidence factor: 2 of 2 ETFs
   agreeing scores below 14 of 17. It is part of the score and is not shown separately.
+* **Most in Favor score = 40% x 5D + 30% x 15D + 20% x 30D + 10% x 60D.** The periods overlap, so it tapers: a trade from the last
+  5 days counts in all four (1.0), 6 to 15 days back 0.6, 16 to 30 days back 0.3, 31 to 60 days back 0.1, older not at all. Buying
+  that keeps going builds the score up; buying that stops fades out. Until 60 days are saved, longer periods use what there is.
+  Buyers, coverage, net weight, raw cash flow and the other two views use the last 5 days.
 * **Every ETF's vote weighs the same.** The engine can weigh by the square root of assets (0.5x to 2x) but this is off: the
   owner chose one ETF, one vote.
 * **Clustered buyers** (a line in the stock detail) marks stocks where 3 or more ETFs bought and 60% or more of them share one mandate or one company. It is a
@@ -314,6 +319,8 @@ python3 -m unittest discover -s tests     # tests only
 
 ## 14. Version history
 
+* **ICS-8.1, tapered score (Dec 24, 2026).** At the owner's request Most in Favor blends 5, 15, 30 and 60 days (40/30/20/10) instead
+  of using 5 days only (section 7d). First used for the Dec 29, 2026 list.
 * **ICS-8.0, consensus ranking with shrinkage (Dec 22, 2026).** At the owner's request: breadth among the ETFs that traded,
   a confidence factor, votes capped at 1, clustered-buyer flags, three views, over a rolling 5-day period
   (section 7d). Replaces the 40/30/20/10 blend, which was never used for a locked list. `detail.json` became `signals.json`.

@@ -1,7 +1,7 @@
 // Ranking engine checks: node --test tests/consensusRanking.test.mjs (also run by tests/test_ics.py, so every daily build runs them)
 import test from "node:test";
 import assert from "node:assert/strict";
-import { rankStocks, signal, shrink, voteWeights, direction, RULES } from "../lib/consensusRanking.js";
+import { rankStocks, rankBlend, signal, shrink, voteWeights, direction, RULES } from "../lib/consensusRanking.js";
 
 const T = (w = 0.0025, change = 0.2, age = 0) => [w, change, w * 1e8, w * 1e6, age];
 /** stocks: {K: [trade or null per ETF]}, one 5-day period; every ETF held 1% before. */
@@ -74,4 +74,28 @@ test("directions, fresh initiations and filters", () => {
 test("an ETF whose file is behind the date is marked late", () => {
   const sig = make({ A: buy(2) }); sig.funds[1].asOf = "2026-12-18";
   assert.deepEqual(rankStocks(sig)[0].contributors.map(c => c.late), [false, true]);
+});
+
+/** Four periods; each trade is [days ago], placed in every period long enough to contain it. */
+const blendSig = stocks => {
+  const W = [5, 15, 30, 60], sig = make(Object.fromEntries(Object.entries(stocks).map(([k, a]) => [k, a.map(() => T())])));
+  sig.windows = W;
+  for (const [k, ages] of Object.entries(stocks)) sig.pairs[k] = ages.map((age, i) =>
+    [i, 0.012, W.map(() => 0.01), W.map(n => age < n ? T(0.0025, 0.2, age) : 0)]);
+  return sig;
+};
+test("the score tapers: newer trades beat older ones, and nothing counts after 60 days", () => {
+  assert.ok(Math.abs(Object.values(RULES.blend).reduce((a, b) => a + b) - 1) < 1e-9);
+  const rows = rankBlend(blendSig({ D2: Array(6).fill(2), D10: Array(6).fill(10), D20: Array(6).fill(20), D45: Array(6).fill(45), D70: Array(6).fill(70) }));
+  assert.deepEqual(rows.map(r => r.k), ["D2", "D10", "D20", "D45"]);
+  assert.ok(rows.every((r, i) => !i || r.score < rows[i - 1].score) && rows[3].score > 0);
+  for (const r of rows) assert.ok(Math.abs(r.score - Object.entries(RULES.blend).reduce((a, [w, x]) => a + x * r.parts[w], 0)) < 0.06);
+});
+test("buying that keeps going builds up: more ETFs joining over the weeks score higher than one burst of the same recent size", () => {
+  const rows = rankBlend(blendSig({ BURST: [1, 1, 1, 1], STEADY: [1, 1, 1, 1, 9, 12, 20, 25, 40, 50] }));
+  assert.equal(rows[0].k, "STEADY");
+});
+test("a stock with only older trades keeps a row, with empty 5-day columns", () => {
+  const r = rankBlend(blendSig({ A: [20, 20] }))[0];
+  assert.deepEqual([r.buyers, r.active, r.netWeight, r.contributors.length, r.contributors[0].window], [0, 0, 0, 2, 30]);
 });

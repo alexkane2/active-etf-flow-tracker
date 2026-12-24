@@ -61,7 +61,7 @@ def buy_time_utc(R):
     return t.astimezone(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
-UNIVERSE = "diversified+dimensional, consensus ranking CR-1.0"          # which funds vote (saved with each daily list)
+UNIVERSE = "diversified+dimensional, consensus ranking CR-2.0"          # which funds vote (saved with each daily list)
 
 
 def make_week(D, R, cfg, teams, prev, one_off_at=None):
@@ -199,7 +199,7 @@ def build(D, out):
     qmap = None                                             # every ETF counts the same, whatever its record
     W = score.all_windows(U, by, E, qmap, raw_for=score.WINDOWS)
     sig = consensus.signals(U, by, E)
-    CA = {r["k"]: r for r in consensus.rank(sig, window=consensus.RANK_WINDOW)}   # the score behind Stock Rankings and the top 10
+    CA = {r["k"]: r for r in consensus.rank(sig)}   # the score behind Stock Rankings and the top 10
     ca_picks = consensus.top(CA)
     fav = legacy_favor(D)
     cov, nf, na = U.coverage(E)
@@ -341,7 +341,7 @@ def build(D, out):
     today = {"date": E, "eligible": len(ctx["elig"]), "prev": prev_day[-1] if prev_day else None,
              "out": [k for k in prev_picks if k not in picks], "rows": [
         {"k": k, "n": portfolio.name(U, k), "sector": portfolio.sector(U, k), "comp": CA[k]["score"], "buyers": CA[k]["buyers"], "sellers": CA[k]["sellers"],
-         "covered": CA[k]["covered"],
+         "covered": CA[k]["covered"], "parts": CA[k]["parts"],
          "new": bool(prev_day) and k not in prev_picks, "tb": r["tb"], "ts": r["ts"], "fb": r["fb"],
          "fs": r["fs"], "cb": r["cb"], "net": r["net"], "conv": r["c"]["conv"], "cl": r["cl"]}
         for k, r in ((k, w5.get(k) or blank) for k in picks)]}
@@ -386,7 +386,7 @@ def build(D, out):
     meta = {"method": METHOD_VERSION, "built": now_iso(), "asof": E, "latest_file": U.dates[-1], "coverage": round(cov, 3),
             "fresh": nf, "active": na, "funds": len(U.cfg), "history_days": len(U.dates),
             "first_date": U.dates[0], "first_trades": U.dates[1], "windows": list(score.WINDOWS), "weeks_made": made, "live_from": live_from,
-            "score": {"days": consensus.RANK_WINDOW, "unit": "-100 to +100: agreement among the ETFs that traded it, less when few did"},
+            "score": {"days": list(consensus.WINDOWS), "unit": "-100 to +100: agreement among the ETFs that traded it, recent periods counting most"},
             "ca": {"version": consensus.VERSION, "windows": list(consensus.WINDOWS), "rank": consensus.RANK_WINDOW,
                    "voters": len(sig["funds"])},
             "value_cfg": {"version": value.CFG["version"], "groups": value.CFG["groups"], "categories": value.CFG["categories"],
