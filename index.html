@@ -315,14 +315,14 @@ function layout(){const m=$("#main");m.innerHTML=`<div class="strip" id="strip">
 const mini=(head,rows)=>`<div class="mini-wrap"><table class="mini"><thead><tr>${head.map(h=>`<th class="${h[1]||""}">${h[0]}</th>`).join("")}</tr></thead><tbody>${rows.join("")}</tbody></table></div>`;
 
 /* ---------- 1-day price change: saved prices first, then the site's live feed, refreshed each minute ---------- */
-let Q={},QT=0,QLIVE=false,qTimer;
+let Q={},QT=0,qTimer;
 const ctDay=t=>new Date(t*1000).toLocaleDateString("en-US",{timeZone:"America/Chicago",month:"short",day:"numeric"});
 const ctTime=t=>new Date(t*1000).toLocaleString("en-US",{timeZone:"America/Chicago",month:"short",day:"numeric",hour:"numeric",minute:"2-digit"});
-function setQ(d){const q={};for(const k in d.q)if(d.q[k])q[k]=d.q[k];Q=Object.assign({},Q,q);QT=Math.max(0,...Object.values(Q).map(x=>x[2]));QLIVE=!!d.live}
+function setQ(d){const q={};for(const k in d.q)if(d.q[k])q[k]=d.q[k];Q=Object.assign({},Q,q);QT=Math.max(0,...Object.values(Q).map(x=>x[2]))}
 function pxCell(k){const x=Q[k];if(!x)return'<span class="dim">–</span>';const old=ctDay(x[2])!=ctDay(QT);
   return`<span class="${old?"dim":cls(x[1])}" title="$${x[0].toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2})} at ${ctTime(x[2])} CT${old?". No trades since then.":""}">${pct(x[1],2,1)}</span>`}
-function showQ(){document.querySelectorAll("[data-q]").forEach(e=>{e.innerHTML=pxCell(e.dataset.q)});const n=$("#qnote");if(n)n.textContent=QT?`${QLIVE?"Live prices":"Saved prices"}, ${ctTime(QT)} CT`:""}
-async function liveQ(){if(document.hidden)return;try{const r=await fetch("api/quotes");if(!r.ok)throw 0;const d=await r.json();if(!d.q)throw 0;setQ(d)}catch(e){QLIVE=false}showQ()}
+function showQ(){document.querySelectorAll("[data-q]").forEach(e=>{e.innerHTML=pxCell(e.dataset.q)});}
+async function liveQ(){if(document.hidden)return;try{const r=await fetch("api/quotes");if(!r.ok)throw 0;const d=await r.json();if(!d.q)throw 0;setQ(d)}catch(e){}showQ()}
 
 /* ---------- 1. Stock Rankings ---------- */
 const wt=(v,sign)=>(sign&&v>0?"+":"")+(v*100).toFixed(2)+"%";
@@ -333,7 +333,7 @@ async function vRank(){
   /* controls */
   const r1=document.createElement("div");r1.className="row";
   r1.innerHTML=`<input type="search" id="rq" placeholder="Ticker or name" aria-label="Search" value="${esc(st.q||"")}">`;
-  r1.insertAdjacentHTML("beforeend",`<span class="dim" id="qnote"></span>`);strip.appendChild(r1);
+  strip.appendChild(r1);
   /* ranked by the shared engine */
   const info=Object.fromEntries(R.rows.map(r=>[r.k,r]));
   const list=Engine.rankBlend(G).filter(x=>info[x.k]).map((x,i)=>({...info[x.k],e:x,pos:i+1}));
@@ -353,7 +353,7 @@ async function vRank(){
     if(!rows.length){wrap.innerHTML=`<p class="empty">No stocks match.</p>`;return}
     table(wrap,cols,rows,"t_consensus",{sort:"pos",dir:1,limit:200,expand:r=>whoDetail(r)+valDetail(r)})};
   $("#rq").oninput=e=>{st.q=e.target.value;save();draw()};
-  draw();showQ();liveQ();clearInterval(qTimer);qTimer=setInterval(()=>{if($("#qnote"))liveQ();else clearInterval(qTimer)},60000);
+  draw();showQ();liveQ();clearInterval(qTimer);qTimer=setInterval(()=>{if($("#rq"))liveQ();else clearInterval(qTimer)},60000);
 }
 /* opened row: each contributing ETF, over the period of its latest decision */
 function whoDetail(r){
