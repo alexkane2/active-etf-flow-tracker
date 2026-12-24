@@ -352,7 +352,7 @@ async function vRank(){
   const buyersOf=(r,d)=>r.e.contributors.filter(c=>c.signal>0&&(!d||c.direction==d)).sort((a,b)=>b.weight-a.weight);
   const mid={
     consensus:[{k:"sc",l:"Score",c:"n",t:"-100 to +100. A blend of the four periods: "+G.windows.map(n=>`${Math.round(B[n]*100)}% ${n}D`).join(", ")+". Recent trades count most and older ones taper off.",v:r=>r.e.score,f:r=>`<b class="${cls(r.e.score)}">${sg(r.e.score)}</b>`},
-      ...G.windows.map(n=>({k:"p"+n,l:n+"D",c:"n",t:`Score of the last ${n} trading days alone, ${Math.round(B[n]*100)}% of the total.${n>saved?` Only ${saved} days are saved so far.`:""}`,v:r=>r.e.parts[n],f:r=>`<span class="${cls(Math.round(r.e.parts[n]))}">${sg(r.e.parts[n])}</span>`})),bsCol,
+      ...G.windows.map(n=>({k:"p"+n,l:n+"D",c:"n",t:`Score of the last ${n} trading days alone, ${Math.round(B[n]*100)}% of the total.${n>saved?` NA until ${n} trading days are saved (${saved} so far). The score already uses the days there are.`:""}`,v:r=>n>saved?null:r.e.parts[n],f:r=>n>saved?`<span class="dim">NA</span>`:`<span class="${cls(Math.round(r.e.parts[n]))}">${sg(r.e.parts[n])}</span>`})),bsCol,
       {k:"cv",l:"Coverage",c:"n",t:`ETFs that traded it ${span}, out of those that hold it or traded it`,v:r=>r.e.active,f:r=>`${r.e.active} <span class="dim">of ${r.e.covered} ETFs</span>`},netCol],
     adds:[{k:"aw",l:"Weight added",c:"n",t:`Weight the buyers added ${span}, summed. One ETF counts for at most 1%.`,v:r=>r.e.addWeight,f:r=>`<b class="pos">${wt(r.e.addWeight,1)}</b>`},
       {k:"top",l:"Biggest add",c:"l",v:r=>buyersOf(r)[0].weight,f:r=>{const c=buyersOf(r)[0];return`<b>${esc(c.fund.id)}</b> ${wt(c.weight,1)} <span class="dim">${c.before==null?"":wt(c.before)+" → "+wt(c.now)}</span>`}},bsCol,netCol],
