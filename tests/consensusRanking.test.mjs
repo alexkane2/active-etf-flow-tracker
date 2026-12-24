@@ -35,7 +35,6 @@ test("one whale trade cannot take over", () => {
     assert.equal(rows[0].k, "WIDE");
     if (weighting === "equal") assert.ok(by(rows, "WHALE").score < 50);       // three sellers outvote one whale
   }
-  assert.ok(by(rankStocks(make(s, big), { view: "adds" }), "WHALE").addWeight <= RULES.addCap);
 });
 test("the scale runs from 0 to 100 with 50 as the midpoint", () => {
   assert.deepEqual([toScore(-1), toScore(0), toScore(1)], [0, 50, 100]);
@@ -69,14 +68,12 @@ test("clustered buyers are flagged, spread-out buyers are not", () => {
   assert.equal(rankStocks(make({ A: buy(5) }))[0].cluster, null);
   assert.equal(rankStocks(make({ A: buy(4) }, i => ({ mandate: "M" + i, co: "Same" })))[0].cluster.by, "company");
 });
-test("directions, fresh initiations and filters", () => {
+test("directions and filters", () => {
   const sig = make({ A: [T(0.01, null), T(), T(-0.01, -1), T(-0.0025, -0.2)] }, i => ({ style: i ? "quant" : "discretionary" }));
   sig.pairs.A[0][2] = [0]; sig.pairs.A[2][1] = 0;
   const r = rankStocks(sig)[0];
   assert.deepEqual(Object.fromEntries(r.contributors.map(c => [c.fund.id, c.direction])), { F0: "Initiated", F1: "Added", F2: "Exited", F3: "Trimmed" });
-  assert.equal(rankStocks(sig, { view: "fresh" })[0].fresh, 1);
   assert.equal(rankStocks(sig, { style: "discretionary" })[0].active, 1);
-  assert.equal(rankStocks(sig, { style: "quant", view: "fresh" }).length, 0);
 });
 test("an ETF whose file is behind the date is marked late", () => {
   const sig = make({ A: buy(2) }); sig.funds[1].asOf = "2026-12-18";

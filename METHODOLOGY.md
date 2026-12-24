@@ -191,13 +191,11 @@ node), so they cannot disagree. `ics/consensus.py` writes its input, `data/ics/s
 * **Most in Favor score = 40% x 5D + 30% x 15D + 20% x 30D + 10% x 60D.** The periods overlap, so it tapers: a trade from the last
   5 days counts in all four (1.0), 6 to 15 days back 0.6, 16 to 30 days back 0.3, 31 to 60 days back 0.1, older not at all. Buying
   that keeps going builds the score up; buying that stops fades out. Until 60 days are saved, longer periods use what there is.
-  Buyers, coverage, net weight, raw cash flow and the other two views use the last 5 days.
+  Buyers, coverage, net weight and raw cash flow use the last 5 days.
 * **Every ETF's vote weighs the same.** The engine can weigh by the square root of assets (0.5x to 2x) but this is off: the
   owner chose one ETF, one vote.
 * **Clustered buyers** (a line in the stock detail) marks stocks where 3 or more ETFs bought and 60% or more of them share one mandate or one company. It is a
   warning and does not change the score. Mandates are in `pipeline/mandates.json`, assigned from each fund's stated aim.
-* **Biggest Conviction Adds** ranks by weight added by the buyers, each ETF capped at 1% of its assets. **Fresh Initiations**
-  ranks by the number of ETFs that went from none to a position, then by the size of those positions.
 * **Raw cash flow** (column) is every share change by every tracked ETF times price over the same 5 days, with investor money
   left in. It is for comparison and is in no score. All 95 ETFs always count; there is no filter.
 * **The top 10 is the first ten rows of Stock Rankings as it opens** (Consensus, all ETFs): the order of the rows in
@@ -320,6 +318,7 @@ python3 -m unittest discover -s tests     # tests only
 
 ## 14. Version history
 
+* **One table (Dec 24, 2026).** Biggest Conviction Adds and Fresh Initiations were removed at the owner's request.
 * **ICS-8.2, scores from 0 to 100 (Dec 24, 2026).** At the owner's request 50 is the midpoint instead of 0. Only the scale changed;
   a few near-ties swapped places because scores now keep two decimals.
 * **ICS-8.1, tapered score (Dec 24, 2026).** At the owner's request Most in Favor blends 5, 15, 30 and 60 days (40/30/20/10) instead

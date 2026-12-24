@@ -26,9 +26,8 @@ export interface Signals {
   hold?: Record<string, number[]>;                       // ETFs that own the stock now
   raw?: Record<string, [fund: number, usd: number][][]>; // per period: unadjusted dollar change, investor money included
 }
-export type View = "consensus" | "adds" | "fresh";
 export interface Options {
-  window?: number; view?: View; mandate?: string; style?: string;
+  window?: number; mandate?: string; style?: string;
   weighting?: "equal" | "sqrtAum"; // equal: one ETF, one vote (default)
 }
 export type Direction = "Initiated" | "Added" | "Trimmed" | "Exited";
@@ -41,7 +40,7 @@ export interface Row {
   k: string; score: number; breadth: number; buyers: number; sellers: number; active: number; covered: number; holders: number;
   confidence: number; level: "High" | "Medium" | "Low"; mandates: number; cluster: { by: "mandate" | "company"; name: string; share: number } | null;
   parts?: Record<number, number>;                        // blended view: the score of each period
-  netWeight: number; addWeight: number; usd: number; raw: number | null; fresh: number; freshWeight: number; contributors: Contributor[];
+  netWeight: number; usd: number; raw: number | null; contributors: Contributor[];
 }
 
 export const RULES = {
@@ -54,7 +53,6 @@ export const RULES = {
   minChange: 0.05,     // ...and it must move the position by 5%,
   bigWeight: 0.001,    // or be worth 0.10% of the ETF
   fullWeight: 0.0025,  // size stops counting at 0.25% of the ETF, so one huge trade cannot dominate
-  addCap: 0.01,        // Biggest Adds: one ETF counts for at most 1% of its assets
   clusterShare: 0.6, clusterMin: 3,
 };
 
@@ -111,7 +109,7 @@ function clusterOf(buyers: Contributor[]): Row["cluster"] {
 }
 
 export function rankStocks(sig: Signals, opt: Options = {}): Row[] {
-  const window = opt.window ?? RULES.window, wi = sig.windows.indexOf(window), view = opt.view ?? "consensus";
+  const window = opt.window ?? RULES.window, wi = sig.windows.indexOf(window);
   if (wi < 0) throw new Error("no such period: " + window);
   const inside = sig.funds.map(f => (!opt.mandate || (f.mandate ?? "Other") === opt.mandate) && (!opt.style || f.style === opt.style));
   const q = voteWeights(sig.funds, opt.weighting);
@@ -132,7 +130,6 @@ export function rankStocks(sig: Signals, opt: Options = {}): Row[] {
     }
     if (!contributors.length) continue;
     const up = contributors.filter(c => c.signal > 0), down = contributors.length - up.length, active = contributors.length;
-    const first = up.filter(c => c.direction === "Initiated");
     const held = (sig.hold?.[k] ?? []).filter(i => inside[i]), ids = new Set(held.map(i => sig.funds[i].id));
     contributors.forEach(c => ids.add(c.fund.id));
     const sum = (a: Contributor[], f: (c: Contributor) => number) => a.reduce((x, c) => x + f(c), 0);
@@ -142,16 +139,13 @@ export function rankStocks(sig: Signals, opt: Options = {}): Row[] {
       buyers: up.length, sellers: down, active, covered: ids.size, holders: held.length,
       confidence, level: active >= 10 ? "High" : active >= 5 ? "Medium" : "Low",
       mandates: new Set(up.map(c => c.fund.mandate ?? "Other")).size, cluster: clusterOf(up),
-      netWeight: sum(contributors, c => c.weight), addWeight: sum(up, c => Math.min(c.weight, RULES.addCap)),
+      netWeight: sum(contributors, c => c.weight),
       usd: sum(contributors, c => c.usd ?? 0),
       raw: raw ? raw.reduce((a, [i, v]) => a + (inside[i] ? v : 0), 0) : null,
-      fresh: first.length, freshWeight: sum(first, c => c.now),
       contributors: contributors.sort((a, b) => b.signal - a.signal || (a.fund.id < b.fund.id ? -1 : 1)),
     });
   }
   const tie = (a: Row, b: Row) => b.active - a.active || b.holders - a.holders || (a.k < b.k ? -1 : 1);
-  if (view === "adds") return rows.filter(r => r.addWeight > 0).sort((a, b) => b.addWeight - a.addWeight || tie(a, b));
-  if (view === "fresh") return rows.filter(r => r.fresh > 0).sort((a, b) => b.fresh - a.fresh || b.freshWeight - a.freshWeight || tie(a, b));
   return rows.sort((a, b) => b.score - a.score || tie(a, b));
 }
 
@@ -161,7 +155,7 @@ export function rankStocks(sig: Signals, opt: Options = {}): Row[] {
  * Counts, weights and dollars on the row are those of the shortest period. Contributors are every ETF with a vote in any period,
  * each shown over the shortest period in which it has one (its latest decision).
  */
-export function rankBlend(sig: Signals, opt: Omit<Options, "window" | "view"> = {}): Row[] {
+export function rankBlend(sig: Signals, opt: Omit<Options, "window"> = {}): Row[] {
   const windows = [...sig.windows].sort((a, b) => a - b);
   const by = windows.map(window => new Map(rankStocks(sig, { ...opt, window }).map(r => [r.k, r])));
   const rows: Row[] = [];
@@ -178,7 +172,7 @@ export function rankBlend(sig: Signals, opt: Omit<Options, "window" | "view"> = 
     const base = by[0].get(k), any = base ?? by.map(m => m.get(k)).find(r => r)!, raw = sig.raw?.[k]?.[sig.windows.indexOf(windows[0])];
     rows.push({
       ...any, ...(base ? {} : { breadth: 0, buyers: 0, sellers: 0, active: 0, covered: any.holders, confidence: 0, level: "Low" as const, mandates: 0,
-        netWeight: 0, addWeight: 0, usd: 0, fresh: 0, freshWeight: 0, raw: raw ? raw.reduce((a, [, v]) => a + v, 0) : null }),
+        netWeight: 0, usd: 0, raw: raw ? raw.reduce((a, [, v]) => a + v, 0) : null }),
       score: Math.round(score * 100) / 100, parts, contributors, cluster: clusterOf(contributors.filter(c => c.signal > 0)),
     });
   }
