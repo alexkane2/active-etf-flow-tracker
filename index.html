@@ -103,6 +103,24 @@ svg text{font:13px var(--body);fill:var(--muted)}
 .tl .a{font-variant-numeric:tabular-nums;text-align:right}
 .vdet summary{cursor:pointer;color:var(--muted);font-size:13px;margin:4px 0} .vdet summary:hover{color:#fff}
 sup.dim{font-size:13px;margin-left:1px}
+/* strategy performance: week by week */
+.xp{display:inline-flex;align-items:center;gap:10px;background:none;border:0;padding:0;font-weight:600;color:#fff}
+.xp svg{flex:none;transition:transform .15s} tr.open .xp svg{transform:rotate(90deg)}
+.wks{display:flex;flex-direction:row-reverse;overflow-x:auto;max-width:100%;scrollbar-color:#3a3a3a transparent}
+.wks>*{flex:0 0 104px;background:none;border:0;padding:0;text-align:center;color:var(--muted);font-size:13px} .wks>:first-child{margin-right:auto}
+.wks .up,.wks .dn{display:flex;flex-direction:column;align-items:center;gap:5px} .wks .up{justify-content:flex-end;border-bottom:1px solid #8a8a8a}
+.wks i{display:block;width:44px;background:#6a6a6a} .wks .dn i{background:none;border:1px solid #949494;border-top:0}
+.wks b{font-weight:600;color:var(--text);line-height:16px;font-variant-numeric:tabular-nums}
+.wks .d{display:inline-block;margin-top:8px;padding:2px 0;border-bottom:1px solid transparent}
+.wks button:hover i,.wks button[aria-pressed="true"] i,.wks>div i{background:#fff} .wks button:hover .dn i,.wks button[aria-pressed="true"] .dn i,.wks>div .dn i{background:none;border-color:#fff}
+.wks button:hover .d{color:var(--text)} .wks button[aria-pressed="true"] .d{color:#fff;border-color:#fff}
+.wkd{display:flex;flex-direction:column;gap:18px} .wkh{margin:0;font-size:13px;color:var(--muted)} .wkh b{font-weight:600;color:#fff}
+.lists{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,430px),1fr));gap:26px 64px;max-width:1160px} .lists.one{max-width:600px}
+.sl h4{margin:0 0 8px;font:400 13px/1.4 var(--body);color:var(--muted)} .sl h4 b{font-weight:600;color:#fff}
+.sl .s{display:grid;grid-template-columns:26px 52px minmax(0,1fr) minmax(110px,1.3fr) 64px;gap:0 12px;align-items:center;padding:5px 0;border-bottom:1px solid #ffffff12}
+.sl .s>b{font-weight:600;color:#fff} .sl .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--muted)}
+.sl .g{position:relative;height:14px} .sl .g i{position:absolute;top:2px;bottom:2px;min-width:1px;background:#fff} .sl .g i.m{background:none;border:1px solid #949494} .sl .g u{position:absolute;top:-5px;bottom:-5px;width:1px;background:#5c5c5c}
+.sl .p{text-align:right;font-weight:600;font-variant-numeric:tabular-nums}
 @media (max-width:1100px),(hover:none){
   /* narrow or touch: the table scrolls sideways, so the ticker stays put on plain black */
   body{background-attachment:scroll} .wrap{background:#060606} th{background:#060606}
@@ -112,6 +130,7 @@ sup.dim{font-size:13px;margin-left:1px}
   header{padding:18px 16px 8px} h1{font-size:30px;text-wrap:balance} .asof{margin:8px 0 0;font-size:13px;text-align:left}
   nav{gap:0 24px;margin-top:10px} nav button{font-size:13px;padding:6px 0}
   .strip{padding:8px 16px 12px} th,td{padding:10px 9px} th:first-child,td:first-child{padding-left:16px} tr.d td{padding:16px 16px 28px} .dbox{left:16px;max-width:calc(100vw - 32px)}
+  .sl .s{grid-template-columns:26px 50px minmax(0,1fr) 62px} .sl .nm{display:none}
   .tl{grid-template-columns:1fr auto auto} .tl .t{display:none} .vb{grid-template-columns:128px 1fr auto} .vb .km{grid-column:1/-1;margin:-4px 0 4px}
   .mgr>table>thead>tr>th:last-child,.mgr>table>tbody>tr:not(.d)>td:last-child{padding-right:24px} td.name{max-width:130px} input[type=search]{width:140px;font-size:13px}
 }
@@ -585,13 +604,35 @@ async function vPerf(){
   const y=v=>Hh-8-(v-lo)/((hi-lo)||1)*(Hh-20);const x=i=>40+i*(W-50)/Math.max(1,n-1);
   strip.innerHTML=`<svg viewBox="0 0 ${W} ${Hh}" style="width:100%;max-width:${W}px;height:auto" role="img" aria-label="Growth of $10,000"><text x="0" y="${y(hi)+4}">${usd(hi)}</text><text x="0" y="${y(lo)+4}">${usd(lo)}</text>${ids.map(k=>`<polyline fill="none" stroke="${COL[k]}" stroke-width="${k=="C"?2:1.5}" stroke-dasharray="${DASH[k]}" points="${pts(k).map(v=>x(v[0])+","+y(v[1])).join(" ")}"/>`).join("")}</svg><div class="legend">${ids.map(k=>`<span style="--c:${COL[k]}">${esc(p.labels[k])}</span>`).join("")}</div>`;
   const rows=["C","SPY"].map(k=>Object.assign({k,l:p.labels[k]},p.stats[k]||{}));
-  table(wrap,[{k:"l",l:"",c:"k",v:false},{k:"value",l:"Value of $10K",c:"n",v:false,f:x=>x.value?"$"+x.value.toLocaleString(undefined,{maximumFractionDigits:0}):"–"},
+  table(wrap,[{k:"l",l:"",c:"k",v:false,f:x=>`<button class="xp" aria-expanded="false" title="Show week by week"><svg width="7" height="10" viewBox="0 0 7 10" aria-hidden="true"><path d="M1 1l5 4-5 4" fill="none" stroke="#fff" stroke-width="1.5"/></svg>${esc(x.l)}</button>`},{k:"value",l:"Value of $10K",c:"n",v:false,f:x=>x.value?"$"+x.value.toLocaleString(undefined,{maximumFractionDigits:0}):"–"},
     {k:"total",l:"Return",c:"n",v:false,f:x=>`<span class="${cls(x.total)}">${pct(x.total,2,1)}</span>`},
     {k:"excess",l:"vs SPY",c:"n",v:false,f:x=>x.k=="SPY"?"–":`<span class="${cls(x.excess)}">${pct(x.excess,2,1)}</span>`},
     {k:"weeks_beat",l:"Weeks beat / lagged SPY",c:"n",v:false,f:x=>x.k=="SPY"?"–":bs(x.weeks_beat,x.weeks_lag)},
     {k:"maxdd",l:"Worst drop",c:"n",v:false,f:x=>x.maxdd==null?"–":`<span class="neg">${pct(x.maxdd,1)}</span>`},
     {k:"ann",l:"Per year",c:"n",v:false,f:x=>pct(x.ann)},{k:"sharpe",l:"Sharpe",c:"n",v:false,f:x=>x.sharpe??"–"},
-    {k:"costs",l:"Trading costs",c:"n",v:false,f:x=>x.costs==null||x.k=="SPY"?"–":usd(x.costs)}],rows,"t_perf",{});
+    {k:"costs",l:"Trading costs",c:"n",v:false,f:x=>x.costs==null||x.k=="SPY"?"–":usd(x.costs)}],rows,"t_perf",{expand:x=>weekDetail(p.weekly||[],x.k)});
+  wrap.addEventListener("click",e=>{
+    const b=e.target.closest("button[data-wk]");
+    if(b){b.parentNode.querySelectorAll("button").forEach(o=>o.setAttribute("aria-pressed",o==b));b.closest(".dbox").querySelector(".wkd").innerHTML=weekStocks(p.weekly[+b.dataset.wk])}
+    wrap.querySelectorAll(".xp").forEach(o=>o.setAttribute("aria-expanded",o.closest("tr").classList.contains("open")))});
+}
+const wkSpan=w=>dt(w.R)+" – "+(w.open?"now":w.end.slice(0,7)==w.R.slice(0,7)?+w.end.slice(8):dt(w.end));
+/* one bar per week, newest on the right; the strategy and the S&P 500 share one scale so the two rows can be compared */
+function weekDetail(W,id){
+  if(!W.length)return`<p class="msg dim">No weeks yet.</p>`;
+  const v=W.flatMap(w=>[w.C,w.SPY]),hi=Math.max(0,...v),lo=Math.min(0,...v),px=110/((hi-lo)||1),up=hi>0?Math.round(hi*px)+22:0,dn=lo<0?Math.round(-lo*px)+22:0,pick=id=="C",last=W.length-1;
+  const bars=W.map((w,i)=>{const r=w[id],h=Math.max(1,Math.round(Math.abs(r)*px)),t=pick?"button":"div";
+    return`<${t}${pick?` data-wk="${i}" aria-pressed="${i==last}"`:""}><div class="up" style="height:${up+1}px">${r>=0?`<b>${pct(r,2,1)}</b><i style="height:${h}px"></i>`:""}</div><div class="dn" style="height:${dn}px">${r<0?`<i style="height:${h}px"></i><b>${pct(r,2,1)}</b>`:""}</div><span class="d">${wkSpan(w)}</span></${t}>`}).reverse().join("");
+  return`<div class="wks">${bars}</div>${pick?`<div class="wkd">${weekStocks(W[last])}</div>`:""}<p class="msg dim">Each week runs Tuesday 9:00 AM to Tuesday 9:00 AM Central, normally 5 trading days.${pick?" Weekly returns include trading costs. Pick a week to see its stocks.":""}</p>`;
+}
+function weekStocks(w){
+  const all=w.lists.flatMap(l=>l.rows.map(r=>r.ret||0)),hi=Math.max(0,...all),lo=Math.min(0,...all),sp=(hi-lo)||1,z=-lo/sp*100,n=w.lists.length;
+  const tm=(d,at)=>dt(d)+(at=="close"?" close":", "+at.replace(" CT",""));
+  const lists=[...w.lists].reverse().map((l,i)=>{const rs=l.rows.filter(r=>r.ret!=null),avg=rs.reduce((a,r)=>a+r.ret,0)/(rs.length||1);
+    const rows=[...l.rows].sort((a,b)=>(b.ret??-9)-(a.ret??-9)).map(r=>{const x=r.ret,wd=Math.abs(x||0)/sp*100;
+      return`<div class="s" title="${esc(r.n)}: $${r.in.toFixed(2)} to ${r.out==null?"no price":"$"+r.out.toFixed(2)}"><span class="rk">#${r.rank}</span><b>${esc(r.k)}</b><span class="nm">${esc(r.n)}</span><span class="g"><u style="left:${z}%"></u>${x?`<i class="${x<0?"m":""}" style="left:${x<0?z-wd:z}%;width:${wd}%"></i>`:""}</span><span class="p ${cls(x)}">${pct(x,2,1)}</span></div>`}).join("");
+    return`<div class="sl"><h4><b>${n==1?"Top 10 this week":i?"List it replaced":"Top 10 after the change"}</b> · ${tm(l.from,l.at)} to ${tm(l.to,l.to_at)}<br>${rs.filter(r=>r.ret>0).length} of ${rs.length} up, average ${pct(avg,2,1)}</h4>${rows}</div>`}).join("");
+  return`<p class="wkh"><b>${wkSpan(w)}</b> · ${w.days} trading day${w.days==1?"":"s"}${w.open?" so far":""} · Strategy <b>${pct(w.C,2,1)}</b> · S&amp;P 500 <b>${pct(w.SPY,2,1)}</b>${n>1?" · The list was changed during this week":""}</p><div class="lists${n==1?" one":""}">${lists}</div>`;
 }
 
 /* ---------- shell ---------- */

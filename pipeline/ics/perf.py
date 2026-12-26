@@ -57,6 +57,9 @@ def simulate(U, bench, weeks, sid, last_day, fills=None):
                     def tp(k):
                         return fp.get(k) or px(k, d)
                     val = cash + sum(n * (tp(k) or 0) for k, n in sh.items())
+                    if log:                                  # what the list being replaced is worth at this trade
+                        log[-1].update(out={k: round(tp(k), 4) for k in sh if tp(k)}, out_day=d, out_at=fill.get("local") or "close")
+                    before = val
                     cur = {k: n * (tp(k) or 0) / val for k, n in sh.items()} if val else {}
                     good = [k for k in picks if tp(k)]
                     tgt = {k: 1.0 / (len(picks) if sid == "SPY" else 10) for k in good}
@@ -70,17 +73,42 @@ def simulate(U, bench, weeks, sid, last_day, fills=None):
                                 "cost": round(c, 2), "recon": w.get("reconstructed", False),
                                 **({"one_off": True} if w.get("one_off") or n_trade else {}),
                                 "at": fill.get("local") or "close",
-                                "prices": {k: round(tp(k), 4) for k in good}})
+                                "value": round(before, 2), "prices": {k: round(tp(k), 4) for k in good}})
         v = cash + sum(n * (px(k, d) or 0) for k, n in sh.items())
         vals.append([d, round(v, 2)])
+    if log:                                                  # the current list, at the last close
+        log[-1].update(out={k: round(px(k, days[-1]), 4) for k in sh if px(k, days[-1])}, out_day=days[-1], out_at="close")
     return {"values": vals, "log": log, "costs": round(costs, 2)}
+
+
+def weekly(sim, spy, name=lambda k: k):
+    """Week by week, from one weekly buy to the next (normally Tuesday 9:00 AM to Tuesday 9:00 AM, 5 trading days); the latest
+    week runs to the last close. Portfolio returns are measured just before each trade, so a week carries its own trading
+    costs and the weeks compound to the total return. Each stock runs from the price it was bought at to the price when
+    its list was replaced. A list changed during the week (one-off or switch) gives that week a second list."""
+    if not sim or not spy or not sim["log"]:
+        return []
+    starts = [i for i, L in enumerate(sim["log"]) if not L.get("one_off")]
+    spy_at = {L["R"]: L["value"] for L in reversed(spy["log"])}
+    out = []
+    for i, j in zip(starts, starts[1:] + [None]):
+        a, b = sim["log"][i], sim["log"][j] if j is not None else None
+        end = b["R"] if b else sim["values"][-1][0]
+        v1, s1 = (b["value"], spy_at[end]) if b else (sim["values"][-1][1], spy["values"][-1][1])
+        lists = []
+        for L in sim["log"][i:j]:
+            rows = [{"k": k, "n": name(k), "rank": n + 1, "in": L["prices"][k], "out": L["out"].get(k),
+                     "ret": round(L["out"][k] / L["prices"][k] - 1, 5) if L["out"].get(k) else None} for n, k in enumerate(L["picks"])]
+            lists.append({"from": L["R"], "at": L["at"], "to": L["out_day"], "to_at": L["out_at"], "rows": rows})
+        out.append({"R": a["R"], "end": end, "open": b is None, "days": cal.count_between(a["R"], end) + (b is None),
+                    "C": round(v1 / a["value"] - 1, 5), "SPY": round(s1 / spy_at[a["R"]] - 1, 5), "lists": lists})
+    return out
 
 
 def stats(sim, spy, U, bench):
     if not sim or len(sim["values"]) < 2:
         return {}
     v = [START] + [x[1] for x in sim["values"]]           # from the $10,000 put in at 9:00 AM on the first buy day
-    s = {d: x for d, x in spy["values"]}
     rets = [b / a - 1 for a, b in zip(v, v[1:])]
     n = len(rets)
     tot = v[-1] / v[0] - 1
@@ -101,17 +129,11 @@ def stats(sim, spy, U, bench):
            "sortino": round(mean(rets) / sdd * math.sqrt(252), 2) if enough and sdd else None}
     # weekly results versus SPY, and how often each pick beat SPY over its week
     logs = sim["log"]
-    win = lose = 0
+    wk = weekly(sim, spy)
+    win = sum(w["C"] > w["SPY"] for w in wk)
+    lose = len(wk) - win
     beat = tot_picks = 0
     turns = []
-    vals = dict((d, x) for d, x in sim["values"])
-    weeks = [L["R"] for L in logs if not L.get("one_off")]     # a one-off rebalance does not start a new week
-    for a, b in zip(weeks, weeks[1:] + [sim["values"][-1][0]]):
-        if b > a:
-            pr = vals[b] / vals[a] - 1
-            sr = s.get(b, 0) / s.get(a, 1) - 1 if s.get(a) else 0
-            win += pr > sr
-            lose += pr <= sr
     for i, L in enumerate(logs):
         a = L["R"]
         b = logs[i + 1]["R"] if i + 1 < len(logs) else sim["values"][-1][0]

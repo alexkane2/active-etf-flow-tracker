@@ -640,6 +640,28 @@ class OneOff(unittest.TestCase):
         self.assertEqual(st["weeks_beat"] + st["weeks_lag"], 2)               # two Tuesdays, not three periods
         self.assertEqual(cal.rebalance_dates("2026-12-18", "2026-12-29")[1:], ["2026-12-22", "2026-12-29"])
 
+    def test_weekly_breakdown_adds_up_to_the_total_return(self):
+        days = ["2026-12-08", "2026-12-09", "2026-12-10", "2026-12-11", "2026-12-14", "2026-12-15", "2026-12-16", "2026-12-17"]
+
+        class FakeU:
+            def price(self, k, d, back=5):
+                i = days.index(d)
+                return 100.0 + (i if k.startswith("N") else -i)
+        bench = {"SPY": {d: 500.0 + i for i, d in enumerate(days)}}
+        old, new = ["T%d" % i for i in range(10)], ["N%d" % i for i in range(10)]
+        wk = lambda R, p, **x: dict({"R": R, "strategies": {"C": p, "SPY": ["SPY"]}}, **x)
+        weeks = [wk(days[0], old), wk(days[2], new, one_off=True), wk(days[5], old)]
+        fills = {days[5]: {"prices": dict({k: 110.0 for k in new}, **{k: 80.0 for k in old}, SPY=510.0), "local": "9:00 AM CT"}}
+        sim, spy = (perf.simulate(FakeU(), bench, weeks, s, days[-1], fills) for s in ("C", "SPY"))
+        w = perf.weekly(sim, spy)
+        self.assertEqual([(x["R"], x["end"], x["days"], x["open"]) for x in w], [(days[0], days[5], 5, False), (days[5], days[7], 3, True)])
+        self.assertEqual([len(x["lists"]) for x in w], [2, 1])                       # the one-off is a second list, not a week
+        self.assertEqual(w[0]["lists"][0]["rows"][0]["ret"], -0.02)                  # $100 to $98 when it was replaced
+        self.assertAlmostEqual(w[0]["lists"][1]["rows"][0]["ret"], 110 / 102 - 1, places=4)      # sold at the 9:00 AM price, not the close
+        self.assertAlmostEqual(w[1]["lists"][0]["rows"][0]["ret"], 93 / 80 - 1, places=4)
+        for sid, x in (("C", sim), ("SPY", spy)):                                    # weeks compound to the total, costs included
+            self.assertAlmostEqual((1 + w[0][sid]) * (1 + w[1][sid]), x["values"][-1][1] / 10000, places=4)
+
 
 class Quotes(unittest.TestCase):
     def test_parse_maps_share_classes_and_skips_bad_quotes(self):

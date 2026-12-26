@@ -399,6 +399,7 @@ def build(D, out):
                 "stats": stats,
                 "series": {sid: (s["values"] if s else []) for sid, s in sims.items()},
                 "logs": {sid: (s["log"] if s else []) for sid, s in sims.items()},
+                "weekly": perf.weekly(sims["C"], sims["SPY"], lambda k: portfolio.name(U, k)),
                 "weeks": [{"R": w["R"], "picks": (switches.get(w["R"]) or {}).get("picks") or w["strategies"].get("C", []),
                            "at": (switches.get(w["R"]) or fills.get(w["R"]) or {}).get("local") or "close"} for w in trade_weeks]}
     save(out + "/performance.json", perf_out)

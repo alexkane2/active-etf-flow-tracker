@@ -273,6 +273,11 @@ starting with $10,000.
 * Each day is then valued at the close. 0.10% cost per side on turnover; cash earns nothing; price returns only.
 * Tracking starts with the first live list (Dec 15, 2026). Lists made after their buy time are never counted.
 * Ratios such as annualized return and Sharpe appear only after 60 trading days.
+* **Week by week** (`weekly` in `performance.json`, opened from each row on the page). A week runs from one Tuesday 9:00 AM buy
+  to the next, normally 5 trading days; the latest one runs to the last close. The strategy and SPY are valued just before
+  each trade, so a week carries its own trading costs and the weeks compound to the total return. "Weeks beat / lagged"
+  counts these same weeks. Each stock's result is its price when its list was replaced (or the last close) over its buy price.
+  A week in which the list was changed (Dec 17 and Dec 22, 2026) shows both lists.
 
 The other test strategies from ICS-1.0 (old Favor Top 10, single-component and buffered versions) are no longer shown.
 Their picks are still saved inside each weekly file.
