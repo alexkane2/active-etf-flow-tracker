@@ -104,7 +104,7 @@ svg text{font:13px var(--body);fill:var(--muted)}
 .vdet summary{cursor:pointer;color:var(--muted);font-size:13px;margin:4px 0} .vdet summary:hover{color:#fff}
 sup.dim{font-size:13px;margin-left:1px}
 /* strategy performance: week by week */
-.wl{display:flex;flex-direction:column;gap:14px} .wl b{color:#fff;font-weight:600} .wl p{margin:3px 0 0;line-height:1.6}
+.wl{display:flex;flex-direction:column;gap:14px} .wl .nw{color:#34d399;font-size:8px;vertical-align:2px;margin-right:2px} .wl b{color:#fff;font-weight:600} .wl p{margin:3px 0 0;line-height:1.6}
 .xp{display:inline-flex;align-items:center;gap:10px;background:none;border:0;padding:0;font-weight:600;color:#fff}
 .xp svg{flex:none;transition:transform .15s} tr.open .xp svg{transform:rotate(90deg)}
 .wks{display:flex;flex-direction:row-reverse;overflow-x:auto;max-width:100%;scrollbar-color:#3a3a3a transparent}
@@ -621,12 +621,13 @@ function weekBars(W,id){
   return`<div class="wks">${W.map((w,i)=>{const r=w[id],h=Math.max(1,Math.round(Math.abs(r)*px));
     return`<div><div class="up" style="height:${up+1}px">${r>=0?`<b>${pct(r,2,1)}</b><i style="height:${h}px"></i>`:""}</div><div class="dn" style="height:${dn}px">${r<0?`<i style="height:${h}px"></i><b>${pct(r,2,1)}</b>`:""}</div><span class="d">Week ${i+1}${w.open?" so far":""}</span></div>`}).reverse().join("")}</div>`;
 }
-/* the stocks the strategy held, week by week (a list changed during a week shows both, with the time of the change) */
+/* the 10 stocks the strategy held each week (the list it ended the week with); a green arrow marks a stock that joined that week */
 function weekList(W,cur){
-  const weeks=W.map(w=>({R:w.R,lists:w.lists.map(l=>({from:l.from,at:l.at,ks:l.rows.map(r=>r.k)}))}));
-  if(cur&&cur.R&&!weeks.some(w=>w.R==cur.R)&&((cur.strategies||{}).C||[]).length)weeks.push({R:cur.R,lists:[{from:cur.R,ks:cur.strategies.C}]});
+  const weeks=W.map(w=>({R:w.R,ks:w.lists[w.lists.length-1].rows.map(r=>r.k)}));
+  if(cur&&cur.R&&!weeks.some(w=>w.R==cur.R)&&((cur.strategies||{}).C||[]).length)weeks.push({R:cur.R,ks:cur.strategies.C});
   if(!weeks.length)return`<span class="dim">No weeks yet.</span>`;
-  return`<div class="wl">${weeks.map((w,i)=>`<div><b>Week ${i+1}</b> <span class="dim">${dt(w.R)}</span><p>${w.lists.map((l,j)=>(j?`<span class="dim">Changed ${l.from==w.R?l.at.replace(" CT",""):dt(l.from)}:</span> `:"")+esc(l.ks.join(", "))).join("<br>")}</p></div>`).join("")}</div>`;
+  return`<div class="wl">${weeks.map((w,i)=>{const prev=i?new Set(weeks[i-1].ks):null;
+    return`<div><b>Week ${i+1}</b> <span class="dim">${dt(w.R)}</span><p>${w.ks.map(k=>(prev&&!prev.has(k)?'<span class="nw" title="Joined the top 10 this week">▲</span>':"")+esc(k)).join(", ")}</p></div>`}).join("")}</div>`;
 }
 
 /* ---------- shell ---------- */
