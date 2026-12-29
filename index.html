@@ -592,7 +592,7 @@ function sectorChart(box,M,st){
 function niceStep(x){const p=Math.pow(10,Math.floor(Math.log10(x||1e-4)));const m=x/p;return(m<=1?1:m<=2?2:m<=5?5:10)*p}
 
 /* ---------- 4. Strategy Performance ---------- */
-const COL={C:"#fff",SPY:"#9c9c9c"},DASH={C:"",SPY:"6 4"};
+const COL={C:"#34d399",SPY:"#60a5fa"},DASH={C:"",SPY:""};
 async function vPerf(){
   const p=await get("performance");const [strip,wrap]=layout();
   const ser=p.series,ids=["C","SPY"].filter(k=>(ser[k]||[]).length);
