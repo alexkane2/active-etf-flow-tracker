@@ -110,11 +110,9 @@ sup.dim{font-size:13px;margin-left:1px}
 .wks{display:flex;flex-direction:row-reverse;overflow-x:auto;max-width:100%;scrollbar-color:#3a3a3a transparent}
 .wks>*{flex:0 0 104px;background:none;border:0;padding:0;text-align:center;color:var(--muted);font-size:13px} .wks>:first-child{margin-right:auto}
 .wks .up,.wks .dn{display:flex;flex-direction:column;align-items:center;gap:5px} .wks .up{justify-content:flex-end;border-bottom:1px solid #8a8a8a}
-.wks i{display:block;width:44px;background:#6a6a6a} .wks .dn i{background:none;border:1px solid #949494;border-top:0}
+.wks i{display:block;width:44px;background:#34d399} .wks .dn i{background:#f87171}
 .wks b{font-weight:600;color:var(--text);line-height:16px;font-variant-numeric:tabular-nums}
 .wks .d{display:inline-block;margin-top:8px;padding:2px 0;border-bottom:1px solid transparent}
-.wks button:hover i,.wks button[aria-pressed="true"] i,.wks>div i{background:#fff} .wks button:hover .dn i,.wks button[aria-pressed="true"] .dn i,.wks>div .dn i{background:none;border-color:#fff}
-.wks button:hover .d{color:var(--text)} .wks button[aria-pressed="true"] .d{color:#fff;border-color:#fff}
 .wkd{display:flex;flex-direction:column;gap:18px} .wkh{margin:0;font-size:13px;color:var(--muted)} .wkh b{font-weight:600;color:#fff}
 .lists{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,430px),1fr));gap:26px 64px;max-width:1160px} .lists.one{max-width:600px}
 .sl h4{margin:0 0 8px;font:400 13px/1.4 var(--body);color:var(--muted)} .sl h4 b{font-weight:600;color:#fff}
@@ -607,14 +605,21 @@ async function vPerf(){
   strip.insertAdjacentHTML("afterbegin",`<p class="msg dim" style="max-width:78ch">Every Tuesday at 9:00 AM Central, this strategy buys the top 10 stocks from the Stock Rankings, 10% in each, and holds them for the week. The next Tuesday it sells any stock that dropped out of the top 10, buys the new ones, and evens all 10 back to 10% each. It started with $10,000 on Dec 15 and is compared with the same $10,000 in the S&amp;P 500 (SPY).</p>`);
   const rows=["C","SPY"].map(k=>Object.assign({k,l:p.labels[k]},p.stats[k]||{}));
   const cur=await get("summary").then(x=>x.official).catch(()=>null);
-  table(wrap,[{k:"l",l:"",c:"k",v:false,f:x=>x.k!="C"?`<b>${esc(x.l)}</b>`:`<button class="xp" aria-expanded="false" title="Show the stocks held each week"><svg width="7" height="10" viewBox="0 0 7 10" aria-hidden="true"><path d="M1 1l5 4-5 4" fill="none" stroke="#fff" stroke-width="1.5"/></svg>${esc(x.l)}</button>`},{k:"value",l:"Value of $10K",c:"n",v:false,f:x=>x.value?"$"+x.value.toLocaleString(undefined,{maximumFractionDigits:0}):"–"},
+  table(wrap,[{k:"l",l:"",c:"k",v:false,f:x=>`<button class="xp" aria-expanded="false" title="Show week by week"><svg width="7" height="10" viewBox="0 0 7 10" aria-hidden="true"><path d="M1 1l5 4-5 4" fill="none" stroke="#fff" stroke-width="1.5"/></svg>${esc(x.l)}</button>`},{k:"value",l:"Value of $10K",c:"n",v:false,f:x=>x.value?"$"+x.value.toLocaleString(undefined,{maximumFractionDigits:0}):"–"},
     {k:"total",l:"Return",c:"n",v:false,f:x=>`<span class="${cls(x.total)}">${pct(x.total,2,1)}</span>`},
     {k:"excess",l:"vs SPY",c:"n",v:false,f:x=>x.k=="SPY"?"–":`<span class="${cls(x.excess)}">${pct(x.excess,2,1)}</span>`},
     {k:"weeks_beat",l:"Weeks beat / lagged SPY",c:"n",v:false,f:x=>x.k=="SPY"?"–":bs(x.weeks_beat,x.weeks_lag)},
     {k:"maxdd",l:"Worst drop",c:"n",v:false,f:x=>x.maxdd==null?"–":`<span class="neg">${pct(x.maxdd,1)}</span>`},
-    {k:"ann",l:"Per year",c:"n",v:false,f:x=>pct(x.ann)},{k:"sharpe",l:"Sharpe",c:"n",v:false,f:x=>x.sharpe??"–"}],rows,"t_perf",{expand:x=>x.k=="C"?weekList(p.weekly||[],cur):null});
+    {k:"ann",l:"Per year",c:"n",v:false,f:x=>pct(x.ann)},{k:"sharpe",l:"Sharpe",c:"n",v:false,f:x=>x.sharpe??"–"}],rows,"t_perf",{expand:x=>x.k=="C"?weekBars(p.weekly||[],"C")+weekList(p.weekly||[],cur):weekBars(p.weekly||[],"SPY")||null});
   wrap.addEventListener("click",e=>{
     wrap.querySelectorAll(".xp").forEach(o=>o.setAttribute("aria-expanded",o.closest("tr").classList.contains("open")))});
+}
+/* one bar per week, oldest on the left; both rows share one scale. Gains green, losses red. */
+function weekBars(W,id){
+  if(!W.length)return"";
+  const v=W.flatMap(w=>[w.C,w.SPY]),hi=Math.max(0,...v),lo=Math.min(0,...v),px=110/((hi-lo)||1),up=hi>0?Math.round(hi*px)+22:0,dn=lo<0?Math.round(-lo*px)+22:0;
+  return`<div class="wks">${W.map((w,i)=>{const r=w[id],h=Math.max(1,Math.round(Math.abs(r)*px));
+    return`<div><div class="up" style="height:${up+1}px">${r>=0?`<b>${pct(r,2,1)}</b><i style="height:${h}px"></i>`:""}</div><div class="dn" style="height:${dn}px">${r<0?`<i style="height:${h}px"></i><b>${pct(r,2,1)}</b>`:""}</div><span class="d">Week ${i+1}${w.open?" so far":""}</span></div>`}).reverse().join("")}</div>`;
 }
 /* the stocks the strategy held, week by week (a list changed during a week shows both, with the time of the change) */
 function weekList(W,cur){
