@@ -321,6 +321,22 @@ def build(D, out):
         sim = perf.simulate(U, bench, trade_weeks, sid, last_day, fills) if trade_weeks else None
         sims[sid] = sim
         stats[sid] = perf.stats(sim, spy, U, bench) if sim and spy and len(sim["values"]) else {}
+    # year to date: from the last close of the previous year (or the strategy's first buy, if it started this year)
+    year_end = cal.prev_td(last_day[:4] + "-01-01")
+    spy_px = bench.get("SPY", {})
+    for sid, sim in sims.items():
+        if not sim or not sim["values"] or not stats.get(sid):
+            continue
+        if sid == "SPY":
+            base_d = max((d for d in spy_px if d <= year_end), default=None)
+            now_d = max((d for d in spy_px if d <= last_day), default=None)
+            if base_d and now_d:
+                stats[sid]["ytd"] = round(spy_px[now_d] / spy_px[base_d] - 1, 5)
+                stats[sid]["ytd_from"] = base_d
+        else:
+            before = [v for d, v in sim["values"] if d <= year_end]
+            stats[sid]["ytd"] = round(sim["values"][-1][1] / (before[-1] if before else perf.START) - 1, 5)
+            stats[sid]["ytd_from"] = year_end if before else trade_weeks[0]["R"]
     live_from = next((w["R"] for w in weekly if not w.get("reconstructed")), None)
 
     # ---- today's list ------------------------------------------------------------------------------------------------
