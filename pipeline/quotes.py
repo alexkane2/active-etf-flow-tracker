@@ -164,7 +164,7 @@ def fund_ytd(D):
         except Exception:
             return fid, None
     with ThreadPoolExecutor(6) as ex:
-        got = {k: v for k, v in ex.map(one, [f["id"] for f in P.CFG["funds"] if not f.get("themed")]) if v}
+        got = {k: v for k, v in ex.map(one, [f["id"] for f in P.CFG["funds"] if not f.get("themed")] + ["SPY"]) if v}
     cur.update(got)
     P.save(D + "/fundytd.json", cur)
     print("fund YTD returns: %d funds" % len(got))

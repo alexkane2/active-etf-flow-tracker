@@ -330,7 +330,10 @@ def build(D, out):
         if sid == "SPY":
             base_d = max((d for d in spy_px if d <= year_end), default=None)
             now_d = max((d for d in spy_px if d <= last_day), default=None)
-            if base_d and now_d:
+            fy = load(D + "/fundytd.json", {}).get("SPY") or {}
+            if fy.get("ytd") is not None and fy["asof"][:4] == last_day[:4]:      # dividends included, as on the ETF Leaderboard
+                stats[sid]["ytd"], stats[sid]["ytd_from"] = fy["ytd"], base_d or year_end
+            elif base_d and now_d:
                 stats[sid]["ytd"] = round(spy_px[now_d] / spy_px[base_d] - 1, 5)
                 stats[sid]["ytd_from"] = base_d
         else:
