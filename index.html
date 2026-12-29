@@ -104,7 +104,7 @@ svg text{font:13px var(--body);fill:var(--muted)}
 .vdet summary{cursor:pointer;color:var(--muted);font-size:13px;margin:4px 0} .vdet summary:hover{color:#fff}
 sup.dim{font-size:13px;margin-left:1px}
 /* strategy performance: week by week */
-.wl{display:flex;flex-direction:column;gap:14px} .wl .nw{color:#34d399;font-size:8px;vertical-align:2px;margin-right:2px} .wl b{color:#fff;font-weight:600} .wl p{margin:3px 0 0;line-height:1.6}
+.sl .nw{color:#34d399;font-size:8px}
 .xp{display:inline-flex;align-items:center;gap:10px;background:none;border:0;padding:0;font-weight:600;color:#fff}
 .xp svg{flex:none;transition:transform .15s} tr.open .xp svg{transform:rotate(90deg)}
 .wks{display:flex;flex-direction:row-reverse;overflow-x:auto;max-width:100%;scrollbar-color:#3a3a3a transparent}
@@ -113,12 +113,11 @@ sup.dim{font-size:13px;margin-left:1px}
 .wks i{display:block;width:44px;background:#34d399} .wks .dn i{background:#f87171}
 .wks b{font-weight:600;color:var(--text);line-height:16px;font-variant-numeric:tabular-nums}
 .wks .d{display:inline-block;margin-top:8px;padding:2px 0;border-bottom:1px solid transparent}
-.wkd{display:flex;flex-direction:column;gap:18px} .wkh{margin:0;font-size:13px;color:var(--muted)} .wkh b{font-weight:600;color:#fff}
 .lists{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,430px),1fr));gap:26px 64px;max-width:1160px} .lists.one{max-width:600px}
 .sl h4{margin:0 0 8px;font:400 13px/1.4 var(--body);color:var(--muted)} .sl h4 b{font-weight:600;color:#fff}
-.sl .s{display:grid;grid-template-columns:26px 52px minmax(0,1fr) minmax(110px,1.3fr) 64px;gap:0 12px;align-items:center;padding:5px 0;border-bottom:1px solid #ffffff12}
+.sl .s{display:grid;grid-template-columns:8px 52px minmax(0,1fr) minmax(110px,1.3fr) 64px;gap:0 12px;align-items:center;padding:5px 0;border-bottom:1px solid #ffffff12}
 .sl .s>b{font-weight:600;color:#fff} .sl .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--muted)}
-.sl .g{position:relative;height:14px} .sl .g i{position:absolute;top:2px;bottom:2px;min-width:1px;background:#fff} .sl .g i.m{background:none;border:1px solid #949494} .sl .g u{position:absolute;top:-5px;bottom:-5px;width:1px;background:#5c5c5c}
+.sl .g{position:relative;height:14px} .sl .g i{position:absolute;top:2px;bottom:2px;min-width:1px;background:#34d399} .sl .g i.m{background:#f87171} .sl .g u{position:absolute;top:-5px;bottom:-5px;width:1px;background:#5c5c5c}
 .sl .p{text-align:right;font-weight:600;font-variant-numeric:tabular-nums}
 @media (max-width:1100px),(hover:none){
   /* narrow or touch: the table scrolls sideways, so the ticker stays put on plain black */
@@ -620,13 +619,16 @@ function weekBars(W,id){
   return`<div class="wks">${W.map((w,i)=>{const r=w[id],h=Math.max(1,Math.round(Math.abs(r)*px));
     return`<div><div class="up" style="height:${up+1}px">${r>=0?`<b>${pct(r,2,1)}</b><i style="height:${h}px"></i>`:""}</div><div class="dn" style="height:${dn}px">${r<0?`<i style="height:${h}px"></i><b>${pct(r,2,1)}</b>`:""}</div><span class="d">Week ${i+1}${w.open?" so far":""}</span></div>`}).reverse().join("")}</div>`;
 }
-/* the 10 stocks the strategy held each week (the list it ended the week with); a green arrow marks a stock that joined that week */
+/* the 10 stocks the strategy held each week (the list it ended the week with), each with its gain or loss while held.
+   All weeks share one scale. A green arrow marks a stock that joined that week. */
 function weekList(W,cur){
-  const weeks=W.map(w=>({R:w.R,ks:w.lists[w.lists.length-1].rows.map(r=>r.k)}));
-  if(cur&&cur.R&&!weeks.some(w=>w.R==cur.R)&&((cur.strategies||{}).C||[]).length)weeks.push({R:cur.R,ks:cur.strategies.C});
+  const weeks=W.map(w=>({R:w.R,rows:w.lists[w.lists.length-1].rows}));
+  if(cur&&cur.R&&!weeks.some(w=>w.R==cur.R)&&((cur.strategies||{}).C||[]).length)weeks.push({R:cur.R,rows:cur.strategies.C.map(k=>({k,n:((cur.ac10||{}).strict||[]).find(r=>r.k==k)?.n||""}))});
   if(!weeks.length)return`<span class="dim">No weeks yet.</span>`;
-  return`<div class="wl">${weeks.map((w,i)=>{const prev=i?new Set(weeks[i-1].ks):null;
-    return`<div><b>Week ${i+1}</b> <span class="dim">${dt(w.R)}</span><p>${w.ks.map(k=>(prev&&!prev.has(k)?'<span class="nw" title="Joined the top 10 this week">▲</span>':"")+esc(k)).join(", ")}</p></div>`}).join("")}</div>`;
+  const all=weeks.flatMap(w=>w.rows.map(r=>r.ret||0)),hi=Math.max(0,...all),lo=Math.min(0,...all),sp=(hi-lo)||1,z=-lo/sp*100;
+  return`<div class="lists">${weeks.map((w,i)=>{const prev=i?new Set(weeks[i-1].rows.map(r=>r.k)):null;
+    return`<div class="sl"><h4><b>Week ${i+1}</b> ${dt(w.R)}</h4>${[...w.rows].sort((a,b)=>(b.ret??-9)-(a.ret??-9)).map(r=>{const x=r.ret,wd=Math.abs(x||0)/sp*100;
+      return`<div class="s"><span class="nw">${prev&&!prev.has(r.k)?'<span title="Joined the top 10 this week">▲</span>':""}</span><b>${esc(r.k)}</b><span class="nm">${esc(r.n)}</span><span class="g">${x==null?"":`<u style="left:${z}%"></u><i class="${x<0?"m":""}" style="left:${x<0?z-wd:z}%;width:${wd}%"></i>`}</span><span class="p">${x==null?'<span class="dim">–</span>':pct(x,2,1)}</span></div>`}).join("")}</div>`}).join("")}</div>`;
 }
 
 /* ---------- shell ---------- */
