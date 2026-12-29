@@ -609,8 +609,7 @@ async function vPerf(){
     {k:"ytd",l:"YTD performance",c:"n",v:false,f:x=>x.ytd==null?"–":`<span class="${cls(x.ytd)}" title="Since the close on ${dt(x.ytd_from)}">${pct(x.ytd,1,1)}</span>`},
     {k:"excess",l:"vs SPY",c:"n",v:false,f:x=>x.k=="SPY"?"–":`<span class="${cls(x.excess)}">${pct(x.excess,2,1)}</span>`},
     {k:"weeks_beat",l:"Weeks beat / lagged SPY",c:"n",v:false,f:x=>x.k=="SPY"?"–":bs(x.weeks_beat,x.weeks_lag)},
-    {k:"maxdd",l:"Worst drop",c:"n",v:false,f:x=>x.maxdd==null?"–":`<span class="neg">${pct(x.maxdd,1)}</span>`},
-    {k:"ann",l:"Per year",c:"n",v:false,f:x=>pct(x.ann)},{k:"sharpe",l:"Sharpe",c:"n",v:false,f:x=>x.sharpe??"–"}],rows,"t_perf",{expand:x=>x.k=="C"?weekBars(p.weekly||[],"C")+weekList(p.weekly||[],cur):weekBars(p.weekly||[],"SPY")||null});
+    {k:"maxdd",l:"Worst drop",c:"n",v:false,f:x=>x.maxdd==null?"–":`<span class="neg">${pct(x.maxdd,1)}</span>`}],rows,"t_perf",{expand:x=>x.k=="C"?weekBars(p.weekly||[],"C")+weekList(p.weekly||[],cur):weekBars(p.weekly||[],"SPY")||null});
   wrap.addEventListener("click",e=>{
     wrap.querySelectorAll(".xp").forEach(o=>o.setAttribute("aria-expanded",o.closest("tr").classList.contains("open")))});
 }
