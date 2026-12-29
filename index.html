@@ -609,8 +609,7 @@ async function vPerf(){
     {k:"excess",l:"vs SPY",c:"n",v:false,f:x=>x.k=="SPY"?"–":`<span class="${cls(x.excess)}">${pct(x.excess,2,1)}</span>`},
     {k:"weeks_beat",l:"Weeks beat / lagged SPY",c:"n",v:false,f:x=>x.k=="SPY"?"–":bs(x.weeks_beat,x.weeks_lag)},
     {k:"maxdd",l:"Worst drop",c:"n",v:false,f:x=>x.maxdd==null?"–":`<span class="neg">${pct(x.maxdd,1)}</span>`},
-    {k:"ann",l:"Per year",c:"n",v:false,f:x=>pct(x.ann)},{k:"sharpe",l:"Sharpe",c:"n",v:false,f:x=>x.sharpe??"–"},
-    {k:"costs",l:"Trading costs",c:"n",v:false,f:x=>x.costs==null||x.k=="SPY"?"–":usd(x.costs)}],rows,"t_perf",{expand:x=>weekDetail(p.weekly||[],x.k)});
+    {k:"ann",l:"Per year",c:"n",v:false,f:x=>pct(x.ann)},{k:"sharpe",l:"Sharpe",c:"n",v:false,f:x=>x.sharpe??"–"}],rows,"t_perf",{expand:x=>weekDetail(p.weekly||[],x.k)});
   wrap.addEventListener("click",e=>{
     const b=e.target.closest("button[data-wk]");
     if(b){b.parentNode.querySelectorAll("button").forEach(o=>o.setAttribute("aria-pressed",o==b));b.closest(".dbox").querySelector(".wkd").innerHTML=weekStocks(p.weekly[+b.dataset.wk])}
