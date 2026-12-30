@@ -191,18 +191,19 @@ node), so they cannot disagree. `ics/consensus.py` writes its input, `data/ics/s
 * **Most in Favor score = 40% x 5D + 30% x 15D + 20% x 30D + 10% x 60D.** The periods overlap, so it tapers: a trade from the last
   5 days counts in all four (1.0), 6 to 15 days back 0.6, 16 to 30 days back 0.3, 31 to 60 days back 0.1, older not at all. Buying
   that keeps going builds the score up; buying that stops fades out. Until 60 days are saved, longer periods use what there is.
-  Buyers, coverage, net weight and raw cash flow use the last 5 days.
+  Buyers, coverage, net weight and manager dollars use the last 5 days.
 * **Every ETF's vote weighs the same.** The engine can weigh by the square root of assets (0.5x to 2x) but this is off: the
   owner chose one ETF, one vote.
 * **Clustered buyers** (a line in the stock detail) marks stocks where 3 or more ETFs bought and 60% or more of them share one mandate or one company. It is a
   warning and does not change the score. Mandates are in `pipeline/mandates.json`, assigned from each fund's stated aim.
-* **Raw cash flow** (column) is every share change by every tracked ETF times price over the same 5 days, with investor money
-  left in. It is for comparison and is in no score. All 95 ETFs always count; there is no filter.
+* **Manager dollars** (column) = the dollars the managers chose to put in or take out over the same 5 days, investor money removed.
+  It replaced Raw cash flow, which left investor money in, on Dec 30, 2026 at the owner's request: the page shows managers' choices
+  only. All 95 ETFs always count; there is no filter.
 * **Net buyers** (column) = ETFs whose latest decision in the 60 days was to buy, minus those that sold. Each of those trades is
   in the score; the column counts them equally, the score counts recent and larger ones more.
 * **The list is in score order and nothing else.** The top 10 is the ten highest scores: the order of the rows in
   `data/ics/rankings.json` and `today.rows` in `data/ics/summary.json` (`comp` = score). There are no entry or stay rules.
-  Not in the score: raw cash flow (it includes investor money), the price change and the Value Score.
+  Not in the score: the price change and the Value Score.
 * **Tracked strategy (C):** buys that top 10. Lists locked through Dec 22, 2026 used the earlier score (section 7) and are
   never changed. At the owner's request the strategy moved to the Consensus top 10 later on Dec 22 at live prices
   (`rebalance.py --switch`, saved in `state/switch/`), on top of that morning's 9:00 AM trade: both trades and the price moves
