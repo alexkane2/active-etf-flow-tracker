@@ -10,7 +10,7 @@ import subprocess
 
 from . import cal, data
 
-VERSION = "CR-2.0"
+VERSION = "CR-3.0"
 WINDOWS = (5, 15, 30, 60) # rolling periods, trading days; RULES.blend in the engine says how much each counts
 RANK_WINDOW = 5           # the period behind the buyer, weight and cash columns
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -33,8 +33,10 @@ def common(U, k):
     return k in U.us and U.us[k][2] == "c"
 
 
-def signals(U, by_date, E):
-    """The engine's input for signal date E (see the Signals type in src/lib/consensusRanking.ts)."""
+def signals(U, by_date, E, prev_top=None):
+    """The engine's input for signal date E (see the Signals type in src/lib/consensusRanking.ts).
+
+    prev_top: the previous trading day's top 10; a stock in it stays while still eligible and near the top (pickTop)."""
     ids = voters(U, E)
     ix = {f: i for i, f in enumerate(ids)}
     days = {n: set(cal.back(E, n)) for n in WINDOWS}
@@ -80,7 +82,7 @@ def signals(U, by_date, E):
     return {"asOf": E, "windows": list(WINDOWS), "default": RANK_WINDOW,
             "funds": [{"id": f, "name": U.teams[f]["name"], "co": U.teams[f]["company"], "mandate": MANDATES.get(f, "Other"),
                        "style": U.teams[f]["style"], "aum": round(U.at(f, E).aum), "asOf": U.at(f, E).date} for f in ids],
-            "pairs": pairs, "hold": hold,
+            "pairs": pairs, "hold": hold, "prevTop": list(prev_top or []),
             "raw": {k: [[[i, round(v)] for i, v in r.items() if round(v)] for r in rs] for k, rs in raw.items()}}
 
 
@@ -93,9 +95,9 @@ def rank(sig, **options):
     return json.loads(p.stdout)
 
 
-def scores(U, by_date, E):
+def scores(U, by_date, E, prev_top=None):
     """{ticker: engine row} in ranking order for signal date E, default view."""
-    return {r["k"]: r for r in rank(signals(U, by_date, E))}
+    return {r["k"]: r for r in rank(signals(U, by_date, E, prev_top))}
 
 
 def explain(r):
@@ -104,5 +106,16 @@ def explain(r):
 
 
 def top(C, n=10):
-    """The n highest scores above 50 (more buying than selling)."""
-    return [k for k, r in C.items() if r["score"] > 50][:n]
+    """The top 10 chosen by the engine (pickTop): broad buying, score above 50, earlier picks kept while near the top."""
+    return [k for k, r in C.items() if r.get("top")][:n]
+
+
+def prev_top(D, E):
+    """The top 10 saved for the last trading day before E under the current rules, or [] when there is none."""
+    ddir = os.path.join(D, "daily")
+    days = sorted(x[:10] for x in os.listdir(ddir) if x[:10] < E) if os.path.isdir(ddir) else []
+    if not days:
+        return []
+    with open(os.path.join(ddir, days[-1] + ".json")) as f:
+        rec = json.load(f)
+    return rec.get("picks", []) if VERSION in rec.get("universe", "") else []

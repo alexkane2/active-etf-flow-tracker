@@ -174,7 +174,10 @@ const RULES = {
     // Most in Favor: share of each period's score. The periods overlap, so a trade from the last 5 days counts in all four (1.0),
     // one 6 to 15 days back 0.6, 16 to 30 days back 0.3, 31 to 60 days back 0.1, and older ones not at all.
     blend: { 5: 0.4, 15: 0.3, 30: 0.2, 60: 0.1 },
-    k: 5, // shrinkage: agreement among n ETFs is multiplied by n / (n + k)
+    k: 15, // shrinkage: agreement among n ETFs is multiplied by n / (n + k)
+    // Top 10 (CR-3.0): only stocks with at least minBuyers more buying ETFs than selling ones (each ETF's latest decision over
+    // the 60 days) can enter, and a stock already in the top 10 stays while it is still eligible and ranks within keepWithin.
+    topN: 10, minBuyers: 5, keepWithin: 20,
     minWeight: 0.0001, // a trade under 0.01% of the ETF is noise
     minChange: 0.05, // ...and it must move the position by 5%,
     bigWeight: 0.001, // or be worth 0.10% of the ETF
@@ -306,9 +309,31 @@ function rankBlend(sig, opt = {}) {
             score: Math.round(score * 100) / 100, parts, contributors, cluster: clusterOf(contributors.filter(c => c.signal > 0)),
         });
     }
-    return rows.sort((a, b) => b.score - a.score || b.active - a.active || b.holders - a.holders || (a.k < b.k ? -1 : 1));
+    rows.sort((a, b) => b.score - a.score || b.active - a.active || b.holders - a.holders || (a.k < b.k ? -1 : 1));
+    for (const r of rows)
+        r.netBuyers = r.contributors.filter(c => c.signal > 0).length - r.contributors.filter(c => c.signal < 0).length;
+    if (opt.mandate || opt.style)
+        return rows; // filtered views are plain score order
+    const top = new Set(pickTop(rows, sig.prevTop));
+    for (const r of rows)
+        r.top = top.has(r.k);
+    return [...rows.filter(r => r.top), ...rows.filter(r => !r.top)];
 }
-return{RULES,toScore,direction,signal,shrink,voteWeights,rankStocks,rankBlend};
+/**
+ * The top 10, from rows in score order. Eligible: score above 50 and at least RULES.minBuyers net buying ETFs. Stocks in the
+ * previous day's top 10 stay while eligible and within the first RULES.keepWithin eligible rows; the rest is filled in score order.
+ */
+function pickTop(rows, prevTop = []) {
+    const ok = rows.filter(r => r.score > 50 && (r.netBuyers ?? 0) >= RULES.minBuyers);
+    const place = new Map(ok.map((r, i) => [r.k, i]));
+    const keep = new Set(prevTop.filter(k => (place.get(k) ?? Infinity) < RULES.keepWithin));
+    const out = ok.filter(r => keep.has(r.k)).slice(0, RULES.topN);
+    for (const r of ok)
+        if (out.length < RULES.topN && !keep.has(r.k))
+            out.push(r);
+    return out.sort((a, b) => place.get(a.k) - place.get(b.k)).map(r => r.k);
+}
+return{RULES,toScore,direction,signal,shrink,voteWeights,rankStocks,rankBlend,pickTop};
 })();
 /* engine:end */
 
@@ -355,11 +380,12 @@ async function vRank(){
   const info=Object.fromEntries(R.rows.map(r=>[r.k,r]));
   const list=Engine.rankBlend(G).filter(x=>info[x.k]).map((x,i)=>({...info[x.k],e:x,pos:i+1}));
   const span=`over the last ${win} trading days`,saved=R.meta.history_days-1,B=Engine.RULES.blend,sc=v=>cls(Math.round(v)-50);
-  const first=[{k:"pos",l:"#",c:"n",f:r=>`<span class="rk${r.pos<=10?" t":""}">${r.pos}</span>`},{k:"k",l:"Ticker",c:"k"},{k:"n",l:"Company",c:"l name"}];
+  const first=[{k:"pos",l:"#",c:"n",f:r=>`<span class="rk${r.e.top?" t":""}">${r.pos}</span>`},{k:"k",l:"Ticker",c:"k"},{k:"n",l:"Company",c:"l name"}];
   const bsCol={k:"bs",l:"Buyers / sellers",c:"n",t:`ETFs that bought and sold ${span}. Tiny trades do not count.`,v:r=>r.e.buyers-r.e.sellers,f:r=>bs(r.e.buyers,r.e.sellers)};
+  const nbCol={k:"nb",l:"Net buyers",c:"n",t:`ETFs whose latest trade in the last 60 days was a buy, minus those whose latest was a sale. A stock needs ${Engine.RULES.minBuyers} or more to enter the top 10.`,v:r=>r.e.netBuyers,f:r=>`<span class="${cls(r.e.netBuyers)}">${r.e.netBuyers>0?"+":""}${r.e.netBuyers}</span>`};
   const netCol={k:"nw",l:"Net weight",c:"n",t:`Weight added minus weight removed by trading ${span}, summed over the ETFs. 1% = one ETF moved 1% of its assets into the stock. Price moves and investor money are taken out.`,v:r=>r.e.netWeight,f:r=>`<span class="${cls(r.e.netWeight)}">${wt(r.e.netWeight,1)}</span>`};
   const mid=[{k:"sc",l:"Score",c:"n",t:"0 to 100. Above 50 = more buying than selling, 50 = no lean, below 50 = more selling. A blend of the four periods: "+G.windows.map(n=>`${Math.round(B[n]*100)}% ${n}D`).join(", ")+". Recent trades count most and older ones taper off.",v:r=>r.e.score,f:r=>`<b class="${sc(r.e.score)}">${r.e.score.toFixed(1)}</b>`},
-      ...G.windows.map(n=>({k:"p"+n,l:n+"D",c:"n",t:`Score of the last ${n} trading days alone, ${Math.round(B[n]*100)}% of the total.${n>saved?` NA until ${n} trading days are saved (${saved} so far). The score already uses the days there are.`:""}`,v:r=>n>saved?null:r.e.parts[n],f:r=>n>saved?`<span class="dim">NA</span>`:`<span class="${sc(r.e.parts[n])}">${r.e.parts[n].toFixed(0)}</span>`})),bsCol,
+      ...G.windows.map(n=>({k:"p"+n,l:n+"D",c:"n",t:`Score of the last ${n} trading days alone, ${Math.round(B[n]*100)}% of the total.${n>saved?` NA until ${n} trading days are saved (${saved} so far). The score already uses the days there are.`:""}`,v:r=>n>saved?null:r.e.parts[n],f:r=>n>saved?`<span class="dim">NA</span>`:`<span class="${sc(r.e.parts[n])}">${r.e.parts[n].toFixed(0)}</span>`})),nbCol,bsCol,
       {k:"cv",l:"Coverage",c:"n",t:`ETFs that traded it ${span}, out of those that hold it or traded it`,v:r=>r.e.active,f:r=>`${r.e.active} <span class="dim">of ${r.e.covered} ETFs</span>`},netCol];
   const rawCol={k:"rw",l:"Raw cash flow",c:"n",t:`Dollars all the ETFs together put into the stock (+) or took out (-) ${span}: every share change times price. Includes buying and selling caused only by investors joining or leaving an ETF. Not used in the score.`,v:r=>r.e.raw,f:r=>`<span class="${cls(r.e.raw)}">${usd(r.e.raw,1)}</span>`};
   const cols=[...first,...mid,rawCol,

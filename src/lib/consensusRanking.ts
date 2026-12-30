@@ -25,6 +25,7 @@ export interface Signals {
   pairs: Record<string, Pair[]>;
   hold?: Record<string, number[]>;                       // ETFs that own the stock now
   raw?: Record<string, [fund: number, usd: number][][]>; // per period: unadjusted dollar change, investor money included
+  prevTop?: string[];                                    // the previous trading day's top 10, for the keep-within rule
 }
 export interface Options {
   window?: number; mandate?: string; style?: string;
@@ -41,6 +42,8 @@ export interface Row {
   confidence: number; level: "High" | "Medium" | "Low"; mandates: number; cluster: { by: "mandate" | "company"; name: string; share: number } | null;
   parts?: Record<number, number>;                        // blended view: the score of each period
   netWeight: number; usd: number; raw: number | null; contributors: Contributor[];
+  netBuyers?: number;                                    // blended view: ETFs whose latest decision was to buy, minus those that sold
+  top?: boolean;                                         // blended view: in the top 10
 }
 
 export const RULES = {
@@ -48,7 +51,10 @@ export const RULES = {
   // Most in Favor: share of each period's score. The periods overlap, so a trade from the last 5 days counts in all four (1.0),
   // one 6 to 15 days back 0.6, 16 to 30 days back 0.3, 31 to 60 days back 0.1, and older ones not at all.
   blend: { 5: 0.4, 15: 0.3, 30: 0.2, 60: 0.1 } as Record<number, number>,
-  k: 5,                // shrinkage: agreement among n ETFs is multiplied by n / (n + k)
+  k: 15,               // shrinkage: agreement among n ETFs is multiplied by n / (n + k)
+  // Top 10 (CR-3.0): only stocks with at least minBuyers more buying ETFs than selling ones (each ETF's latest decision over
+  // the 60 days) can enter, and a stock already in the top 10 stays while it is still eligible and ranks within keepWithin.
+  topN: 10, minBuyers: 5, keepWithin: 20,
   minWeight: 0.0001,   // a trade under 0.01% of the ETF is noise
   minChange: 0.05,     // ...and it must move the position by 5%,
   bigWeight: 0.001,    // or be worth 0.10% of the ETF
@@ -176,5 +182,23 @@ export function rankBlend(sig: Signals, opt: Omit<Options, "window"> = {}): Row[
       score: Math.round(score * 100) / 100, parts, contributors, cluster: clusterOf(contributors.filter(c => c.signal > 0)),
     });
   }
-  return rows.sort((a, b) => b.score - a.score || b.active - a.active || b.holders - a.holders || (a.k < b.k ? -1 : 1));
+  rows.sort((a, b) => b.score - a.score || b.active - a.active || b.holders - a.holders || (a.k < b.k ? -1 : 1));
+  for (const r of rows) r.netBuyers = r.contributors.filter(c => c.signal > 0).length - r.contributors.filter(c => c.signal < 0).length;
+  if (opt.mandate || opt.style) return rows;              // filtered views are plain score order
+  const top = new Set(pickTop(rows, sig.prevTop));
+  for (const r of rows) r.top = top.has(r.k);
+  return [...rows.filter(r => r.top), ...rows.filter(r => !r.top)];
+}
+
+/**
+ * The top 10, from rows in score order. Eligible: score above 50 and at least RULES.minBuyers net buying ETFs. Stocks in the
+ * previous day's top 10 stay while eligible and within the first RULES.keepWithin eligible rows; the rest is filled in score order.
+ */
+export function pickTop(rows: Row[], prevTop: string[] = []): string[] {
+  const ok = rows.filter(r => r.score > 50 && (r.netBuyers ?? 0) >= RULES.minBuyers);
+  const place = new Map(ok.map((r, i) => [r.k, i]));
+  const keep = new Set(prevTop.filter(k => (place.get(k) ?? Infinity) < RULES.keepWithin));
+  const out = ok.filter(r => keep.has(r.k)).slice(0, RULES.topN);
+  for (const r of ok) if (out.length < RULES.topN && !keep.has(r.k)) out.push(r);
+  return out.sort((a, b) => place.get(a.k)! - place.get(b.k)!).map(r => r.k);
 }

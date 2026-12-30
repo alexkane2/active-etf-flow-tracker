@@ -1,7 +1,7 @@
 // Ranking engine checks: node --test tests/consensusRanking.test.mjs (also run by tests/test_ics.py, so every daily build runs them)
 import test from "node:test";
 import assert from "node:assert/strict";
-import { rankStocks, rankBlend, signal, shrink, voteWeights, direction, toScore, RULES } from "../lib/consensusRanking.js";
+import { rankStocks, rankBlend, pickTop, signal, shrink, voteWeights, direction, toScore, RULES } from "../lib/consensusRanking.js";
 
 const T = (w = 0.0025, change = 0.2, age = 0) => [w, change, w * 1e8, w * 1e6, age];
 /** stocks: {K: [trade or null per ETF]}, one 5-day period; every ETF held 1% before. */
@@ -102,4 +102,27 @@ test("buying that keeps going builds up: more ETFs joining over the weeks score 
 test("a stock with only older trades keeps a row, with empty 5-day columns", () => {
   const r = rankBlend(blendSig({ A: [20, 20] }))[0];
   assert.deepEqual([r.buyers, r.active, r.netWeight, r.contributors.length, r.contributors[0].window], [0, 0, 0, 2, 30]);
+});
+
+/** Rows for pickTop: [ticker, score, net buyers], already in score order. */
+const R = a => a.map(([k, score, netBuyers]) => ({ k, score, netBuyers }));
+test("top 10: needs at least 5 net buying ETFs, however high the score", () => {
+  const rows = R([["FEW", 90, 3], ...[...Array(12).keys()].map(i => ["S" + i, 80 - i, 6])]);
+  const top = pickTop(rows);
+  assert.equal(top.length, 10);
+  assert.ok(!top.includes("FEW"));
+  assert.deepEqual(top, [...Array(10).keys()].map(i => "S" + i));
+  assert.deepEqual(pickTop(R([["A", 49, 9], ["B", 60, 2]])), []);   // net selling or too few buyers: nothing qualifies
+});
+test("top 10: a stock already in it stays until it falls below #20, then makes room", () => {
+  const rows = R([...Array(30).keys()].map(i => ["S" + i, 90 - i, 6]));
+  const kept = pickTop(rows, ["S15"]);
+  assert.ok(kept.includes("S15") && !kept.includes("S9") && kept.length === 10);
+  assert.ok(!pickTop(rows, ["S25"]).includes("S25"));
+  assert.ok(!pickTop(R([["X", 70, 2], ...[...Array(12).keys()].map(i => ["S" + i, 60 - i, 6])]), ["X"]).includes("X")); // no longer broad
+});
+test("blended ranking puts the top 10 first and marks it", () => {
+  const ages = n => Array(n).fill(1);
+  const rows = rankBlend(blendSig({ WIDE: ages(8), FEW: ages(4) }));
+  assert.deepEqual(rows.map(r => [r.k, r.top, r.netBuyers]), [["WIDE", true, 8], ["FEW", false, 4]]);
 });
