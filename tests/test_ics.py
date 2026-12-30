@@ -818,11 +818,8 @@ class ConsensusTests(unittest.TestCase):
         st, sig = self._signals(fill)
         rec, _ = build.make_week(st.D, "2026-12-08", st.cfg, st.teams, None)
         st.close()
-        ranked = consensus.rank(sig)
-        self.assertEqual([r["k"] for r in ranked], ["AAA", "BBB"])        # 3 of 3 ETFs buying, then 1 of 1
-        self.assertEqual(rec["strategies"]["C"], [r["k"] for r in ranked if r.get("top")])
-        self.assertEqual(rec["strategies"]["C"], [])                      # fewer than 5 buying ETFs: neither makes the top 10
-        self.assertEqual([r["comp"] for r in rec["ac10"]["strict"]], [r["score"] for r in ranked if r.get("top")])
+        self.assertEqual(rec["strategies"]["C"], ["AAA", "BBB"])         # 3 of 3 ETFs buying, then 1 of 1
+        self.assertEqual([r["comp"] for r in rec["ac10"]["strict"]], [r["score"] for r in consensus.rank(sig)])
 
     def test_the_tuesday_list_is_not_locked_before_tuesday(self):
         st, _ = self._signals(lambda f, j: dict(filler(), AAA=(1000 + j, 100000.0)))

@@ -1,7 +1,7 @@
 // Ranking engine checks: node --test tests/consensusRanking.test.mjs (also run by tests/test_ics.py, so every daily build runs them)
 import test from "node:test";
 import assert from "node:assert/strict";
-import { rankStocks, rankBlend, pickTop, signal, shrink, voteWeights, direction, toScore, RULES } from "../lib/consensusRanking.js";
+import { rankStocks, rankBlend, signal, lean, voteWeights, direction, toScore, RULES } from "../lib/consensusRanking.js";
 
 const T = (w = 0.0025, change = 0.2, age = 0) => [w, change, w * 1e8, w * 1e6, age];
 /** stocks: {K: [trade or null per ETF]}, one 5-day period; every ETF held 1% before. */
@@ -18,11 +18,11 @@ test("breadth is buyers minus sellers over the ETFs that traded", () => {
   assert.deepEqual([r.buyers, r.sellers, r.active, r.level], [14, 3, 17, "High"]);
   assert.ok(Math.abs(r.breadth - 11 / 17) < 1e-9);
 });
-test("shrinkage: 2 of 2 does not beat broad agreement", () => {
+test("2 of 2 does not beat broad buying", () => {
   const rows = rankStocks(make({ TINY: buy(2), BROAD: [...buy(14), ...sell(3)] }));
   assert.deepEqual(rows.map(r => r.k), ["BROAD", "TINY"]);
   assert.equal(by(rows, "TINY").breadth, 1);
-  assert.ok(shrink(2) < shrink(17) && shrink(0) === 0);
+  assert.ok(lean(2) < lean(11) && lean(0) === 0 && lean(-3) === -lean(3));
 });
 test("equal agreement: more ETFs rank higher, and exact ties have a fixed order", () => {
   assert.deepEqual(rankStocks(make({ ONE: buy(1), B: buy(3), A: buy(3) })).map(r => r.k), ["A", "B", "ONE"]);
@@ -103,26 +103,12 @@ test("a stock with only older trades keeps a row, with empty 5-day columns", () 
   const r = rankBlend(blendSig({ A: [20, 20] }))[0];
   assert.deepEqual([r.buyers, r.active, r.netWeight, r.contributors.length, r.contributors[0].window], [0, 0, 0, 2, 30]);
 });
-
-/** Rows for pickTop: [ticker, score, net buyers], already in score order. */
-const R = a => a.map(([k, score, netBuyers]) => ({ k, score, netBuyers }));
-test("top 10: needs at least 5 net buying ETFs, however high the score", () => {
-  const rows = R([["FEW", 90, 3], ...[...Array(12).keys()].map(i => ["S" + i, 80 - i, 6])]);
-  const top = pickTop(rows);
-  assert.equal(top.length, 10);
-  assert.ok(!top.includes("FEW"));
-  assert.deepEqual(top, [...Array(10).keys()].map(i => "S" + i));
-  assert.deepEqual(pickTop(R([["A", 49, 9], ["B", 60, 2]])), []);   // net selling or too few buyers: nothing qualifies
+test("every buying ETF raises the score and every selling ETF lowers it", () => {
+  const score = (b, s) => rankStocks(make({ A: [...buy(b), ...sell(s)] }))[0].score;
+  for (let n = 1; n < 40; n++) assert.ok(score(n + 1, 3) > score(n, 3) && score(n, 4) < score(n, 3));
 });
-test("top 10: a stock already in it stays until it falls below #20, then makes room", () => {
-  const rows = R([...Array(30).keys()].map(i => ["S" + i, 90 - i, 6]));
-  const kept = pickTop(rows, ["S15"]);
-  assert.ok(kept.includes("S15") && !kept.includes("S9") && kept.length === 10);
-  assert.ok(!pickTop(rows, ["S25"]).includes("S25"));
-  assert.ok(!pickTop(R([["X", 70, 2], ...[...Array(12).keys()].map(i => ["S" + i, 60 - i, 6])]), ["X"]).includes("X")); // no longer broad
-});
-test("blended ranking puts the top 10 first and marks it", () => {
-  const ages = n => Array(n).fill(1);
-  const rows = rankBlend(blendSig({ WIDE: ages(8), FEW: ages(4) }));
-  assert.deepEqual(rows.map(r => [r.k, r.top, r.netBuyers]), [["WIDE", true, 8], ["FEW", false, 4]]);
+test("the list is in score order with no other rule, and net buyers are counted", () => {
+  const rows = rankBlend(blendSig({ WIDE: Array(8).fill(1), FEW: Array(4).fill(1), ONE: [1], OLD: Array(9).fill(40) }));
+  assert.ok(rows.every((r, i) => !i || r.score <= rows[i - 1].score));
+  assert.deepEqual(rows.map(r => [r.k, r.netBuyers]), [["WIDE", 8], ["FEW", 4], ["ONE", 1], ["OLD", 9]]);
 });

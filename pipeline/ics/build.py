@@ -61,7 +61,7 @@ def buy_time_utc(R):
     return t.astimezone(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
-UNIVERSE = "diversified+dimensional, consensus ranking CR-3.0"          # which funds vote (saved with each daily list)
+UNIVERSE = "diversified+dimensional, consensus ranking CR-4.0"          # which funds vote (saved with each daily list)
 
 
 def make_week(D, R, cfg, teams, prev, one_off_at=None):
@@ -93,7 +93,7 @@ def make_week(D, R, cfg, teams, prev, one_off_at=None):
     ps = pv.get("strategies", {})
     # C is the tracked strategy: the top 10 of the Stock Rankings (Consensus score) at the cutoff, whatever the coverage.
     # Lists locked through Dec 22, 2026 used ETFs bought minus sold over 5 days; that list is still saved as MB.
-    cons = consensus.scores(U, by, E, consensus.prev_top(D, E))
+    cons = consensus.scores(U, by, E)
     rec["strategies"]["C"] = consensus.top(cons)
     rec["strategies"]["MB"] = portfolio.plain_top(ctx_q)
     if cov < portfolio.MIN_COVERAGE:
@@ -198,7 +198,7 @@ def build(D, out):
     q = quality.team_quality(U, tstats, fundperf)
     qmap = None                                             # every ETF counts the same, whatever its record
     W = score.all_windows(U, by, E, qmap, raw_for=score.WINDOWS)
-    sig = consensus.signals(U, by, E, consensus.prev_top(D, E))
+    sig = consensus.signals(U, by, E)
     CA = {r["k"]: r for r in consensus.rank(sig)}   # the score behind Stock Rankings and the top 10
     ca_picks = consensus.top(CA)
     fav = legacy_favor(D)
@@ -351,7 +351,7 @@ def build(D, out):
     prev_rec = load("%s/%s.json" % (ddir, prev_day[-1]), {}) if prev_day else {}
     prev_picks = prev_rec.get("picks", [])
     if prev_day and prev_rec.get("universe") != UNIVERSE:    # saved under other fund rules: compare like with like
-        prev_picks = consensus.top(consensus.scores(U, by, prev_day[-1], consensus.prev_top(D, prev_day[-1])))
+        prev_picks = consensus.top(consensus.scores(U, by, prev_day[-1]))
     save("%s/%s.json" % (ddir, E), {"date": E, "method": METHOD_VERSION, "universe": UNIVERSE, "built": now_iso(), "picks": picks,
                                     "mb_picks": portfolio.plain_top(ctx),
                                     "ranking": [[k, ctx["info"][k]["comp"]] for k in ctx["elig"][:50]]})

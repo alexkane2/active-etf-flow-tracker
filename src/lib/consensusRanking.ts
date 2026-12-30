@@ -25,7 +25,6 @@ export interface Signals {
   pairs: Record<string, Pair[]>;
   hold?: Record<string, number[]>;                       // ETFs that own the stock now
   raw?: Record<string, [fund: number, usd: number][][]>; // per period: unadjusted dollar change, investor money included
-  prevTop?: string[];                                    // the previous trading day's top 10, for the keep-within rule
 }
 export interface Options {
   window?: number; mandate?: string; style?: string;
@@ -39,11 +38,10 @@ export interface Contributor {
 }
 export interface Row {
   k: string; score: number; breadth: number; buyers: number; sellers: number; active: number; covered: number; holders: number;
-  confidence: number; level: "High" | "Medium" | "Low"; mandates: number; cluster: { by: "mandate" | "company"; name: string; share: number } | null;
+  level: "High" | "Medium" | "Low"; mandates: number; cluster: { by: "mandate" | "company"; name: string; share: number } | null;
   parts?: Record<number, number>;                        // blended view: the score of each period
   netWeight: number; usd: number; raw: number | null; contributors: Contributor[];
   netBuyers?: number;                                    // blended view: ETFs whose latest decision was to buy, minus those that sold
-  top?: boolean;                                         // blended view: in the top 10
 }
 
 export const RULES = {
@@ -51,10 +49,7 @@ export const RULES = {
   // Most in Favor: share of each period's score. The periods overlap, so a trade from the last 5 days counts in all four (1.0),
   // one 6 to 15 days back 0.6, 16 to 30 days back 0.3, 31 to 60 days back 0.1, and older ones not at all.
   blend: { 5: 0.4, 15: 0.3, 30: 0.2, 60: 0.1 } as Record<number, number>,
-  k: 15,               // shrinkage: agreement among n ETFs is multiplied by n / (n + k)
-  // Top 10 (CR-3.0): only stocks with at least minBuyers more buying ETFs than selling ones (each ETF's latest decision over
-  // the 60 days) can enter, and a stock already in the top 10 stays while it is still eligible and ranks within keepWithin.
-  topN: 10, minBuyers: 5, keepWithin: 20,
+  k: 10,               // the votes of a period are ADDED up, not averaged: a net 10 full votes of buying reaches 75
   minWeight: 0.0001,   // a trade under 0.01% of the ETF is noise
   minChange: 0.05,     // ...and it must move the position by 5%,
   bigWeight: 0.001,    // or be worth 0.10% of the ETF
@@ -85,8 +80,8 @@ export function signal(t: Trade | 0 | undefined, window: number): number {
   return d * (0.5 + 0.25 * size + 0.25 * recent);
 }
 
-/** n / (n + k): 2 of 2 ETFs agreeing says less than 14 of 17. */
-export const shrink = (n: number, k = RULES.k) => (n > 0 ? n / (n + k) : 0);
+/** Net votes (buying minus selling) on a -1 to +1 scale. Every extra buying ETF raises it and every selling ETF lowers it. */
+export const lean = (votes: number, k = RULES.k) => votes / (Math.abs(votes) + k);
 
 /** Vote weights averaging 1. Missing assets fall back to an equal vote; no ETF gets more than 2 or less than 0.5. */
 export function voteWeights(funds: Fund[], weighting: Options["weighting"] = "equal"): number[] {
@@ -122,12 +117,12 @@ export function rankStocks(sig: Signals, opt: Options = {}): Row[] {
   const rows: Row[] = [];
   for (const [k, pairs] of Object.entries(sig.pairs)) {
     const contributors: Contributor[] = [];
-    let votes = 0, weights = 0;
+    let votes = 0;
     for (const [fi, now, before, trades] of pairs) {
       const t = trades[wi], d = inside[fi] ? direction(t) : 0;
       if (!d || !t) continue;
       const s = signal(t, window), was = before[wi] ?? null, fund = sig.funds[fi];
-      votes += q[fi] * s; weights += q[fi];
+      votes += q[fi] * s;
       contributors.push({
         fund, signal: s, weight: t[0], change: t[1], usd: t[2] ?? null, shares: t[3] ?? null, age: t[4] ?? window - 1, before: was, now,
         direction: d > 0 ? (was === 0 && now > 0 ? "Initiated" : "Added") : (now === 0 ? "Exited" : "Trimmed"),
@@ -139,11 +134,11 @@ export function rankStocks(sig: Signals, opt: Options = {}): Row[] {
     const held = (sig.hold?.[k] ?? []).filter(i => inside[i]), ids = new Set(held.map(i => sig.funds[i].id));
     contributors.forEach(c => ids.add(c.fund.id));
     const sum = (a: Contributor[], f: (c: Contributor) => number) => a.reduce((x, c) => x + f(c), 0);
-    const confidence = shrink(active), raw = sig.raw?.[k]?.[wi];
+    const raw = sig.raw?.[k]?.[wi];
     rows.push({
-      k, score: toScore((votes / weights) * confidence), breadth: (up.length - down) / Math.max(active, 1),
+      k, score: toScore(lean(votes)), breadth: (up.length - down) / Math.max(active, 1),
       buyers: up.length, sellers: down, active, covered: ids.size, holders: held.length,
-      confidence, level: active >= 10 ? "High" : active >= 5 ? "Medium" : "Low",
+      level: active >= 10 ? "High" : active >= 5 ? "Medium" : "Low",
       mandates: new Set(up.map(c => c.fund.mandate ?? "Other")).size, cluster: clusterOf(up),
       netWeight: sum(contributors, c => c.weight),
       usd: sum(contributors, c => c.usd ?? 0),
@@ -177,28 +172,11 @@ export function rankBlend(sig: Signals, opt: Omit<Options, "window"> = {}): Row[
     const contributors = [...seen.values()].sort((a, b) => a.window - b.window || b.signal - a.signal || (a.fund.id < b.fund.id ? -1 : 1));
     const base = by[0].get(k), any = base ?? by.map(m => m.get(k)).find(r => r)!, raw = sig.raw?.[k]?.[sig.windows.indexOf(windows[0])];
     rows.push({
-      ...any, ...(base ? {} : { breadth: 0, buyers: 0, sellers: 0, active: 0, covered: any.holders, confidence: 0, level: "Low" as const, mandates: 0,
+      ...any, ...(base ? {} : { breadth: 0, buyers: 0, sellers: 0, active: 0, covered: any.holders, level: "Low" as const, mandates: 0,
         netWeight: 0, usd: 0, raw: raw ? raw.reduce((a, [, v]) => a + v, 0) : null }),
       score: Math.round(score * 100) / 100, parts, contributors, cluster: clusterOf(contributors.filter(c => c.signal > 0)),
+      netBuyers: contributors.reduce((a, c) => a + Math.sign(c.signal), 0),
     });
   }
-  rows.sort((a, b) => b.score - a.score || b.active - a.active || b.holders - a.holders || (a.k < b.k ? -1 : 1));
-  for (const r of rows) r.netBuyers = r.contributors.filter(c => c.signal > 0).length - r.contributors.filter(c => c.signal < 0).length;
-  if (opt.mandate || opt.style) return rows;              // filtered views are plain score order
-  const top = new Set(pickTop(rows, sig.prevTop));
-  for (const r of rows) r.top = top.has(r.k);
-  return [...rows.filter(r => r.top), ...rows.filter(r => !r.top)];
-}
-
-/**
- * The top 10, from rows in score order. Eligible: score above 50 and at least RULES.minBuyers net buying ETFs. Stocks in the
- * previous day's top 10 stay while eligible and within the first RULES.keepWithin eligible rows; the rest is filled in score order.
- */
-export function pickTop(rows: Row[], prevTop: string[] = []): string[] {
-  const ok = rows.filter(r => r.score > 50 && (r.netBuyers ?? 0) >= RULES.minBuyers);
-  const place = new Map(ok.map((r, i) => [r.k, i]));
-  const keep = new Set(prevTop.filter(k => (place.get(k) ?? Infinity) < RULES.keepWithin));
-  const out = ok.filter(r => keep.has(r.k)).slice(0, RULES.topN);
-  for (const r of ok) if (out.length < RULES.topN && !keep.has(r.k)) out.push(r);
-  return out.sort((a, b) => place.get(a.k)! - place.get(b.k)!).map(r => r.k);
+  return rows.sort((a, b) => b.score - a.score || b.active - a.active || b.holders - a.holders || (a.k < b.k ? -1 : 1));
 }

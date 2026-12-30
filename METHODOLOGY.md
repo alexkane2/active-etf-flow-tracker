@@ -171,7 +171,7 @@ Daily scores are saved to `state/value_scores/D.json` so they can be checked lat
 
 Labels: 85+ Exceptional, 70+ Strong, 55+ Moderate, 40+ Limited, under 40 Poor.
 
-## 7d. Consensus ranking CR-2.0 (`src/lib/consensusRanking.ts`, fed by `ics/consensus.py`)
+## 7d. Consensus ranking CR-4.0 (`src/lib/consensusRanking.ts`, fed by `ics/consensus.py`)
 
 How broadly do the ETFs agree on a stock? One engine ranks both the page (in the browser) and the locked Tuesday list (with
 node), so they cannot disagree. `ics/consensus.py` writes its input, `data/ics/signals.json`.
@@ -185,9 +185,9 @@ node), so they cannot disagree. `ics/consensus.py` writes its input, `data/ics/s
 * **Breadth = (buyers - sellers) / ETFs that traded it.** Coverage = ETFs that traded it, of those that hold it or traded it.
 * **Vote:** between -1 and +1 for each ETF. Half is the direction, up to a quarter is size (full at 0.25% of the ETF), up to a
   quarter is how recent its last trade is (full on the latest day). A huge trade or a huge ETF therefore cannot dominate.
-* **Score of one period = 50 + 50 x average vote x n / (n + 15)**, from 0 to 100: 50 = no lean, above = buying, below = selling.
-  Stocks nobody traded in a period get 50 for it. Here n = ETFs that traded it. The last part is the confidence factor: 3 ETFs
-  agreeing count 17% of full strength, 15 count 50%, so thin agreement scores low. It is part of the score and is not shown separately.
+* **Score of one period = 50 + 50 x V / (|V| + 10)**, where V = the votes of all ETFs ADDED up (buying minus selling), from 0 to
+  100: 50 = no lean, above = buying, below = selling. Every extra buying ETF raises the score and every selling ETF lowers it, so
+  how many ETFs are buying is the main driver. Stocks nobody traded in a period get 50 for it.
 * **Most in Favor score = 40% x 5D + 30% x 15D + 20% x 30D + 10% x 60D.** The periods overlap, so it tapers: a trade from the last
   5 days counts in all four (1.0), 6 to 15 days back 0.6, 16 to 30 days back 0.3, 31 to 60 days back 0.1, older not at all. Buying
   that keeps going builds the score up; buying that stops fades out. Until 60 days are saved, longer periods use what there is.
@@ -198,13 +198,11 @@ node), so they cannot disagree. `ics/consensus.py` writes its input, `data/ics/s
   warning and does not change the score. Mandates are in `pipeline/mandates.json`, assigned from each fund's stated aim.
 * **Raw cash flow** (column) is every share change by every tracked ETF times price over the same 5 days, with investor money
   left in. It is for comparison and is in no score. All 95 ETFs always count; there is no filter.
-* **The top 10 (CR-3.0, `pickTop`)** needs broad agreement: a stock can enter only with a score above 50 and at least 5 more
-  buying ETFs than selling ones (each ETF's latest decision over the 60 days). A stock already in the previous trading day's
-  top 10 stays while it still qualifies and ranks within the first 20 qualifying stocks, so one quiet day does not drop it.
-  The rest is filled by score. These 10 are the first ten rows of Stock Rankings as it opens (marked), followed by every other
-  stock by score: the order of the rows in `data/ics/rankings.json` and `today.rows` in `data/ics/summary.json` (`comp` = score).
-  The previous day's list is read from `state/daily` and passed to the engine as `prevTop` in `signals.json`. The Value Score
-  plays no part.
+* **Net buyers** (column) = ETFs whose latest decision in the 60 days was to buy, minus those that sold. Each of those trades is
+  in the score; the column counts them equally, the score counts recent and larger ones more.
+* **The list is in score order and nothing else.** The top 10 is the ten highest scores: the order of the rows in
+  `data/ics/rankings.json` and `today.rows` in `data/ics/summary.json` (`comp` = score). There are no entry or stay rules.
+  Not in the score: raw cash flow (it includes investor money), the price change and the Value Score.
 * **Tracked strategy (C):** buys that top 10. Lists locked through Dec 22, 2026 used the earlier score (section 7) and are
   never changed. At the owner's request the strategy moved to the Consensus top 10 later on Dec 22 at live prices
   (`rebalance.py --switch`, saved in `state/switch/`), on top of that morning's 9:00 AM trade: both trades and the price moves
@@ -328,12 +326,12 @@ python3 -m unittest discover -s tests     # tests only
 
 ## 14. Version history
 
-* **CR-3.0, a steadier, broader top 10 (Dec 30, 2026).** At the owner's request, because the top 10 changed about a third of its
-  names a day on stocks bought by only 1 to 3 ETFs: the confidence factor is n / (n + 15) instead of n / (n + 5); a stock needs
-  at least 5 net buying ETFs to enter the top 10; a stock in the top 10 stays until it falls below the 20th qualifying stock.
-  The 40/30/20/10 tilt toward recent trades is unchanged. Tested on Dec 21 to 29 signals: names kept from one day to the next
-  rose from 6.8 to 8.6 of 10, and buying ETFs per pick from 6.5 to 8.4 (one month of data, holiday weeks included). First used
-  for the Jan 5, 2027 list; locked lists and fills are unchanged.
+* **CR-4.0, broad buying is the score (Dec 30, 2026).** At the owner's request the score adds the ETFs' votes up instead of
+  averaging them (section 7d), and the list is in plain score order. On the 15 signal days from Dec 8 to 29, names kept in the top
+  10 from one day to the next averaged 7.9 of 10 over the last 8 days (6.8 under CR-2.0) and net buying ETFs per pick 6.5 (5.5).
+  First used for the Jan 5, 2027 list; locked lists and fills are unchanged.
+* **CR-3.0 (Dec 30, 2026, a few hours, never used for a locked list).** Kept the averaged score with n / (n + 15) and added two
+  rules on top: at least 5 net buyers to enter the top 10, and stay until below #20. Dropped because the list was not in score order.
 * **One table (Dec 24, 2026).** Biggest Conviction Adds and Fresh Initiations were removed at the owner's request.
 * **ICS-8.2, scores from 0 to 100 (Dec 24, 2026).** At the owner's request 50 is the midpoint instead of 0. Only the scale changed;
   a few near-ties swapped places because scores now keep two decimals.
