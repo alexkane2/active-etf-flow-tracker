@@ -376,13 +376,16 @@ async function vRank(){
   $("#rq").oninput=e=>{st.q=e.target.value;save();draw()};
   draw();showQ();liveQ();clearInterval(qTimer);qTimer=setInterval(()=>{if($("#rq"))liveQ();else clearInterval(qTimer)},60000);
 }
-/* opened row: each contributing ETF, over the period of its latest decision */
+/* opened row: the ETFs behind the score, on the side the score leans to, newest period first; the other side is one line.
+   Each amount covers the shortest period in which that ETF's trades count, so the 5-day rows match Buyers / sellers. */
 function whoDetail(r){
-  const num=v=>(v>0?"+":"")+v.toLocaleString("en-US");
-  const nw=' style="white-space:nowrap"',etf=(f)=>`<td class="l"${nw} title="${esc(f.name)}"><b>${esc(f.id)}</b> <span class="dim">${esc(f.co)}</span></td>`;
-  const who=mini([["ETF","l"],["Mandate","l"],["Direction","l"],["Period","l"],["Position, before → after","l"],["Weight",""],["Shares",""],["Last trade","l"],["File date","l"]],
-    r.e.contributors.map(c=>{const k=cls(c.signal);return`<tr>${etf(c.fund)}<td class="l dim"${nw}>${esc(c.fund.mandate)}</td><td class="l ${k}">${c.direction}</td><td class="l dim">${c.window}D</td><td class="l"${nw}>${c.before==null?"–":wt(c.before)} → ${wt(c.now)}</td><td class="n ${k}">${wt(c.weight,1)}</td><td class="n">${c.shares==null?"–":num(c.shares)}</td><td class="l"${nw}>${c.age?c.age+(c.age==1?" day ago":" days ago"):"Latest day"}</td><td class="l${c.late?" neg":""}"${nw}${c.late?' title="This ETF has not posted its latest file yet"':""}>${dt(c.fund.asOf)}${c.late?" (late)":""}</td></tr>`}));
-  return`<div class="ex" style="max-width:none"><h4>Who bought and sold ${esc(r.k)}</h4>${r.e.cluster?`<p class="plain">${Math.round(r.e.cluster.share*100)}% of the buyers are ${esc(r.e.cluster.name)} ETFs.</p>`:""}${who}</div>`;
+  const up=r.e.score>=50,all=r.e.contributors,amt=c=>usd(c.usd,1),bySize=(a,b)=>a.window-b.window||Math.abs(b.usd||0)-Math.abs(a.usd||0);
+  const main=all.filter(c=>c.signal>0===up).sort(bySize),rest=all.filter(c=>c.signal>0!==up).sort(bySize);
+  const n=(k,verb)=>`${k} ETF${k==1?" is":"s are"} ${verb}`;
+  const size=c=>c.direction=="Initiated"?"New position":c.direction=="Exited"?"Sold out":(c.change>0?"+":"")+pct(c.change,0);
+  const rows=main.map(c=>`<tr><td class="l" style="white-space:nowrap" title="${esc(c.fund.name)}"><b>${esc(c.fund.id)}</b> <span class="dim">${esc(c.fund.co)}</span></td><td class="n ${cls(c.signal)}">${amt(c)}</td><td class="n">${size(c)}</td><td class="l dim" style="white-space:nowrap">Last ${c.window} days${c.late?` <span class="neg" title="This ETF has not posted its latest file yet">(late)</span>`:""}</td></tr>`);
+  const other=rest.length?`<p class="plain dim">${n(rest.length,up?"trimming":"adding")}: ${rest.map(c=>`${esc(c.fund.id)} ${amt(c)}`).join(", ")}</p>`:"";
+  return`<div class="ex"><h4>${main.length?n(main.length,up?"adding to":"trimming"):`No ETFs are ${up?"adding to":"trimming"}`} ${esc(r.k)}</h4>${main.length?mini([["ETF","l"],[up?"Added":"Sold","l"],["Change in position","l"],["When","l"]],rows):""}${other}</div>`;
 }
 function valCell(r){if(r.vs==null)return`<span class="dim" title="${esc(r.vl||"No data")}">–</span>`;const c=r.vs>=70?"pos":r.vs<40?"neg":"";return`<span class="${c}" title="${esc(r.vl)}${r.vpartial?" (partial data)":""}">${r.vs.toFixed(0)}${r.vpartial||r.vcap?'<sup class="dim">*</sup>':""}</span>`}
 const VFMT={ey:v=>pct(v,1),cushion:v=>pct(v,1),fpe:(v,r)=>v==null?"loss expected":v.toFixed(1)+"x",
