@@ -372,20 +372,26 @@ async function vRank(){
     {k:"sec",l:"Sector",c:"l"},{k:"mc",l:"Size",c:"l",f:r=>`<span title="${usd(r.mc)}">${cap(r.mc)}</span>`}];
   const draw=()=>{const q=(st.q||"").trim().toUpperCase();const rows=list.filter(r=>!q||r.k.includes(q)||(r.n||"").toUpperCase().includes(q));
     if(!rows.length){wrap.innerHTML=`<p class="empty">No stocks match.</p>`;return}
-    table(wrap,cols,rows,"t_consensus",{sort:"pos",dir:1,limit:200,expand:r=>whoDetail(r)+valDetail(r)})};
+    table(wrap,cols,rows,"t_consensus",{sort:"pos",dir:1,limit:200,expand:r=>whoDetail(r,G,saved)+valDetail(r)})};
   $("#rq").oninput=e=>{st.q=e.target.value;save();draw()};
   draw();showQ();liveQ();clearInterval(qTimer);qTimer=setInterval(()=>{if($("#rq"))liveQ();else clearInterval(qTimer)},60000);
 }
 /* opened row: the ETFs behind the score, on the side the score leans to, newest period first; the other side is one line.
-   Each amount covers the shortest period in which that ETF's trades count, so the 5-day rows match Buyers / sellers. */
-function whoDetail(r){
+   The dollar amount covers the shortest period in which that ETF's trades count, so the 5D rows match Buyers / sellers.
+   Change in position is shown for every period; the first period still filling up uses the days there are, later ones are NA. */
+function whoDetail(r,G,saved){
   const up=r.e.score>=50,all=r.e.contributors,amt=c=>usd(c.usd,1),bySize=(a,b)=>a.window-b.window||Math.abs(b.usd||0)-Math.abs(a.usd||0);
   const main=all.filter(c=>c.signal>0===up).sort(bySize),rest=all.filter(c=>c.signal>0!==up).sort(bySize);
   const n=(k,verb)=>`${k} ETF${k==1?" is":"s are"} ${verb}`;
-  const size=c=>c.direction=="Initiated"?"New position":c.direction=="Exited"?"Sold out":(c.change>0?"+":"")+pct(c.change,0);
-  const rows=main.map(c=>`<tr><td class="l" style="white-space:nowrap" title="${esc(c.fund.name)}"><b>${esc(c.fund.id)}</b> <span class="dim">${esc(c.fund.co)}</span></td><td class="n ${cls(c.signal)}">${amt(c)}</td><td class="n">${size(c)}</td><td class="l dim" style="white-space:nowrap">Last ${c.window} days${c.late?` <span class="neg" title="This ETF has not posted its latest file yet">(late)</span>`:""}</td></tr>`);
+  const by=new Map((G.pairs[r.k]||[]).map(p=>[G.funds[p[0]].id,p])),W=G.windows,part=W.find(w=>w>saved);
+  const chg=(c,w,i)=>{if(w>saved&&w!==part)return`<td class="l dim">NA</td>`;
+    const p=by.get(c.fund.id),t=p&&p[3][i];if(!t||!t[0])return`<td class="l dim">–</td>`;
+    const small=!Engine.direction(t),x=p[1]===0&&t[0]<0?"Sold out":t[1]==null?(t[0]>0?"New":"–"):pct(t[1],0,1).replace(/^[+-]0%$/,"0%");
+    return`<td class="l ${small?"dim":cls(t[0])}"${small?' title="Too small to count in the score"':""} style="white-space:nowrap">${x}</td>`};
+  const rows=main.map(c=>`<tr><td class="l" style="white-space:nowrap" title="${esc(c.fund.name)}"><b>${esc(c.fund.id)}</b> <span class="dim">${esc(c.fund.co)}</span>${c.late?` <span class="neg" title="This ETF has not posted its latest file yet">(late)</span>`:""}</td><td class="l" style="white-space:nowrap"><span class="${cls(c.signal)}">${amt(c)}</span> <span class="dim">in ${c.window}D</span></td>${W.map((w,i)=>chg(c,w,i)).join("")}</tr>`);
+  const note=main.length?`<p class="plain dim">5D to 60D = how much the ETF's trades changed its position.${part?` ${part}D covers the ${saved} trading days saved so far.`:""}</p>`:"";
   const other=rest.length?`<p class="plain dim">${n(rest.length,up?"trimming":"adding")}: ${rest.map(c=>`${esc(c.fund.id)} ${amt(c)}`).join(", ")}</p>`:"";
-  return`<div class="ex"><h4>${main.length?n(main.length,up?"adding to":"trimming"):`No ETFs are ${up?"adding to":"trimming"}`} ${esc(r.k)}</h4>${main.length?mini([["ETF","l"],[up?"Added":"Sold","l"],["Change in position","l"],["When","l"]],rows):""}${other}</div>`;
+  return`<div class="ex"><h4>${main.length?n(main.length,up?"adding to":"trimming"):`No ETFs are ${up?"adding to":"trimming"}`} ${esc(r.k)}</h4>${main.length?mini([["ETF","l"],[up?"Added":"Sold","l"],...W.map(w=>[w+"D","l"])],rows):""}${note}${other}</div>`;
 }
 function valCell(r){if(r.vs==null)return`<span class="dim" title="${esc(r.vl||"No data")}">–</span>`;const c=r.vs>=70?"pos":r.vs<40?"neg":"";return`<span class="${c}" title="${esc(r.vl)}${r.vpartial?" (partial data)":""}">${r.vs.toFixed(0)}${r.vpartial||r.vcap?'<sup class="dim">*</sup>':""}</span>`}
 const VFMT={ey:v=>pct(v,1),cushion:v=>pct(v,1),fpe:(v,r)=>v==null?"loss expected":v.toFixed(1)+"x",

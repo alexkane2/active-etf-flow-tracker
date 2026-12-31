@@ -194,8 +194,9 @@ node), so they cannot disagree. `ics/consensus.py` writes its input, `data/ics/s
   Buyers, coverage, net weight and manager dollars use the last 5 days.
 * **Every ETF's vote weighs the same.** The engine can weigh by the square root of assets (0.5x to 2x) but this is off: the
   owner chose one ETF, one vote.
-* **Stock detail** (opened row) lists the ETFs on the side the score leans to: dollars traded, change in position, and the shortest
-  period in which the trades count. The other side is one line.
+* **Stock detail** (opened row) lists the ETFs on the side the score leans to: dollars traded over the
+  shortest period in which the trades count, and the change in position from trading over 5, 15, 30 and 60 days (dim = too small to
+  count). The first period without full history uses the days saved so far; later ones show NA. The other side is one line.
 * **Clustered buyers** (calculated, no longer shown) marks stocks where 3 or more ETFs bought and 60% or more of them share one mandate or one company. It is a
   warning and does not change the score. Mandates are in `pipeline/mandates.json`, assigned from each fund's stated aim.
 * **Manager dollars** (column) = the dollars the managers chose to put in or take out over the same 5 days, investor money removed.
