@@ -199,7 +199,7 @@ node), so they cannot disagree. `ics/consensus.py` writes its input, `data/ics/s
   count). The first period without full history uses the days saved so far; later ones show NA. The other side is one line.
 * **Clustered buyers** (calculated, no longer shown) marks stocks where 3 or more ETFs bought and 60% or more of them share one mandate or one company. It is a
   warning and does not change the score. Mandates are in `pipeline/mandates.json`, assigned from each fund's stated aim.
-* **Manager dollars** (column) = the dollars the managers chose to put in or take out over the same 5 days, investor money removed.
+* **Manager dollars** (calculated; its column was removed on Dec 31, 2026) = the dollars the managers chose to put in or take out over the same 5 days, investor money removed.
   It replaced Raw cash flow, which left investor money in, on Dec 30, 2026 at the owner's request: the page shows managers' choices
   only. All 95 ETFs always count; there is no filter.
 * **Net buyers** (column) = ETFs whose latest decision in the 60 days was to buy, minus those that sold. Each of those trades is
