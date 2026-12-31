@@ -62,6 +62,7 @@ th.k,td.k{text-align:left} td.k{font-weight:600;color:#fff}
 tbody tr.r{cursor:pointer} tbody tr.r:hover td{background:#ffffff0d}
 tbody tr.open td{border-bottom-color:transparent}
 .rk{color:#6f6f6f} .rk.t{color:var(--text)}
+.tb{display:inline-block;width:7px;height:7px;border-radius:50%;margin-left:6px;vertical-align:middle} .tb.in{background:#22c55e} .tb.out{background:#ef4444}
 .pos{color:var(--buy)} .neg{color:var(--sell)}
 .mv{margin-left:7px;font-size:13px;font-weight:400;color:var(--muted)}
 .bar{display:inline-block;height:3px;vertical-align:middle;margin-left:4px}
@@ -344,7 +345,7 @@ async function liveQ(){if(document.hidden)return;try{const r=await fetch("api/qu
 /* ---------- 1. Stock Rankings ---------- */
 const wt=(v,sign)=>(sign&&v>0?"+":"")+(v*100).toFixed(2)+"%";
 async function vRank(){
-  const [R,G]=await Promise.all([get("rankings"),get("signals")]);VCFG=R.meta.value_cfg||null;if(!QT)setQ(await get("quotes").catch(()=>({q:{}})));
+  const [R,G,SM]=await Promise.all([get("rankings"),get("signals"),get("summary").catch(()=>null)]);VCFG=R.meta.value_cfg||null;if(!QT)setQ(await get("quotes").catch(()=>({q:{}})));
   const [strip,wrap]=layout(),st=S.rk||(S.rk={});
   const win=G.default;
   /* controls */
@@ -355,7 +356,9 @@ async function vRank(){
   const info=Object.fromEntries(R.rows.map(r=>[r.k,r]));
   const list=Engine.rankBlend(G).filter(x=>info[x.k]).map((x,i)=>({...info[x.k],e:x,pos:i+1}));
   const span=`over the last ${win} trading days`,saved=R.meta.history_days-1,B=Engine.RULES.blend,sc=v=>cls(Math.round(v)-50);
-  const first=[{k:"pos",l:"#",c:"n",f:r=>`<span class="rk${r.pos<=10?" t":""}">${r.pos}</span>`},{k:"k",l:"Ticker",c:"k"},{k:"n",l:"Company",c:"l name"}];
+  const TD=(SM&&SM.today)||{},tIn=new Set((TD.rows||[]).filter(r=>r.new).map(r=>r.k)),tOut=new Set(TD.out||[]);
+  const badge=k=>tIn.has(k)?`<span class="tb in" title="Entered the top 10 on ${dt(TD.date)} (not in it ${dt(TD.prev)})"></span>`:tOut.has(k)?`<span class="tb out" title="Left the top 10 on ${dt(TD.date)} (was in it ${dt(TD.prev)})"></span>`:"";
+  const first=[{k:"pos",l:"#",c:"n",f:r=>`<span class="rk${r.pos<=10?" t":""}">${r.pos}</span>`},{k:"k",l:"Ticker",c:"k",f:r=>esc(r.k)+badge(r.k)},{k:"n",l:"Company",c:"l name"}];
   const bsCol={k:"bs",l:"Buyers / sellers",c:"n",t:`ETFs that bought and sold ${span}. Tiny trades do not count.`,v:r=>r.e.buyers-r.e.sellers,f:r=>bs(r.e.buyers,r.e.sellers)};
   const nbCol={k:"nb",l:"Net buyers",c:"n",t:`ETFs whose latest trade in the last 60 days was a buy, minus those whose latest was a sale. Every one of them is in the score: a buying ETF raises it, a selling ETF lowers it, and recent trades move it most.`,v:r=>r.e.netBuyers,f:r=>`<span class="${cls(r.e.netBuyers)}">${r.e.netBuyers>0?"+":""}${r.e.netBuyers}</span>`};
   const netCol={k:"nw",l:"Net weight",c:"n",t:`Weight added minus weight removed by trading ${span}, summed over the ETFs. 1% = one ETF moved 1% of its assets into the stock. Price moves and investor money are taken out.`,v:r=>r.e.netWeight,f:r=>`<span class="${cls(r.e.netWeight)}">${wt(r.e.netWeight,1)}</span>`};
